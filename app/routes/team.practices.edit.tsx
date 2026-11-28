@@ -19,6 +19,7 @@ import { ArrowCounterClockwise, Bell, BellSlash, Check, Prohibit, Trash, UsersTh
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
+import { arrivePhrase, arriveTime, resolveArrive } from "~/utils/arrival";
 
 async function loadPractice(request: Request, params: { teamCode: string; practiceId: string }) {
   const user = await getUser(request);
@@ -82,15 +83,18 @@ export async function action({ request, params }: Route.ActionArgs) {
       .where(eq(practices.id, practice.id));
 
     const updated = { practiceDate, ...details.values };
+    const arriveMinutes = resolveArrive(updated.arriveMinutes, team.practiceArriveMinutes);
+    const arrive = arrivePhrase(updated.startTime, arriveMinutes);
     const moved =
       practice.practiceDate !== updated.practiceDate ||
       practice.startTime !== updated.startTime ||
       practice.endTime !== updated.endTime ||
-      practice.location !== updated.location;
+      practice.location !== updated.location ||
+      arriveTime(practice.startTime, resolveArrive(practice.arriveMinutes, team.practiceArriveMinutes)) !== arriveTime(updated.startTime, arriveMinutes);
     if (moved && practice.status === "scheduled") {
       await notifyFamilies(team.id, applyToSeries
-        ? { title: "Practice schedule changed", body: `Upcoming practices are now ${[formatTimeRange(updated.startTime, updated.endTime), updated.location].filter(Boolean).join(" at ")}.` }
-        : { title: "Practice changed", body: `Now ${describePractice(updated)} (was ${describePractice(practice)}).`, tag: `practice-${practice.id}` });
+        ? { title: "Practice schedule changed", body: `Upcoming practices are now ${[formatTimeRange(updated.startTime, updated.endTime), updated.location].filter(Boolean).join(" at ")}.${arrive}` }
+        : { title: "Practice changed", body: `Now ${describePractice(updated)} (was ${describePractice(practice)}).${arrive}`, tag: `practice-${practice.id}` });
     }
     return redirect(scheduleUrl);
   }
@@ -159,14 +163,14 @@ export default function EditPractice({ loaderData, actionData }: Route.Component
             <GameDatePicker id="practiceDate" name="practiceDate" required defaultValue={practice.practiceDate} />
           </div>
 
-          <PracticeDetailFields defaults={practice} />
+          <PracticeDetailFields defaults={practice} arriveDefault={team.practiceArriveMinutes} />
 
           {practice.seriesId && following > 1 && (
             <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-surface-2 p-4 text-sm">
               <input type="checkbox" name="applyToSeries" className="mt-0.5 h-4 w-4 accent-primary" />
               <span>
                 <span className="font-semibold">Also change the {following - 1} later practices in this series</span>
-                <span className="block text-muted">Updates time, location and notes. Their dates stay the same.</span>
+                <span className="block text-muted">Updates time, arrival, location and notes. Their dates stay the same.</span>
               </span>
             </label>
           )}

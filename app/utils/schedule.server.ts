@@ -1,6 +1,7 @@
-import { db, games, practices, rsvps, players, tournaments } from "~/db";
+import { db, games, practices, rsvps, players, teams, tournaments } from "~/db";
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { RsvpStatus, ScheduleEvent } from "~/utils/schedule";
+import { arriveTime, resolveArrive } from "~/utils/arrival";
 import { getParentUserIds } from "~/utils/family.server";
 import { sendPush } from "~/utils/push.server";
 
@@ -32,7 +33,8 @@ export async function getEvents(
     ));
 
   const names = await tournamentNames(gameRows);
-  const events = [...gameRows.map((g) => gameToEvent(g, names)), ...practiceRows.map(practiceToEvent)];
+  const defaults = await arriveDefaults(teamIds);
+  const events = [...gameRows.map((g) => gameToEvent(g, names, defaults)), ...practiceRows.map((p) => practiceToEvent(p, defaults))];
 
   return events.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "99").localeCompare(b.time ?? "99"));
 }
@@ -44,7 +46,20 @@ async function tournamentNames(rows: { tournamentId: string | null }[]) {
   return new Map(found.map((t) => [t.id, t.name]));
 }
 
-function gameToEvent(g: typeof games.$inferSelect, names: Map<string, string>): ScheduleEvent {
+type ArriveDefaults = Map<string, { game: number | null; practice: number | null }>;
+
+async function arriveDefaults(teamIds: string[]): Promise<ArriveDefaults> {
+  const ids = [...new Set(teamIds)];
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: teams.id, game: teams.gameArriveMinutes, practice: teams.practiceArriveMinutes })
+    .from(teams)
+    .where(inArray(teams.id, ids));
+  return new Map(rows.map((r) => [r.id, { game: r.game, practice: r.practice }]));
+}
+
+function gameToEvent(g: typeof games.$inferSelect, names: Map<string, string>, defaults: ArriveDefaults): ScheduleEvent {
+  const arriveMinutes = resolveArrive(g.arriveMinutes, defaults.get(g.teamId)?.game);
   return {
     key: `game-${g.id}`,
     type: "game",
@@ -56,14 +71,17 @@ function gameToEvent(g: typeof games.$inferSelect, names: Map<string, string>): 
     title: g.opponent ? `vs ${g.opponent}` : "Game",
     location: g.field,
     homeAway: g.homeAway,
-    notes: null, // Game notes were written for coaches only, so families never see them
+    notes: g.familyNotes, // games.notes is the coach's own and never leaves the staff pages
+    arriveMinutes,
+    arriveBy: arriveTime(g.gameTime, arriveMinutes),
     cancelled: g.status === "cancelled",
     seriesId: null,
     tournament: g.tournamentId && names.has(g.tournamentId) ? { id: g.tournamentId, name: names.get(g.tournamentId)! } : null,
   };
 }
 
-function practiceToEvent(p: typeof practices.$inferSelect): ScheduleEvent {
+function practiceToEvent(p: typeof practices.$inferSelect, defaults: ArriveDefaults): ScheduleEvent {
+  const arriveMinutes = resolveArrive(p.arriveMinutes, defaults.get(p.teamId)?.practice);
   return {
     key: `practice-${p.id}`,
     type: "practice",
@@ -76,6 +94,8 @@ function practiceToEvent(p: typeof practices.$inferSelect): ScheduleEvent {
     location: p.location,
     homeAway: null,
     notes: p.notes,
+    arriveMinutes,
+    arriveBy: arriveTime(p.startTime, arriveMinutes),
     cancelled: p.status === "cancelled",
     seriesId: p.seriesId,
     tournament: null,
@@ -87,11 +107,11 @@ export async function getTeamEvent(teamId: string, type: string, id: string | nu
   if (!id) return null;
   if (type === "game") {
     const [g] = await db.select().from(games).where(and(eq(games.id, id), eq(games.teamId, teamId))).limit(1);
-    return g ? gameToEvent(g, await tournamentNames([g])) : null;
+    return g ? gameToEvent(g, await tournamentNames([g]), await arriveDefaults([teamId])) : null;
   }
   if (type === "practice") {
     const [p] = await db.select().from(practices).where(and(eq(practices.id, id), eq(practices.teamId, teamId))).limit(1);
-    return p ? practiceToEvent(p) : null;
+    return p ? practiceToEvent(p, await arriveDefaults([teamId])) : null;
   }
   return null;
 }

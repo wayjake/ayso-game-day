@@ -2,6 +2,8 @@ import { AirplaneTilt, House } from "@phosphor-icons/react";
 import { GameDatePicker, GameTimePicker } from "~/components/GameDateTimePickers";
 import { hintClass, inputClass, labelClass } from "~/components/ui";
 import { tournamentDates } from "~/utils/tournaments";
+import { readEventArrive } from "~/utils/arrival";
+import { ArriveSelect } from "~/components/ArriveSelect";
 
 // The fields shared by the new-game and edit-game forms
 
@@ -12,8 +14,12 @@ export type GameFormDefaults = {
   field?: string | null;
   homeAway?: "home" | "away" | null;
   notesText?: string;
+  familyNotes?: string | null;
+  arriveMinutes?: number | null; // stored value: null = team default, 0 = none
   tournamentId?: string | null;
 };
+
+export const FAMILY_NOTES_MAX = 1000;
 
 export type TournamentChoice = { id: string; name: string; startDate: string; endDate: string };
 
@@ -23,6 +29,8 @@ type GameFormValues = {
   gameTime: string | null;
   field: string | null;
   homeAway: "home" | "away";
+  familyNotes: string | null;
+  arriveMinutes: number | null;
 };
 
 // Reads and validates the fields for an action. Notes come back separately
@@ -40,6 +48,8 @@ export function readGameForm(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(gameDate)) return { error: "Game date is required" };
   if (gameTime && !/^\d{2}:\d{2}$/.test(gameTime)) return { error: "Game time must look like 09:30" };
   if (homeAway !== "home" && homeAway !== "away") return { error: "Home/Away selection is required" };
+  const arriveMinutes = readEventArrive(formData.get("arriveMinutes"));
+  if (arriveMinutes === undefined) return { error: "Pick how early families should arrive" };
 
   return {
     values: {
@@ -48,6 +58,8 @@ export function readGameForm(
       gameTime: gameTime || null,
       field: text("field") || null,
       homeAway,
+      familyNotes: text("familyNotes").slice(0, FAMILY_NOTES_MAX) || null,
+      arriveMinutes,
     },
     notesText: text("notes"),
   };
@@ -64,7 +76,15 @@ const Optional = () => <span className="font-normal text-subtle">(optional)</spa
 const choiceClass =
   "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border border-field bg-surface px-3 py-2.5 text-sm font-medium transition hover:bg-surface-2 has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/30";
 
-export function GameFormFields({ defaults = {}, tournaments = [] }: { defaults?: GameFormDefaults; tournaments?: TournamentChoice[] }) {
+export function GameFormFields({
+  defaults = {},
+  tournaments = [],
+  arriveDefault,
+}: {
+  defaults?: GameFormDefaults;
+  tournaments?: TournamentChoice[];
+  arriveDefault: number | null; // the team's default for games
+}) {
   return (
     <>
       {tournaments.length > 0 && (
@@ -116,6 +136,8 @@ export function GameFormFields({ defaults = {}, tournaments = [] }: { defaults?:
         </div>
       </div>
 
+      <ArriveSelect kind="game" teamDefault={arriveDefault} current={defaults.arriveMinutes} />
+
       {/* Home/Away */}
       <fieldset>
         <legend className={labelClass}>
@@ -164,10 +186,29 @@ export function GameFormFields({ defaults = {}, tournaments = [] }: { defaults?:
         />
       </div>
 
-      {/* Notes */}
+      {/* What families see, then the coach's own (games.notes, never shown to families) */}
+      <div>
+        <label htmlFor="familyNotes" className={labelClass}>
+          Notes for families <Optional />
+        </label>
+        <textarea
+          id="familyNotes"
+          name="familyNotes"
+          rows={3}
+          maxLength={FAMILY_NOTES_MAX}
+          defaultValue={defaults.familyNotes ?? ""}
+          className={inputClass}
+          placeholder="e.g. Wear the white jerseys, bring extra water"
+          aria-describedby="familyNotes-hint"
+        />
+        <p id="familyNotes-hint" className={hintClass}>
+          Shown on families' schedules and in synced calendars.
+        </p>
+      </div>
+
       <div>
         <label htmlFor="notes" className={labelClass}>
-          Notes <Optional />
+          Coach notes <Optional />
         </label>
         <textarea
           id="notes"
@@ -175,11 +216,11 @@ export function GameFormFields({ defaults = {}, tournaments = [] }: { defaults?:
           rows={3}
           defaultValue={defaults.notesText ?? ""}
           className={inputClass}
-          placeholder="e.g. Bring extra water, early warm-up, tournament game"
+          placeholder="e.g. Ricardo leaves at halftime, try Mia in goal"
           aria-describedby="notes-hint"
         />
         <p id="notes-hint" className={hintClass}>
-          Special instructions or reminders for this game.
+          Only the team staff see these.
         </p>
       </div>
     </>

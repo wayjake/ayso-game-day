@@ -1,5 +1,7 @@
 import { GameTimePicker } from "~/components/GameDateTimePickers";
 import { inputClass, labelClass } from "~/components/ui";
+import { ArriveSelect } from "~/components/ArriveSelect";
+import { readEventArrive } from "~/utils/arrival";
 
 // Time, place and notes shared by the new-practice and edit-practice forms.
 // The date field differs (one date vs. a weekly range), so each form owns it.
@@ -9,6 +11,7 @@ export type PracticeDetails = {
   endTime: string | null;
   location: string | null;
   notes: string | null;
+  arriveMinutes: number | null; // stored value: null = team default, 0 = none
 };
 
 export function readPracticeDetails(formData: FormData): { error: string } | { values: PracticeDetails } {
@@ -19,19 +22,28 @@ export function readPracticeDetails(formData: FormData): { error: string } | { v
   if (endTime && !/^\d{2}:\d{2}$/.test(endTime)) return { error: "End time must look like 19:00" };
   if (endTime && !startTime) return { error: "Add a start time too" };
   if (startTime && endTime && endTime <= startTime) return { error: "End time must be after the start time" };
+  const arriveMinutes = readEventArrive(formData.get("arriveMinutes"));
+  if (arriveMinutes === undefined) return { error: "Pick how early families should arrive" };
   return {
     values: {
       startTime: startTime || null,
       endTime: endTime || null,
       location: text("location").slice(0, 200) || null,
       notes: text("notes").slice(0, 1000) || null,
+      arriveMinutes,
     },
   };
 }
 
 const Optional = () => <span className="font-normal text-subtle">(optional)</span>;
 
-export function PracticeDetailFields({ defaults }: { defaults?: Partial<PracticeDetails> }) {
+export function PracticeDetailFields({
+  defaults,
+  arriveDefault,
+}: {
+  defaults?: Partial<PracticeDetails>;
+  arriveDefault: number | null; // the team's default for practices
+}) {
   return (
     <>
       <div className="grid grid-cols-2 gap-4">
@@ -44,6 +56,8 @@ export function PracticeDetailFields({ defaults }: { defaults?: Partial<Practice
           <GameTimePicker id="endTime" name="endTime" defaultValue={defaults?.endTime ?? ""} />
         </div>
       </div>
+
+      <ArriveSelect kind="practice" teamDefault={arriveDefault} current={defaults?.arriveMinutes} />
 
       <div>
         <label htmlFor="location" className={labelClass}>Field or location</label>

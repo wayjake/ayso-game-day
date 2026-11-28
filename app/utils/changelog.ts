@@ -13,6 +13,17 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "Arrival times",
+    summary: "Tell families how early to get to games and practices, and give games notes families can see.",
+    changes: [
+      { kind: "new", text: "Coaches: set how early families should arrive for games and for practices in Settings → Arrival times. Nothing is set until you choose." },
+      { kind: "new", text: "Any game or practice can have its own arrival time, or none. Changing the team setting later updates the ones still on the team default and leaves the rest alone." },
+      { kind: "new", text: "Families see \"Arrive by 8:15 AM\" on their schedule, and synced calendars get a separate Arrive event before the game or practice, which keeps its own start time." },
+      { kind: "new", text: "Games now have Notes for families, shown on their schedule and in calendars. The game's existing notes are now Coach notes, still seen only by staff." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "A snugger tab bar on iPhone",
     summary: "The family app's tab bar sits at the bottom of the screen like an iPhone app's own.",
     changes: [

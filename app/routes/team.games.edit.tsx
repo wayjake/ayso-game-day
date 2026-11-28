@@ -5,6 +5,7 @@ import { requireTeamAccess } from "~/utils/team-access.server";
 import { db, games } from "~/db";
 import { eq, and, sql } from "drizzle-orm";
 import { GameFormFields, readGameForm } from "~/components/GameFormFields";
+import { arrivePhrase, arriveTime, resolveArrive } from "~/utils/arrival";
 import { gameNotesText, parseGameNotes, serializeGameNotes } from "~/utils/game-notes";
 import { notifyFamilies } from "~/utils/schedule.server";
 import { formatGameDateTime } from "~/utils/dates";
@@ -61,14 +62,17 @@ export async function action({ request, params }: Route.ActionArgs) {
     })
     .where(eq(games.id, game.id));
 
+  const arriveBefore = arriveTime(game.gameTime, resolveArrive(game.arriveMinutes, team.gameArriveMinutes));
+  const arriveMinutes = resolveArrive(parsed.values.arriveMinutes, team.gameArriveMinutes);
   const moved =
     game.gameDate !== parsed.values.gameDate ||
     game.gameTime !== parsed.values.gameTime ||
-    game.field !== parsed.values.field;
+    game.field !== parsed.values.field ||
+    arriveBefore !== arriveTime(parsed.values.gameTime, arriveMinutes);
   if (moved && game.status !== "cancelled") {
     await notifyFamilies(team.id, {
       title: `Game changed: vs ${parsed.values.opponent}`,
-      body: `Now ${formatGameDateTime(parsed.values.gameDate, parsed.values.gameTime)}${parsed.values.field ? ` at ${parsed.values.field}` : ""}.`,
+      body: `Now ${formatGameDateTime(parsed.values.gameDate, parsed.values.gameTime)}${parsed.values.field ? ` at ${parsed.values.field}` : ""}.${arrivePhrase(parsed.values.gameTime, arriveMinutes)}`,
       tag: `game-${game.id}`,
     });
   }
@@ -98,6 +102,7 @@ export default function EditGame({ loaderData, actionData }: Route.ComponentProp
         <Form method="post" className="space-y-6 p-5 sm:p-6">
           <GameFormFields
             tournaments={tournaments}
+            arriveDefault={team.gameArriveMinutes}
             defaults={{
               tournamentId: game.tournamentId,
               opponent: game.opponent,
@@ -106,6 +111,8 @@ export default function EditGame({ loaderData, actionData }: Route.ComponentProp
               field: game.field,
               homeAway: game.homeAway,
               notesText,
+              familyNotes: game.familyNotes,
+              arriveMinutes: game.arriveMinutes,
             }}
           />
 

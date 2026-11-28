@@ -24,6 +24,8 @@ import {
   Plus,
   Printer,
   SoccerBall,
+  LockSimple,
+  Timer,
 } from "@phosphor-icons/react";
 
 import { expensesByGame } from "~/utils/billing.server";
@@ -34,6 +36,7 @@ import { openSpots, type JobView } from "~/utils/jobs";
 import { formatCents } from "~/utils/money";
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { teamPath } from "~/utils/team-path";
+import { arriveTime, resolveArrive } from "~/utils/arrival";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -60,6 +63,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       field: games.field,
       homeAway: games.homeAway,
       notes: games.notes,
+      familyNotes: games.familyNotes,
+      arriveMinutes: games.arriveMinutes,
       tournamentId: games.tournamentId,
     })
     .from(games)
@@ -88,8 +93,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return data({
     team,
-    games: teamGames,
-    practices: teamPractices,
+    games: teamGames.map((g) => ({ ...g, arriveBy: arriveTime(g.gameTime, resolveArrive(g.arriveMinutes, team.gameArriveMinutes)) })),
+    practices: teamPractices.map((p) => ({ ...p, arriveBy: arriveTime(p.startTime, resolveArrive(p.arriveMinutes, team.practiceArriveMinutes)) })),
     counts,
     today,
     expenses: await expensesByGame(teamId),
@@ -354,6 +359,7 @@ function UpcomingPracticeRow({
               <Clock size={16} className="text-subtle" />
               {formatTimeRange(practice.startTime, practice.endTime) || "Time TBD"}
             </span>
+            {practice.arriveBy && <ArriveBy time={practice.arriveBy} />}
             {practice.location && (
               <span className="flex min-w-0 items-center gap-1.5">
                 <MapPin size={16} className="shrink-0 text-subtle" />
@@ -425,6 +431,7 @@ function UpcomingGameRow({
               <Clock size={16} className="text-subtle" />
               {formatGameTime(game.gameTime) || "Time TBD"}
             </span>
+            {game.arriveBy && <ArriveBy time={game.arriveBy} />}
             {game.field && (
               <span className="flex min-w-0 items-center gap-1.5">
                 <MapPin size={16} className="shrink-0 text-subtle" />
@@ -432,9 +439,15 @@ function UpcomingGameRow({
               </span>
             )}
           </div>
-          {notes && (
+          {game.familyNotes && (
             <p className="mt-1.5 flex items-start gap-1.5 text-sm text-muted">
               <Note size={16} className="mt-0.5 shrink-0 text-subtle" />
+              <span className="line-clamp-2">{game.familyNotes}</span>
+            </p>
+          )}
+          {notes && (
+            <p className="mt-1.5 flex items-start gap-1.5 text-sm text-muted">
+              <LockSimple size={16} className="mt-0.5 shrink-0 text-subtle" aria-label="Coach notes, only staff see these" />
               <span className="line-clamp-2">{notes}</span>
             </p>
           )}
@@ -515,5 +528,14 @@ function PastGameRow({ game, base }: { game: GameRow; base: string }) {
         View lineup
       </Link>
     </li>
+  );
+}
+
+function ArriveBy({ time }: { time: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <Timer size={16} className="text-subtle" />
+      Arrive {formatGameTime(time)}
+    </span>
   );
 }

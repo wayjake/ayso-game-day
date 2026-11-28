@@ -21,7 +21,7 @@ import { FamilyEventJobs } from "~/components/EventJobs";
 import { getTournaments } from "~/utils/tournaments.server";
 import { tournamentDates } from "~/utils/tournaments";
 import { Alert, Badge, Card, DateTile, EmptyState, HomeAwayBadge, PlayerAvatar, buttonClass, cx } from "~/components/ui";
-import { Bell, CalendarBlank, CaretRight, Check, Clock, Coins, ListChecks, MapPin, Note, Question, Sneaker, SoccerBall, Trophy, X } from "@phosphor-icons/react";
+import { Bell, CalendarBlank, CaretRight, Check, Clock, Coins, ListChecks, MapPin, Note, Question, Sneaker, SoccerBall, Timer, Trophy, X } from "@phosphor-icons/react";
 import { navMotion } from "~/utils/nav-motion";
 import { parseId } from "~/utils/ids";
 
@@ -346,6 +346,12 @@ function EventCard({
                 <Clock size={16} className="text-subtle" />
                 {time || "Time TBD"}
               </span>
+              {event.arriveBy && (
+                <span className="flex items-center gap-1.5 font-semibold text-ink">
+                  <Timer size={16} className="text-subtle" />
+                  Arrive by {formatGameTime(event.arriveBy)}
+                </span>
+              )}
               {event.location && (
                 <a href={mapsUrl(event.location)} target="_blank" rel="noopener" className="pointer-coarse:min-h-11 flex min-w-0 items-center gap-1.5 underline decoration-line-strong underline-offset-2 hover:text-ink">
                   <MapPin size={16} className="shrink-0 text-subtle" />

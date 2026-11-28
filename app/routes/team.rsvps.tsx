@@ -15,6 +15,7 @@ import { BellRinging } from "@phosphor-icons/react";
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
+import { arrivePhrase } from "~/utils/arrival";
 import { getTeamStaff } from "~/utils/team-access.server";
 import { addJob, alertAssigned, askForVolunteers, deleteJob, getJob, getSignup, jobsByEvent, releaseSpot, remindHolders, takeSpot, teamFamilies, updateJob } from "~/utils/jobs.server";
 import { readJobForm } from "~/utils/jobs";
@@ -88,7 +89,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const parents = await getParentUserIdsForPlayers(waiting);
     await sendPush(parents, "team", {
       title: "Can you make it?",
-      body: `RSVP for ${eventPhrase(event)} ${eventDayPhrase(event.date)} so the coaches can plan.`,
+      body: `RSVP for ${eventPhrase(event)} ${eventDayPhrase(event.date)} so the coaches can plan.${arrivePhrase(event.time, event.arriveMinutes)}`,
       url: "/family",
       tag: `nudge-${event.key}`,
     });
@@ -180,7 +181,7 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
       <PageHeader
         back={{ to: `${teamPath(params.teamCode)}/games`, label: "Schedule" }}
         title={event.type === "game" ? event.title : "Practice"}
-        description={[formatGameDate(event.date), time, event.location].filter(Boolean).join(" · ")}
+        description={[formatGameDate(event.date), time, event.arriveBy ? `Arrive ${formatGameTime(event.arriveBy)}` : null, event.location].filter(Boolean).join(" · ")}
       />
 
       {event.cancelled && <Alert tone="warning" className="mb-6">This {event.type} is cancelled.</Alert>}
