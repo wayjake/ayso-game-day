@@ -249,7 +249,7 @@ function TournamentCard({
   return (
     <li>
       <Card className="flex gap-4 p-4 ring-warning/30">
-        <DateTile iso={tournament.startDate} />
+        <DateTile iso={tournament.startDate} kind="other" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-warning">
@@ -312,10 +312,10 @@ function EventCard({
     <li>
       <Card className={cx("overflow-hidden", event.cancelled && "opacity-70")}>
         <div className="flex gap-4 p-4">
-          <DateTile iso={event.date} />
+          <DateTile iso={event.date} kind={isGame ? "game" : "practice"} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className={cx("flex items-center gap-1 text-xs font-bold uppercase tracking-wider", isGame ? "text-brand" : "text-pitch")}>
+              <span className={cx("flex items-center gap-1 text-xs font-bold uppercase tracking-wider", isGame ? "text-ink" : "text-muted")}>
                 {isGame ? <SoccerBall size={14} weight="fill" /> : <Sneaker size={14} weight="fill" />}
                 {isGame ? "Game" : "Practice"}
               </span>

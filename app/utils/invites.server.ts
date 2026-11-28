@@ -4,6 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { escapeHtml, sendEmail } from "~/utils/email.server";
 import { setStaffRole } from "~/utils/team-access.server";
 import { staffRoleLabel, type StaffRole } from "~/utils/team-roles";
+import { emailColors } from "~/utils/email-colors";
 
 const INVITE_TTL_DAYS = 14;
 
@@ -128,15 +129,15 @@ export async function sendInviteEmail({
   ].join("\n");
 
   const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; color: #0f172a;">
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; color: ${emailColors.ink};">
       <p>${escapeHtml(inviterName)} invited you to join the team staff on BenchTalk as ${article} ${escapeHtml(roleLabel)}.</p>
       <p><strong>Team${teamNames.length === 1 ? "" : "s"}:</strong> ${escapeHtml(teamList)}</p>
       <p>You'll be able to plan lineups, manage the roster, and edit games.</p>
       <p style="margin: 24px 0;">
-        <a href="${escapeHtml(url)}" style="background: #2251C4; color: #fff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">Accept invite</a>
+        <a href="${escapeHtml(url)}" style="background: ${emailColors.primary}; color: ${emailColors.onPrimary}; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">Accept invite</a>
       </p>
-      <p style="color: #64748b; font-size: 13px;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>
-      <p style="color: #64748b; font-size: 13px;">This link expires in ${INVITE_TTL_DAYS} days.</p>
+      <p style="color: ${emailColors.muted}; font-size: 13px;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>
+      <p style="color: ${emailColors.muted}; font-size: 13px;">This link expires in ${INVITE_TTL_DAYS} days.</p>
     </div>
   `;
 

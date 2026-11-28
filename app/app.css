@@ -3,10 +3,13 @@
 /*
  * Design tokens. Every color here becomes a Tailwind utility
  * (bg-surface, text-muted, border-line, bg-primary-soft, ...).
+ * The rules for picking one are in docs/design-system/color-guide.md
+ * ("Choosing a colour"), and the values match docs/design-system/tokens.json.
  * Neutrals are one cool slate family. Royal blue (primary) is the action and
  * logo color; coral is the secondary color, for decoration only (eyebrows,
  * icon tiles, accent shapes), never for buttons, links or status.
- * Green, amber and red are status colors only.
+ * Green, amber and red are status colors only. Components use these names,
+ * never a hex value or a stock Tailwind color (colors.test.ts checks).
  */
 @theme {
 	--font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
@@ -26,6 +29,7 @@
 	--color-primary-hover: #1A41A3;
 	--color-primary-soft: #E9EEFB;
 	--color-primary-ink: #1A3E9C;
+	--color-on-primary: #FFFFFF; /* Text and icons on primary, primary-hover, danger, ink and pitch fills */
 
 	--color-success: #157A3E;
 	--color-success-soft: #E5F4EA;
@@ -40,6 +44,12 @@
 
 	--color-pitch: #2F7D3E;
 	--color-pitch-dark: #276A34;
+
+	/* Event types, shown on the date tile (DateTile). Type is weight, never a new hue */
+	--color-game: var(--color-ink);
+	--color-on-game: var(--color-on-primary);
+	--color-practice: var(--color-surface-2);
+	--color-on-practice: var(--color-ink);
 
 	--shadow-card: 0 1px 2px rgb(16 27 45 / 0.05), 0 1px 3px rgb(16 27 45 / 0.04);
 	--shadow-raised: 0 4px 12px -2px rgb(16 27 45 / 0.08), 0 2px 4px -2px rgb(16 27 45 / 0.06);

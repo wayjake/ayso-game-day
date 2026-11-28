@@ -31,8 +31,9 @@ This project is an AYSO (American Youth Soccer Organization) team management app
 
 ### Styling & UI
 - **Tailwind CSS v4** - Utility-first CSS framework
-- CSS custom properties for theming in `/app/app.css`
-- Color scheme: Cyan-Blue primary (#0EA5E9), AYSO Red accent (#EF4444)
+- **Design system: `docs/design-system/`** (start with `ABOUT.md`), a local copy of the BenchTalk brand guide: voice, color, type, logo and components. Before picking a color for anything new, read `color-guide.md` ("Choosing a colour"): what a thing is decides its color (action `primary`, status `success`/`warning`/`danger`, type `game`/`practice`, picture `pitch`, decoration `coral`), otherwise neutral.
+- Colors are tokens in `app/app.css` `@theme` (`bg-surface`, `text-muted`, `bg-game text-on-game`, ...), matching `docs/design-system/tokens.json`. Never a hex value or a stock Tailwind color in code; emails take hex from `app/utils/email-colors.ts`. `app/utils/colors.test.ts` enforces both.
+- One light theme: royal blue `primary` (#2251C4) for actions and the logo, coral for decoration only. The AYSO-era red and cyan are retired.
 
 ### File Uploads & AI
 - **UploadThing** - Image and video upload and CDN hosting (smaller copies are made in the browser before upload)
@@ -492,15 +493,8 @@ import { getImageUrl } from '~/utils/image';
 const imageUrl = getImageUrl(player.profilePicture);
 ```
 
-### 7. CSS Variables
-Use CSS custom properties for theming:
-```css
-/* Defined in /app/app.css */
-var(--primary-color)
-var(--accent-color)
-var(--background)
-var(--text-color)
-```
+### 7. Colors
+Use the token utilities from `app/app.css` (`bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `bg-primary text-on-primary`, `bg-warning-soft text-warning`, ...), chosen by `docs/design-system/color-guide.md`. Event date tiles: `<DateTile kind="game" | "practice" | "other">`. The old `var(--primary)`-style aliases in `:root` still exist for legacy code; don't add new uses.
 
 ## Environment Variables
 

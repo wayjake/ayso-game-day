@@ -435,7 +435,7 @@ function EmailSection({
             </div>
           </dl>
           {/* Built by renderInvoiceEmail, which escapes everything the coach typed */}
-          <div className="mt-3 overflow-x-auto rounded-xl bg-white p-4 text-slate-900 ring-1 ring-line" dangerouslySetInnerHTML={{ __html: email.html }} />
+          <div className="mt-3 overflow-x-auto rounded-xl bg-white p-4 text-ink ring-1 ring-line" dangerouslySetInnerHTML={{ __html: email.html }} />
           {draft && index < 0 && <p className={hintClass}>This family isn't picked, so they won't get it this time.</p>}
         </Card>
       </div>
@@ -542,7 +542,7 @@ function ReceiptEmailSection({ saved, sample, real }: { saved: { subject: string
             </div>
           </dl>
           {/* Built by renderReceiptEmail, which escapes everything the coach typed */}
-          <div className="mt-3 overflow-x-auto rounded-xl bg-white p-4 text-slate-900 ring-1 ring-line" dangerouslySetInnerHTML={{ __html: email.html }} />
+          <div className="mt-3 overflow-x-auto rounded-xl bg-white p-4 text-ink ring-1 ring-line" dangerouslySetInnerHTML={{ __html: email.html }} />
         </Card>
       </div>
     </section>

@@ -319,7 +319,7 @@ export default function TeamOverview({ loaderData }: Route.ComponentProps) {
                     to={`${base}/rsvps/${e.type}/${e.id}`}
                     className="group flex items-center gap-4 rounded-xl px-2 py-2.5 transition hover:bg-surface-2"
                   >
-                    <DateTile iso={e.date} />
+                    <DateTile iso={e.date} kind={e.type === "game" ? "game" : "practice"} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{e.title}</div>
                       <div className="truncate text-sm text-muted">

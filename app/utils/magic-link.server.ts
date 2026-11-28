@@ -8,6 +8,7 @@ import { createUser } from "~/utils/auth.server";
 import { escapeHtml, isEmailConfigured, sendEmail } from "~/utils/email.server";
 import { normalizeEmail } from "~/utils/invites.server";
 import { linkFamily } from "~/utils/parent-invites.server";
+import { emailColors } from "~/utils/email-colors";
 
 // Passwordless sign-in for families. Any email that's on a player's contact
 // list (or already linked to a player) can ask for a link. Using it signs them
@@ -150,15 +151,15 @@ export async function requestMagicLink(request: Request, rawEmail: string) {
       `If you didn't ask for it, you can ignore this email.`,
     ].join("\n"),
     html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; color: #101B2D;">
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; color: ${emailColors.ink};">
         <p>Sign in to BenchTalk to see the schedule, RSVP and message the coaches.</p>
         <p style="margin: 24px 0;">
-          <a href="${escapeHtml(url)}" style="background: #2251C4; color: #fff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">Sign in</a>
+          <a href="${escapeHtml(url)}" style="background: ${emailColors.primary}; color: ${emailColors.onPrimary}; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">Sign in</a>
         </p>
-        <p style="color: #536175; font-size: 13px;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>
+        <p style="color: ${emailColors.muted}; font-size: 13px;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>
         <p style="margin: 24px 0 4px;">Using the BenchTalk app on your Home Screen? Enter this code there instead:</p>
         <p style="margin: 0 0 24px; font-size: 32px; font-weight: 700; letter-spacing: 6px; font-family: ui-monospace, Menlo, monospace;">${formatCode(code)}</p>
-        <p style="color: #536175; font-size: 13px;">The link and code work once and expire in ${LINK_TTL_MINUTES} minutes. If you didn't ask for them, ignore this email.</p>
+        <p style="color: ${emailColors.muted}; font-size: 13px;">The link and code work once and expire in ${LINK_TTL_MINUTES} minutes. If you didn't ask for them, ignore this email.</p>
       </div>
     `,
   });

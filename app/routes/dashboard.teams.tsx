@@ -132,7 +132,7 @@ export default function TeamsPage({ loaderData }: Route.ComponentProps) {
                   to={teamPath(team, `games/${team.nextGame.id}/lineup`)}
                   className="relative z-10 mt-5 flex items-center gap-3 rounded-xl p-3 ring-1 ring-line transition hover:bg-canvas hover:ring-line-strong"
                 >
-                  <DateTile iso={team.nextGame.gameDate} />
+                  <DateTile iso={team.nextGame.gameDate} kind="game" />
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-primary">Next game</div>
                     <div className="truncate font-semibold">vs {team.nextGame.opponent}</div>

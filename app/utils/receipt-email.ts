@@ -8,6 +8,7 @@
 
 import { formatCents, type Cents } from "./money.ts";
 import { emailHtml, escapeHtml, fillPlaceholders, joinNames, paragraphsHtml, SUBJECT_MAX, BODY_MAX } from "./invoice-email.ts";
+import { emailColors } from "./email-colors.ts";
 
 export const DEFAULT_RECEIPT_SUBJECT = "{team}: we got your {amount} payment";
 
@@ -123,17 +124,17 @@ export function renderReceiptEmail(template: ReceiptEmailTemplate, d: ReceiptEma
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-  const cell = "padding:6px 0;border-bottom:1px solid #e2e8f0";
+  const cell = `padding:6px 0;border-bottom:1px solid ${emailColors.line}`;
   const html = parts
     .map((p) => {
       if (isBlock(p, "details")) {
         return `<table style="width:100%;border-collapse:collapse;font-size:14px;margin:0 0 16px">
-${rows.map(([k, v]) => `<tr><td style="${cell};color:#475569">${k}</td><td style="${cell};text-align:right">${escapeHtml(v)}</td></tr>`).join("\n")}
+${rows.map(([k, v]) => `<tr><td style="${cell};color:${emailColors.muted}">${k}</td><td style="${cell};text-align:right">${escapeHtml(v)}</td></tr>`).join("\n")}
 </table>`;
       }
       if (isBlock(p, "pay_link")) {
         if (!d.payUrl) return "";
-        return `<p style="margin:0 0 16px"><a href="${escapeHtml(d.payUrl)}" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${owed > 0 ? `See it and pay ${formatCents(owed)}` : "See your invoices"}</a><br><span style="color:#64748b;font-size:13px">No sign-in needed.</span></p>`;
+        return `<p style="margin:0 0 16px"><a href="${escapeHtml(d.payUrl)}" style="display:inline-block;background:${emailColors.primary};color:${emailColors.onPrimary};text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${owed > 0 ? `See it and pay ${formatCents(owed)}` : "See your invoices"}</a><br><span style="color:${emailColors.muted};font-size:13px">No sign-in needed.</span></p>`;
       }
       return paragraphsHtml(p, plain);
     })
