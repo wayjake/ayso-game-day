@@ -8,7 +8,7 @@ export function BenchTalkTile({ size = 32, className = "" }: { size?: number; cl
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden className={`shrink-0 ${className}`}>
       <rect width="64" height="64" rx="16" className="fill-primary" />
-      <path fill="#fff" fillRule="evenodd" transform="translate(6.779 6.385) scale(0.788)" d={MARK_PATH} />
+      <path className="fill-on-primary" fillRule="evenodd" transform="translate(6.779 6.385) scale(0.788)" d={MARK_PATH} />
     </svg>
   );
 }

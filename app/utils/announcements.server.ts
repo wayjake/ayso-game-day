@@ -30,6 +30,7 @@ import { coachFromAddress, escapeHtml, familyDeliveryAddress, sendEmail, textToH
 
 import { ASKS, MAX_BODY, MAX_SUBJECT, type Ask } from "./announcements";
 import { compareIds, isId, parseId } from "~/utils/ids";
+import { emailColors } from "~/utils/email-colors";
 export { ASKS, MAX_BODY, MAX_SUBJECT, type Ask };
 
 function appOrigin(request: Request) {
@@ -86,17 +87,17 @@ function announcementEmail({
 
   const button =
     ask === "ack"
-      ? `<p style="margin:24px 0"><a href="${escapeHtml(ackUrl)}" style="display:inline-block;background:#2251c4;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px">Got it ✓</a></p>`
+      ? `<p style="margin:24px 0"><a href="${escapeHtml(ackUrl)}" style="display:inline-block;background:${emailColors.primary};color:${emailColors.onPrimary};text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px">Got it ✓</a></p>`
       : ask === "reply"
-        ? `<p style="margin:24px 0;padding:12px 14px;background:#e9eefb;border-radius:10px;color:#1a3e9c">Please reply to this email. ${escapeHtml(whoSees)}</p>`
+        ? `<p style="margin:24px 0;padding:12px 14px;background:${emailColors.primarySoft};border-radius:10px;color:${emailColors.primaryInk}">Please reply to this email. ${escapeHtml(whoSees)}</p>`
         : "";
 
-  const html = `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;color:#0f172a;max-width:560px">
-  <p style="margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#64748b">${escapeHtml(teamName)}${reminder ? " · Reminder" : ""}</p>
+  const html = `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;color:${emailColors.ink};max-width:560px">
+  <p style="margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:${emailColors.muted}">${escapeHtml(teamName)}${reminder ? " · Reminder" : ""}</p>
   <h1 style="margin:0 0 18px;font-size:20px;line-height:1.3">${escapeHtml(subject)}</h1>
   ${textToHtml(body)}
   ${button}
-  <p style="margin:28px 0 0;font-size:12px;color:#64748b">Sent by ${escapeHtml(coachName)} with BenchTalk. ${escapeHtml(footer)}</p>
+  <p style="margin:28px 0 0;font-size:12px;color:${emailColors.muted}">Sent by ${escapeHtml(coachName)} with BenchTalk. ${escapeHtml(footer)}</p>
 </div>`;
   return { text, html };
 }

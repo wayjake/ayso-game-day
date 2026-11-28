@@ -18,13 +18,13 @@ type ButtonSize = "sm" | "md" | "lg" | "icon-sm" | "icon";
 
 const buttonBase =
   // Labels wrap rather than run off the screen when the iPhone's text size is turned up
-  "inline-flex items-center justify-center gap-2 rounded-lg text-center leading-tight font-semibold transition duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0";
+  "inline-flex items-center justify-center gap-2 rounded-lg text-center leading-tight font-semibold transition duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:border-transparent disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none [&_svg]:shrink-0";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-white shadow-card hover:bg-primary-hover",
+  primary: "bg-primary text-on-primary shadow-card hover:bg-primary-hover",
   secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-2",
   ghost: "text-muted hover:bg-surface-2 hover:text-ink",
-  danger: "bg-danger text-white shadow-card hover:brightness-95",
+  danger: "bg-danger text-on-primary shadow-card hover:brightness-95",
   "danger-soft": "text-danger hover:bg-danger-soft",
 };
 
@@ -177,11 +177,23 @@ export function Page({
   );
 }
 
-// Calendar-style date block for game lists ("OCT / 17")
-export function DateTile({ iso, className }: { iso: string; className?: string }) {
+// Calendar-style date block for event lists ("OCT / 17"). The tile shows an event's
+// type (docs/design-system, EventRow): a game is a solid plum `game` tile, a practice
+// a pale teal `practice-soft` one, anything else (a tournament) an outlined surface.
+// Status never repaints it.
+export type DateTileKind = "game" | "practice" | "other";
+
+const dateTileKinds: Record<DateTileKind, { tile: string; month: string }> = {
+  game: { tile: "bg-game text-on-game", month: "text-on-game" },
+  practice: { tile: "bg-practice-soft text-practice-ink", month: "text-practice-ink" },
+  other: { tile: "bg-surface text-ink ring-1 ring-line-strong", month: "text-muted" },
+};
+
+export function DateTile({ iso, kind, className }: { iso: string; kind: DateTileKind; className?: string }) {
+  const k = dateTileKinds[kind];
   return (
-    <div className={cx("flex w-12 shrink-0 flex-col items-center rounded-lg bg-surface-2 py-1 ring-1 ring-line", className)}>
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+    <div className={cx("flex w-12 shrink-0 flex-col items-center rounded-lg py-1", k.tile, className)}>
+      <span className={cx("text-[11px] font-semibold uppercase tracking-wider", k.month)}>
         {formatGameDate(iso, { month: "short" })}
       </span>
       <span className="font-display text-xl font-bold leading-none tabular">{formatGameDate(iso, { day: "numeric" })}</span>

@@ -30,6 +30,7 @@ import { isId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
 import { publishConversation } from "~/utils/realtime.server";
 import { coachFromAddress, familyDeliveryAddress, sendEmail, textToHtml, escapeHtml } from "~/utils/email.server";
+import { emailColors } from "~/utils/email-colors";
 
 // Three kinds of conversation per team:
 //   team   - every staff member and every linked parent
@@ -1173,7 +1174,7 @@ async function emailCoachMessage(
     to: deliverTo,
     subject: thread.subject ?? `Message from ${coach?.name || "your coach"} (${teamName})`,
     text: `${message.body}\n\n--\nReply to this email to answer ${coachName} (${teamName}). Only ${coachName} sees it.`,
-    html: `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:#0f172a">${textToHtml(message.body)}<p style="margin:24px 0 0;font-size:12px;color:#64748b">Reply to this email to answer ${escapeHtml(coachName)} (${escapeHtml(teamName)}). Only ${escapeHtml(coachName)} sees it.</p></div>`,
+    html: `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:${emailColors.ink}">${textToHtml(message.body)}<p style="margin:24px 0 0;font-size:12px;color:${emailColors.muted}">Reply to this email to answer ${escapeHtml(coachName)} (${escapeHtml(teamName)}). Only ${escapeHtml(coachName)} sees it.</p></div>`,
     headers: {
       ...(thread.inReplyTo ? { "In-Reply-To": thread.inReplyTo } : {}),
       ...(thread.references ? { References: thread.references } : {}),

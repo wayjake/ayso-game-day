@@ -70,13 +70,13 @@ export function NotifyPrompt({ push, audience = "family" }: { push: PushState; a
           />
           <ul className="mt-5 space-y-2.5 text-[15px]">
             <li className="flex gap-3">
-              <ChatsCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-pitch" aria-hidden />
+              <ChatsCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-primary" aria-hidden />
               {audience === "coach"
                 ? "Messages and email replies from families"
                 : "New messages from the coaches and the team"}
             </li>
             <li className="flex gap-3">
-              <CalendarX size={20} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden />
+              <CalendarX size={20} weight="fill" className="mt-0.5 shrink-0 text-primary" aria-hidden />
               {audience === "coach"
                 ? "Players who can't make a game or practice"
                 : "New, moved or cancelled games and practices"}

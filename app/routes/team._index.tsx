@@ -319,7 +319,7 @@ export default function TeamOverview({ loaderData }: Route.ComponentProps) {
                     to={`${base}/rsvps/${e.type}/${e.id}`}
                     className="group flex items-center gap-4 rounded-xl px-2 py-2.5 transition hover:bg-surface-2"
                   >
-                    <DateTile iso={e.date} />
+                    <DateTile iso={e.date} kind={e.type === "game" ? "game" : "practice"} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{e.title}</div>
                       <div className="truncate text-sm text-muted">
@@ -413,9 +413,9 @@ function PitchArt({ className }: { className?: string }) {
 function RsvpSummary({ counts, compact = false, className }: { counts: RsvpCounts; compact?: boolean; className?: string }) {
   const parts = [
     { n: counts.yes, label: "going", tone: "text-success" },
-    { n: counts.maybe, label: "maybe", tone: "text-warning" },
-    { n: counts.no, label: "can't", tone: "text-danger" },
-    { n: counts.none, label: "no answer", tone: "text-subtle" },
+    { n: counts.maybe, label: "maybe", tone: "text-ink" },
+    { n: counts.no, label: "can't", tone: "text-ink" },
+    { n: counts.none, label: "no answer", tone: "text-warning" },
   ].filter((p) => p.n > 0);
   if (parts.length === 0) return null;
   return (

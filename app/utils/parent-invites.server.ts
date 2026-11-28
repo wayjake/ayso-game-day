@@ -8,6 +8,7 @@ import { inviteUrl as staffInviteUrl, normalizeEmail } from "~/utils/invites.ser
 import { claimFamilyConversation } from "~/utils/messages.server";
 import { alertStaff } from "~/utils/staff-alerts.server";
 import { teamPath } from "~/utils/team-path";
+import { emailColors } from "~/utils/email-colors";
 
 // Parent invites go out per family: one email address per team, covering every
 // player on the team whose contacts list that address (so siblings come along).
@@ -321,7 +322,7 @@ export function parentInviteEmail({
     "Team chat, announcements and a private thread with the coaches",
     "Team photos and videos",
   ];
-  const iphone = ["Open the link in Safari", "Tap the Share button, then Add to Home Screen", "Open BenchTalk from your Home Screen and turn on notifications"];
+  const iphone = ["Open the link in Safari or Chrome", "Tap the Share button (in Chrome it's next to the address bar), then Add to Home Screen", "Open BenchTalk from your Home Screen and turn on notifications"];
   const android = ["Open the link in Chrome", "Tap the menu (three dots), then Install app or Add to Home screen", "Open BenchTalk from your home screen and allow notifications"];
 
   const subject = `${coachName} invited you to ${team.name} on BenchTalk`;
@@ -350,16 +351,16 @@ export function parentInviteEmail({
     `This link expires in ${INVITE_TTL_DAYS} days. Questions? Just reply to this email to reach ${coachName}.`,
   ].join("\n");
 
-  const muted = "color: #536175;";
-  const h2 = "margin: 28px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #536175;";
+  const muted = `color: ${emailColors.muted};`;
+  const h2 = `margin: 28px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: ${emailColors.muted};`;
   const list = (items: string[], ordered = false) =>
     `<${ordered ? "ol" : "ul"} style="margin: 0; padding-left: 20px;">${items.map((i) => `<li style="margin: 4px 0;">${escapeHtml(i)}</li>`).join("")}</${ordered ? "ol" : "ul"}>`;
 
   const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; color: #101B2D; font-size: 15px; line-height: 1.5;">
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; color: ${emailColors.ink}; font-size: 15px; line-height: 1.5;">
       <p style="margin: 0 0 16px;">${escapeHtml(coachName)} invited you to join <strong>${escapeHtml(team.name)}</strong> on BenchTalk as ${escapeHtml(kids)}'s family.</p>
 
-      <div style="border: 1px solid #E3E8EF; border-radius: 12px; padding: 16px 18px;">
+      <div style="border: 1px solid ${emailColors.line}; border-radius: 12px; padding: 16px 18px;">
         <div style="font-size: 18px; font-weight: 700;">${escapeHtml(team.name)}</div>
         ${details.length ? `<div style="${muted} font-size: 14px;">${details.map(escapeHtml).join(" &middot; ")}</div>` : ""}
         <div style="margin-top: 10px; font-size: 14px;">
@@ -373,7 +374,7 @@ export function parentInviteEmail({
       ${list(features)}
 
       <p style="margin: 28px 0;">
-        <a href="${escapeHtml(url)}" style="background: #2251C4; color: #fff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">Join the team</a>
+        <a href="${escapeHtml(url)}" style="background: ${emailColors.primary}; color: ${emailColors.onPrimary}; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">Join the team</a>
       </p>
 
       <h2 style="${h2}">Put it on your phone</h2>

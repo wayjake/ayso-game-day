@@ -45,7 +45,7 @@ export function PushControls({
             </Button>
           ) : (
             <p className="mt-1 text-muted">
-              In Safari, tap Share, then <strong className="text-ink">Add to Home Screen</strong>. Open it from there and turn
+              In Safari or Chrome, tap Share, then <strong className="text-ink">Add to Home Screen</strong>. Open it from there and turn
               notifications on.
             </p>
           )}

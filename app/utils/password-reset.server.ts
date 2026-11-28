@@ -4,6 +4,7 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { escapeHtml, isEmailConfigured, sendEmail } from "~/utils/email.server";
 import { hashPassword } from "~/utils/auth.server";
 import { normalizeEmail } from "~/utils/invites.server";
+import { emailColors } from "~/utils/email-colors";
 
 const RESET_TTL_MINUTES = 60;
 
@@ -67,14 +68,14 @@ export async function requestPasswordReset(request: Request, email: string) {
       `If you didn't ask for this, you can ignore this email. Your password won't change.`,
     ].join("\n"),
     html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; color: #101B2D;">
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; color: ${emailColors.ink};">
         <p>${escapeHtml(greeting)}</p>
         <p>Someone asked to reset the password for your BenchTalk account.</p>
         <p style="margin: 24px 0;">
-          <a href="${escapeHtml(url)}" style="background: #2251C4; color: #fff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">Choose a new password</a>
+          <a href="${escapeHtml(url)}" style="background: ${emailColors.primary}; color: ${emailColors.onPrimary}; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">Choose a new password</a>
         </p>
-        <p style="color: #536175; font-size: 13px;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>
-        <p style="color: #536175; font-size: 13px;">This link works once and expires in ${RESET_TTL_MINUTES} minutes. If you didn't ask for this, ignore this email and your password won't change.</p>
+        <p style="color: ${emailColors.muted}; font-size: 13px;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>
+        <p style="color: ${emailColors.muted}; font-size: 13px;">This link works once and expires in ${RESET_TTL_MINUTES} minutes. If you didn't ask for this, ignore this email and your password won't change.</p>
       </div>
     `,
   });

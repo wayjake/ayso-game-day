@@ -13,6 +13,44 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "Home Screen from Chrome on iPhone",
+    summary: "The invite email and the install steps now say you can add BenchTalk to an iPhone's Home Screen from Chrome as well as Safari.",
+    changes: [
+      { kind: "fixed", text: "The parent invite email, the add-to-Home-Screen sheet and the notifications card no longer say iPhone families must use Safari: Chrome works too." },
+    ],
+  },
+  {
+    date: "2026-11-28",
+    title: "Games and practices in color",
+    summary: "Games are plum and practices teal, so you can tell them apart at a glance.",
+    changes: [
+      { kind: "improved", text: "On every schedule a game has a solid plum date and a practice a pale teal one. On the family schedule each card has an edge and label in the same color." },
+    ],
+  },
+  {
+    date: "2026-11-28",
+    title: "Games stand out on the schedule",
+    summary: "Game and practice dates look different at a glance, and emails match the app.",
+    changes: [
+      { kind: "improved", text: "On every schedule, a game's date is a dark tile and a practice's a light one, so Saturday's game is the first thing you see. Tournaments get an outlined tile." },
+      { kind: "improved", text: "Emails from BenchTalk (invoices, receipts, invites, announcements and staff alerts) use the app's own blue button and text colors." },
+      { kind: "improved", text: "A button you can't use yet is grey, instead of a faded blue that still looked tappable." },
+      { kind: "improved", text: "Maybe and Can't go answers are shown in grey rather than amber and red: a family that can't make it has done what was asked. Families who haven't answered are what's highlighted now." },
+      { kind: "improved", text: "Family schedule cards drop the colored edge; the date tile already says whether it's a game or a practice." },
+    ],
+  },
+  {
+    date: "2026-11-28",
+    title: "A tidier schedule for families",
+    summary: "Once you've answered for an event, its Going / Maybe / Can't go buttons fold away, and each event card is easier to tell apart.",
+    changes: [
+      { kind: "improved", text: "Families: once every kid on an event has an answer, the buttons fold into one line, like \"Charles · Going\", with Change to answer again." },
+      { kind: "improved", text: "If the other parent or a coach answered for your kid, the schedule says who, so it's clear nothing was picked for you." },
+      { kind: "improved", text: "Each game and practice card has a colored edge (blue for games, green for practices) and a white footer, so it's clear where one event ends and the next begins." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "Tournaments",
     summary: "Put a tournament's games together as one event, so a weekend shows up as a weekend.",
     changes: [
