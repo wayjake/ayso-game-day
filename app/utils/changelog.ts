@@ -14,7 +14,7 @@ export const releases: Release[] = [
   {
     date: "2026-11-28",
     title: "Games stand out on the schedule",
-    summary: "Colors now follow one guide across the app and email, so the same color always means the same thing.",
+    summary: "Game and practice dates look different at a glance, and emails match the app.",
     changes: [
       { kind: "improved", text: "On every schedule, a game's date is a dark tile and a practice's a light one, so Saturday's game is the first thing you see. Tournaments get an outlined tile." },
       { kind: "improved", text: "Emails from BenchTalk (invoices, receipts, invites, announcements and staff alerts) use the app's own blue button and text colors." },

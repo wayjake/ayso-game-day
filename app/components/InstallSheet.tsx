@@ -301,15 +301,16 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
   );
 }
 
-// Drawn to look like the buttons they point at, rather than the app's own icon set, in
-// Safari's own system blue: the one color in the app that isn't a token (color-guide.md, Pictures)
-const glyph = "inline-block size-5 -translate-y-0.5 align-middle text-[#007AFF]";
+// Drawn to look like the buttons they point at, rather than the app's own icon set
+const glyph = "inline-block size-5 -translate-y-0.5 align-middle";
+// Share and Add in Safari's own system blue: the one color in the app that isn't a token (color-guide.md, Pictures)
+const safariGlyph = `${glyph} text-[#007AFF]`;
 
 function ShareIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className={glyph}
+      className={safariGlyph}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
@@ -327,7 +328,7 @@ function AddIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className={glyph}
+      className={safariGlyph}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"

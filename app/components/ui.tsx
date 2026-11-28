@@ -185,7 +185,8 @@ export type DateTileKind = "game" | "practice" | "other";
 
 const dateTileKinds: Record<DateTileKind, { tile: string; month: string }> = {
   game: { tile: "bg-game text-on-game", month: "text-on-game" },
-  practice: { tile: "bg-practice text-on-practice", month: "text-muted" },
+  // The hairline keeps it visible on rows that hover to surface-2
+  practice: { tile: "bg-practice text-on-practice ring-1 ring-line", month: "text-muted" },
   other: { tile: "bg-surface text-ink ring-1 ring-line-strong", month: "text-muted" },
 };
 
