@@ -102,6 +102,7 @@ export type RsvpRow = {
   eventId: string;
   status: RsvpStatus;
   note: string | null;
+  respondedBy: string; // user id of whoever answered (a parent, or staff answering for the family)
 };
 
 export async function getRsvps(teamIds: string[], playerIds?: string[]): Promise<RsvpRow[]> {
@@ -113,6 +114,7 @@ export async function getRsvps(teamIds: string[], playerIds?: string[]): Promise
       eventId: rsvps.eventId,
       status: rsvps.status,
       note: rsvps.note,
+      respondedBy: rsvps.respondedBy,
     })
     .from(rsvps)
     .where(and(inArray(rsvps.teamId, teamIds), playerIds ? inArray(rsvps.playerId, playerIds) : undefined));

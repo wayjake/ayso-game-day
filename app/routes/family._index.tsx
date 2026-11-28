@@ -1,15 +1,16 @@
 import type { Route } from "./+types/family._index";
 import { teamPath } from "~/utils/team-path";
-import { Link, data, useSearchParams } from "react-router";
-import { db, pushSubscriptions } from "~/db";
-import { eq } from "drizzle-orm";
+import { useState } from "react";
+import { Link, data, useFetchers, useSearchParams } from "react-router";
+import { db, pushSubscriptions, users } from "~/db";
+import { eq, inArray } from "drizzle-orm";
 import { requireParent, getCoachUserIds } from "~/utils/family.server";
 import { getEvents, getRsvps, getTeamEvent, setRsvp } from "~/utils/schedule.server";
-import { eventDayPhrase, eventPhrase, isRsvpStatus, type ScheduleEvent } from "~/utils/schedule";
+import { RSVP_LABELS, eventDayPhrase, eventPhrase, isRsvpStatus, type RsvpStatus, type ScheduleEvent } from "~/utils/schedule";
 import type { JobView } from "~/utils/jobs";
 import { sendPush, isPushConfigured } from "~/utils/push.server";
 import { formatGameDate, formatGameTime, formatTimeRange, relativeGameDay, todayISO } from "~/utils/dates";
-import { RsvpButtons } from "~/components/RsvpButtons";
+import { RsvpButtons, rsvpFetcherKey } from "~/components/RsvpButtons";
 import { getFamilyMoney, type FamilyTeamMoney } from "~/utils/ledger.server";
 import { familySharesByGame } from "~/utils/billing.server";
 import { formatCents } from "~/utils/money";
@@ -20,7 +21,7 @@ import { FamilyEventJobs } from "~/components/EventJobs";
 import { getTournaments } from "~/utils/tournaments.server";
 import { tournamentDates } from "~/utils/tournaments";
 import { Alert, Badge, Card, DateTile, EmptyState, HomeAwayBadge, PlayerAvatar, buttonClass, cx } from "~/components/ui";
-import { Bell, CalendarBlank, CaretRight, Clock, Coins, ListChecks, MapPin, Note, Sneaker, SoccerBall, Trophy } from "@phosphor-icons/react";
+import { Bell, CalendarBlank, CaretRight, Check, Clock, Coins, ListChecks, MapPin, Note, Question, Sneaker, SoccerBall, Trophy, X } from "@phosphor-icons/react";
 import { navMotion } from "~/utils/nav-motion";
 import { parseId } from "~/utils/ids";
 
@@ -28,7 +29,17 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { user, kids, teamIds } = await requireParent(request);
   const today = todayISO();
   const events = await getEvents(teamIds, { from: today });
-  const answers = await getRsvps(teamIds, kids.map((k) => k.playerId));
+  const rows = await getRsvps(teamIds, kids.map((k) => k.playerId));
+  // Who answered, so a family can see it was the other parent (or a coach), not a default
+  const responderIds = [...new Set(rows.map((r) => r.respondedBy).filter((id) => id !== user.id))];
+  const responders = responderIds.length
+    ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, responderIds))
+    : [];
+  const firstNames = new Map(responders.map((r) => [r.id, r.name?.trim().split(" ")[0] || null]));
+  const answers = rows.map(({ respondedBy, ...r }) => ({
+    ...r,
+    by: respondedBy === user.id ? "You" : (firstNames.get(respondedBy) ?? null),
+  }));
   const families = await teamFamilies(teamIds);
   const allJobs = await jobsByEvent(teamIds, families);
   const jobs = Object.fromEntries(events.filter((e) => allJobs[e.key]).map((e) => [e.key, allJobs[e.key]]));
@@ -207,7 +218,7 @@ export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
           </EmptyState>
         </Card>
       ) : (
-        <ul className="mt-6 space-y-3">
+        <ul className="mt-6 space-y-4">
           {items.map((item) =>
             item.kind === "tournament" ? (
               <TournamentCard
@@ -310,7 +321,9 @@ function EventCard({
 
   return (
     <li>
-      <Card className={cx("overflow-hidden", event.cancelled && "opacity-70")}>
+      <Card className={cx("relative overflow-hidden", event.cancelled && "opacity-70")}>
+        {/* A colored edge down the whole card, so it reads as one event from top to bottom */}
+        <span aria-hidden className={cx("absolute inset-y-0 left-0 w-1", isGame ? "bg-brand" : "bg-pitch")} />
         <div className="flex gap-4 p-4">
           <DateTile iso={event.date} />
           <div className="min-w-0 flex-1">
@@ -363,31 +376,126 @@ function EventCard({
 
         <FamilyEventJobs jobs={jobs} myPlayerIds={myPlayerIds} signUpAs={kids[0]?.playerId ?? null} canChange={!event.cancelled && event.date >= today} />
 
-        {!event.cancelled && kids.length > 0 && (
-          <div className="space-y-3 border-t border-line bg-surface-2/50 p-4">
-            {kids.map((kid) => {
-              const answer = answers.find((a) => a.playerId === kid.playerId && a.eventType === event.type && a.eventId === event.id);
-              return (
-                <div key={kid.playerId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-                  <div className="flex min-w-0 items-center gap-2 sm:w-40">
-                    <PlayerAvatar player={kid} size="sm" />
-                    <span className="truncate text-sm font-semibold">{kid.name.split(" ")[0]}</span>
-                  </div>
-                  <div className="flex-1">
-                    <RsvpButtons
-                      playerId={kid.playerId}
-                      eventType={event.type}
-                      eventId={event.id}
-                      status={answer?.status ?? null}
-                      label={kid.name}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {!event.cancelled && kids.length > 0 && <FamilyRsvps event={event} kids={kids} answers={answers} />}
       </Card>
     </li>
+  );
+}
+
+// Each kid's Going / Maybe / Can't go for one event. Once every kid has an
+// answer it folds to one line ("Charles · Going · Becca") with Change, so a
+// long schedule isn't a wall of buttons; answering from the buttons folds it
+// again. Who answered is shown so a family knows it wasn't picked for them.
+const ANSWER_STYLE: Record<RsvpStatus, { tone: "success" | "warning" | "danger"; icon: typeof Check }> = {
+  yes: { tone: "success", icon: Check },
+  maybe: { tone: "warning", icon: Question },
+  no: { tone: "danger", icon: X },
+};
+
+function FamilyRsvps({
+  event,
+  kids,
+  answers,
+}: {
+  event: ScheduleEvent;
+  kids: LoaderData["kids"];
+  answers: LoaderData["answers"];
+}) {
+  const fetchers = useFetchers();
+  // An answer still on its way counts as given, so the card folds straight away
+  const answerFor = (playerId: string): { status: RsvpStatus; by: string | null } | null => {
+    const sending = fetchers.find((f) => f.key === rsvpFetcherKey(playerId, event.type, event.id))?.formData?.get("status");
+    if (isRsvpStatus(sending)) return { status: sending, by: "You" };
+    const saved = answers.find((a) => a.playerId === playerId && a.eventType === event.type && a.eventId === event.id);
+    return saved ? { status: saved.status, by: saved.by } : null;
+  };
+  const [open, setOpen] = useState(() => kids.some((k) => !answerFor(k.playerId)));
+  // Opened with Change: with several kids, wait for Done rather than folding
+  // after the first tap, which would hide the other kids' buttons
+  const [changing, setChanging] = useState(false);
+
+  if (!open) {
+    return (
+      <div className="flex items-center gap-3 border-t border-line px-4 py-2.5">
+        <ul className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-2">
+          {kids.map((kid) => {
+            const answer = answerFor(kid.playerId);
+            if (!answer) return null;
+            const { tone, icon: Icon } = ANSWER_STYLE[answer.status];
+            return (
+              <li key={kid.playerId} className="flex min-w-0 items-center gap-2 text-sm">
+                <PlayerAvatar player={kid} size="sm" />
+                <span className="font-semibold">{kid.name.split(" ")[0]}</span>
+                <Badge tone={tone}>
+                  <Icon size={12} weight="bold" aria-hidden />
+                  {RSVP_LABELS[answer.status]}
+                </Badge>
+                {answer.by && answer.by !== "You" && <span className="truncate text-xs text-muted">by {answer.by}</span>}
+              </li>
+            );
+          })}
+        </ul>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true);
+            setChanging(true);
+          }}
+          aria-expanded={false}
+          aria-label={`Change RSVP for ${kids.map((k) => k.name.split(" ")[0]).join(" & ")}`}
+          className={buttonClass({ size: "sm", variant: "secondary" })}
+        >
+          Change
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 border-t border-line p-4">
+      {kids.map((kid) => {
+        const answer = answerFor(kid.playerId);
+        return (
+          <div key={kid.playerId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <div className="flex min-w-0 items-center gap-2 sm:w-40">
+              <PlayerAvatar player={kid} size="sm" />
+              <span className="truncate text-sm font-semibold">{kid.name.split(" ")[0]}</span>
+              {answer?.by && answer.by !== "You" && <span className="truncate text-xs text-muted">by {answer.by}</span>}
+            </div>
+            <div className="flex-1">
+              <RsvpButtons
+                playerId={kid.playerId}
+                eventType={event.type}
+                eventId={event.id}
+                status={answer?.status ?? null}
+                label={kid.name}
+                onAnswer={() => {
+                  if (changing && kids.length > 1) return;
+                  // Fold once every kid on this event has an answer
+                  if (kids.every((k) => k.playerId === kid.playerId || answerFor(k.playerId))) {
+                    setOpen(false);
+                    setChanging(false);
+                  }
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+      {changing && kids.length > 1 && kids.every((k) => answerFor(k.playerId)) && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setChanging(false);
+            }}
+            className={buttonClass({ size: "sm", variant: "secondary" })}
+          >
+            Done
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
