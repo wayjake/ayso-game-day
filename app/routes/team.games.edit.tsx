@@ -5,9 +5,13 @@ import { requireTeamAccess } from "~/utils/team-access.server";
 import { db, games } from "~/db";
 import { eq, and, sql } from "drizzle-orm";
 import { GameFormFields, readGameForm } from "~/components/GameFormFields";
-import { arrivePhrase, arriveTime, resolveArrive } from "~/utils/arrival";
 import { gameNotesText, parseGameNotes, serializeGameNotes } from "~/utils/game-notes";
-import { notifyFamilies } from "~/utils/schedule.server";
+import { getTeamEvent, notifyFamilies } from "~/utils/schedule.server";
+import { recordChanges, snapshotOf } from "~/utils/event-changes.server";
+import { changeSentence } from "~/utils/event-changes";
+import { getParentUserIds } from "~/utils/family.server";
+import { usersWithPush } from "~/utils/messages.server";
+import { NotifyChangeBox } from "~/components/NotifyChangeBox";
 import { formatGameDateTime } from "~/utils/dates";
 import { Alert, Card, Page, PageHeader, buttonClass } from "~/components/ui";
 import { teamIdFromCode } from "~/utils/team-access.server";
@@ -32,16 +36,25 @@ async function loadGame(request: Request, params: Route.LoaderArgs["params"]) {
     throw new Response("Game not found", { status: 404 });
   }
 
-  return { team, game };
+  return { user, team, game };
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { team, game } = await loadGame(request, params);
-  return data({ team, game, notesText: gameNotesText(game.notes), tournaments: await tournamentChoices(team.id, todayISO(), game.tournamentId) });
+  // Who a change notification would reach: parents on the app with notifications on
+  const parents = await getParentUserIds(team.id);
+  const withPush = (await usersWithPush(parents)).size;
+  return data({
+    team,
+    game,
+    notesText: gameNotesText(game.notes),
+    tournaments: await tournamentChoices(team.id, todayISO(), game.tournamentId),
+    reach: { parents: parents.length, withPush },
+  });
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
-  const { team, game } = await loadGame(request, params);
+  const { user, team, game } = await loadGame(request, params);
   const formData = await request.formData();
   const parsed = readGameForm(formData);
 
@@ -50,6 +63,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const inTournament = await checkGameTournament(team.id, formData.get("tournamentId"), parsed.values.gameDate);
   if ("error" in inTournament) return data({ error: inTournament.error }, { status: 400 });
+
+  const before = await getTeamEvent(team.id, "game", game.id);
 
   // Keep the lineup planner's saved formations; only the text is from the form
   await db
@@ -62,17 +77,16 @@ export async function action({ request, params }: Route.ActionArgs) {
     })
     .where(eq(games.id, game.id));
 
-  const arriveBefore = arriveTime(game.gameTime, resolveArrive(game.arriveMinutes, team.gameArriveMinutes));
-  const arriveMinutes = resolveArrive(parsed.values.arriveMinutes, team.gameArriveMinutes);
-  const moved =
-    game.gameDate !== parsed.values.gameDate ||
-    game.gameTime !== parsed.values.gameTime ||
-    game.field !== parsed.values.field ||
-    arriveBefore !== arriveTime(parsed.values.gameTime, arriveMinutes);
-  if (moved && game.status !== "cancelled") {
+  // Families hear about it only when staff ticked Notify families
+  const after = await getTeamEvent(team.id, "game", game.id);
+  if (formData.get("notifyFamilies") === "1" && before && after && !after.cancelled) {
+    const was = snapshotOf(before);
+    const now = snapshotOf(after);
+    const sentence = changeSentence(was, now, "game");
+    if (sentence) await recordChanges(team.id, "game", [{ eventId: game.id, before: was }], user.id);
     await notifyFamilies(team.id, {
-      title: `Game changed: vs ${parsed.values.opponent}`,
-      body: `Now ${formatGameDateTime(parsed.values.gameDate, parsed.values.gameTime)}${parsed.values.field ? ` at ${parsed.values.field}` : ""}.${arrivePhrase(parsed.values.gameTime, arriveMinutes)}`,
+      title: `${sentence ? "Game changed" : "Game updated"}: vs ${parsed.values.opponent}`,
+      body: sentence ?? `${formatGameDateTime(after.date, after.time)}${after.location ? ` at ${after.location}` : ""}. Tap for the details.`,
       tag: `game-${game.id}`,
     });
   }
@@ -88,7 +102,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function EditGame({ loaderData, actionData }: Route.ComponentProps) {
-  const { team, game, notesText, tournaments } = loaderData;
+  const { team, game, notesText, tournaments, reach } = loaderData;
   const error = actionData?.error;
   const gamesUrl = `${teamPath(team)}/games`;
 
@@ -115,6 +129,8 @@ export default function EditGame({ loaderData, actionData }: Route.ComponentProp
               arriveMinutes: game.arriveMinutes,
             }}
           />
+
+          {game.status !== "cancelled" && <NotifyChangeBox reach={reach} />}
 
           <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
             <Link to={gamesUrl} className={buttonClass({ variant: "secondary", size: "lg" })}>

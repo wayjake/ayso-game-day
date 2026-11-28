@@ -376,6 +376,23 @@ export const practices = sqliteTable('practices', {
   index('practices_team_date_idx').on(t.teamId, t.practiceDate),
 ]);
 
+// A change to a game or practice that staff told families about ("Notify
+// families" on the edit form). Holds the details from before, so families'
+// cards can cross them out next to the new ones (utils/event-changes.ts).
+export const eventChanges = sqliteTable('event_changes', {
+  id: text('id').primaryKey().$defaultFn(() => newId()),
+  teamId: text('team_id').notNull().references(() => teams.id),
+  eventType: text('event_type', { enum: ['game', 'practice'] }).notNull(),
+  eventId: text('event_id').notNull(),
+  before: text('before').notNull(), // JSON EventSnapshot
+  createdBy: text('created_by').references(() => users.id),
+  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (t) => [
+  index('event_changes_event_idx').on(t.teamId, t.eventType, t.eventId),
+]);
+
+export type EventChange = typeof eventChanges.$inferSelect;
+
 // Whether a player is coming to a game or practice. Set by a parent, or by a
 // coach on their behalf. One row per player per event.
 export const rsvps = sqliteTable('rsvps', {

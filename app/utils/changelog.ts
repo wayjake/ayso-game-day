@@ -13,6 +13,16 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "You choose when families hear about a change",
+    summary: "Editing a game or practice only notifies families when you tick Notify families, and their schedule shows exactly what changed.",
+    changes: [
+      { kind: "improved", text: "Coaches: editing a game or practice no longer sends a notification by itself. Tick Notify families about this change when it matters, and leave it off for small fixes." },
+      { kind: "new", text: "When you notify, families see a Changed tag on the event, with the old date, time, place or arrival time crossed out next to the new one." },
+      { kind: "improved", text: "The notification says just what changed, old and new, like \"Sat, Dec 5: now 10:00 AM, at Field 4 (was 9:00 AM, at Field 3).\"" },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "Arrival times",
     summary: "Tell families how early to get to games and practices, and give games notes families can see.",
     changes: [
