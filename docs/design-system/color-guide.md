@@ -6,7 +6,7 @@ Pick a colour by what the thing is, not by what looks good beside it. Ask these 
 | --- | --- | --- | --- |
 | 1 | Can a person tap it to do something? | Action | `primary`, `primary-hover`, `on-primary`; for secondary, `surface`, `line-strong`, `ink` |
 | 2 | Does it report a state? | Status | `success`, `warning`, `danger` with their `-soft` fills; neutral is `muted` on `surface-2` |
-| 3 | Does it say what kind of thing this is? | Type | `game`, `on-game`, `practice`, `on-practice` |
+| 3 | Does it say what kind of thing this is? | Type | `game`, `on-game`, `practice`, `practice-soft`, `practice-ink` |
 | 4 | Is it a picture of something real? | Picture | `pitch`, `pitch-dark`, avatar gradients |
 | 5 | Is it only there for warmth? | Decoration | `coral`, `coral-soft`, `coral-ink` |
 | | None of those | Neutral | `canvas`, `surface`, `surface-2`, `line`, `ink`, `muted`, `subtle` |
@@ -50,33 +50,35 @@ A colour does one job. `primary` is never a status, `warning` is never decoratio
 
 ## Types: games and practices
 
-The date tile shows what type an event is, by weight and never by a new hue. See EventRow.
+Games are plum and practices are teal, on the date tile, the card's edge, the type label and its icon. See EventRow. (Changed 2026-11-28. This section used to tell them apart by weight alone, with an `ink` tile for games and a grey one for practices. Jake wanted colour back so a parent can tell the two apart at a glance.)
 
-| Type | Date tile | Text on it | The title reads |
-| --- | --- | --- | --- |
-| Game | `game` | `on-game` | "vs Rockets" at home, "at Rockets" away |
-| Practice | `practice` | `on-practice`, weekday in `muted` | "Practice" |
-| Anything else | `surface` with a 1px `line-strong` ring | `ink`, weekday in `muted` | What it is: "Team photos" |
+| Type | Date tile | Text on it | Card edge, label, icon | The title reads |
+| --- | --- | --- | --- | --- |
+| Game | `game` (solid plum) | `on-game` | `game` | "vs Rockets" at home, "at Rockets" away |
+| Practice | `practice-soft` (pale teal) | `practice-ink` | `practice` | "Practice" |
+| Anything else | `surface` with a 1px `line-strong` ring | `ink`, weekday in `muted` | none | What it is: "Team photos" |
 
-- Why weight: every green and warm hue already has a job (`success`, `pitch`, `warning`, `danger`, `coral`), and blue means tappable. A new hue for games would have to borrow one of them.
-- `game` is an alias of `ink`: the scoreboard treatment, in the same voice as the display face. `game` against `practice` is 15.2:1, so the difference survives sunlight, a greyscale printout and colour blindness.
-- Never give a game a `primary-soft` tile. It is 1.02:1 from `practice`; nobody could tell them apart.
-- Type and status are separate. A cancelled game keeps its `game` tile, strikes its title in `muted` and gets a `danger` chip that says "Cancelled". Status never repaints the tile.
+- Why these two hues: every other hue already has a job. Green means confirmed (`success`) or grass (`pitch`), amber is attention (`warning`), red is `danger`, orange is `coral`, and blue means tappable (`primary`). Plum (hue 288) and teal (hue 183) are free.
+- They differ in lightness as well as hue. The game tile is solid and dark, the practice tile pale (7.04:1 apart), so the difference survives sunlight, a greyscale printout and colour blindness. The edges alone are only 1.58:1 apart, so never let an edge be the only thing that shows the type: the tile and the label are always there.
+- Teal is as light as `success` (1.06:1) and 39° from it. Keep teal off chips and badges, and keep status colours off the type marks, so a practice is never read as "confirmed".
+- Plain plum or teal text is a label, not a link. Only `primary` text is tappable.
+- Type and status are separate. A cancelled game keeps its `game` tile and edge, strikes its title in `muted` and gets a `danger` chip that says "Cancelled". Status never repaints the tile.
 - Today is a heading above the rows, not a tile colour.
-- In a month grid a game is a solid `game` dot and a practice is a hollow `muted` ring.
+- In a month grid a game is a solid `game` dot and a practice is a `practice` ring.
 - Outside the schedule (a message, an announcement, an email, a notification) say the type in words: "Game Saturday 9:00 AM". Do not colour the sentence.
-- The same pattern covers any two kinds of thing in one list: the one people look for first gets the `ink` weight, the routine one gets `surface-2`, and a word or an icon names both. Kinds of conversation and kinds of money entry are told apart that way. They do not get colours of their own.
+- Only games and practices get colours. Any other two kinds of thing in one list (kinds of conversation, kinds of money entry) are told apart by weight: the one people look for first gets `ink`, the routine one `surface-2`, and a word or an icon names both.
 
 In the app's `@theme`:
 
 ```css
---color-game: var(--color-ink);
---color-on-game: #ffffff;
---color-practice: var(--color-surface-2);
---color-on-practice: var(--color-ink);
+--color-game: #7a2e8e;
+--color-on-game: var(--color-on-primary);
+--color-practice: #0b7a80;
+--color-practice-soft: #e2f3f4;
+--color-practice-ink: #09626a;
 ```
 
-Screens then use `bg-game text-on-game` and `bg-practice text-on-practice`, never `bg-ink` on a tile, so the pattern can change in one place.
+Screens then use `bg-game text-on-game` and `bg-practice-soft text-practice-ink` on tiles, and `bg-game` / `bg-practice` for edges and `text-game` / `text-practice` for labels and icons, never a raw hue, so the pattern can change in one place.
 
 ## Pictures
 
@@ -110,6 +112,6 @@ An email's button is the app's primary button: one per email, for the thing the 
 1. One filled `primary` button.
 2. No hex values and no stock Tailwind colours (`slate-`, `sky-`) in a component. Every colour is a token name.
 3. Every status has a word or an icon, and no row has two `warning` chips.
-4. Game and practice tiles use `game` and `practice`. Nothing else on the screen is tinted to show type.
+4. Games and practices use the `game` and `practice` tokens (tile, edge, label). Nothing else on the screen is tinted to show type, and no other kind of thing gets a hue of its own.
 5. Text is `ink`, `muted` or `subtle`, on `surface` or `canvas`. Nothing lighter carries words.
 6. Coral appears once or not at all.

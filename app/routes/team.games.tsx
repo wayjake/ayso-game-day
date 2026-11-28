@@ -336,7 +336,7 @@ function UpcomingPracticeRow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className={`flex items-center gap-1.5 font-display text-xl font-bold leading-tight tracking-tight ${cancelled ? "text-muted line-through" : ""}`}>
-              <Sneaker size={18} weight="fill" className="text-muted" />
+              <Sneaker size={18} weight="fill" className="text-practice" />
               Practice
             </h3>
             {practice.seriesId && (

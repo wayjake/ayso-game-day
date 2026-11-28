@@ -45,11 +45,13 @@
 	--color-pitch: #2F7D3E;
 	--color-pitch-dark: #276A34;
 
-	/* Event types, shown on the date tile (DateTile). Type is weight, never a new hue */
-	--color-game: var(--color-ink);
+	/* Event types: games are plum, practices teal (docs/design-system/color-guide.md, Types).
+	   Hues nothing else uses, and the two tiles differ in lightness too (solid game, pale practice) */
+	--color-game: #7A2E8E; /* Game tile fill, card edge, label and icon: 8.1:1 on surface */
 	--color-on-game: var(--color-on-primary);
-	--color-practice: var(--color-surface-2);
-	--color-on-practice: var(--color-ink);
+	--color-practice: #0B7A80; /* Practice card edge, label and icon: 5.1:1 on surface */
+	--color-practice-soft: #E2F3F4; /* Practice tile fill */
+	--color-practice-ink: #09626A; /* Text on practice-soft: 6.2:1 */
 
 	--shadow-card: 0 1px 2px rgb(16 27 45 / 0.05), 0 1px 3px rgb(16 27 45 / 0.04);
 	--shadow-raised: 0 4px 12px -2px rgb(16 27 45 / 0.08), 0 2px 4px -2px rgb(16 27 45 / 0.06);

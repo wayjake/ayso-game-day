@@ -177,16 +177,15 @@ export function Page({
   );
 }
 
-// Calendar-style date block for event lists ("OCT / 17"). The tile is what shows an
-// event's type, by weight and never by a new hue (docs/design-system, EventRow):
-// a game is the heavy `game` tile, a practice the quiet `practice` one, anything
-// else (a tournament) an outlined surface. Status never repaints it.
+// Calendar-style date block for event lists ("OCT / 17"). The tile shows an event's
+// type (docs/design-system, EventRow): a game is a solid plum `game` tile, a practice
+// a pale teal `practice-soft` one, anything else (a tournament) an outlined surface.
+// Status never repaints it.
 export type DateTileKind = "game" | "practice" | "other";
 
 const dateTileKinds: Record<DateTileKind, { tile: string; month: string }> = {
   game: { tile: "bg-game text-on-game", month: "text-on-game" },
-  // The hairline keeps it visible on rows that hover to surface-2
-  practice: { tile: "bg-practice text-on-practice ring-1 ring-line", month: "text-muted" },
+  practice: { tile: "bg-practice-soft text-practice-ink", month: "text-practice-ink" },
   other: { tile: "bg-surface text-ink ring-1 ring-line-strong", month: "text-muted" },
 };
 

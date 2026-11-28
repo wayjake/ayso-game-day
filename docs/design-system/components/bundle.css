@@ -83,19 +83,23 @@ body { margin: 0; font-family: var(--font-sans); font-size: 16px; line-height: 2
 /* EventRow: one event in a schedule. The date tile says what type it is. */
 .bt-event { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); color: var(--ink); text-decoration: none; }
 .bt-event + .bt-event { border-top: 1px solid var(--line); }
-.bt-datetile { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-lg); background: var(--practice); color: var(--on-practice); }
-.bt-datetile-day { color: var(--muted); font-weight: 600; font-size: 11px; line-height: 14px; letter-spacing: 0.05em; text-transform: uppercase; }
+.bt-datetile { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-lg); background: var(--practice-soft); color: var(--practice-ink); }
+.bt-datetile-day { color: var(--practice-ink); font-weight: 600; font-size: 11px; line-height: 14px; letter-spacing: 0.05em; text-transform: uppercase; }
 .bt-datetile-num { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 22px; }
 .bt-datetile-game { background: var(--game); color: var(--on-game); }
 .bt-datetile-game .bt-datetile-day { color: var(--on-game); }
-.bt-datetile-other { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.bt-datetile-other { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.bt-datetile-other .bt-datetile-day { color: var(--muted); }
+/* a card's edge in its type colour */
+.bt-event-edge-game { box-shadow: inset 4px 0 0 var(--game); }
+.bt-event-edge-practice { box-shadow: inset 4px 0 0 var(--practice); }
 .bt-event-body { flex: 1; min-width: 0; }
 .bt-event-title { display: block; font-weight: 600; font-size: 16px; line-height: 24px; }
 .bt-event-sub { display: block; color: var(--muted); font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bt-event-meta { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
 .bt-event[data-cancelled] .bt-event-title { color: var(--muted); text-decoration: line-through; }
 /* the same two types as dots, for a month grid */
-.bt-dot { display: inline-block; box-sizing: border-box; width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full); border: 2px solid var(--muted); }
+.bt-dot { display: inline-block; box-sizing: border-box; width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full); border: 2px solid var(--practice); }
 .bt-dot-game { background: var(--game); border-color: var(--game); }
 
 /* Logo mark, inline */

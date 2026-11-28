@@ -321,12 +321,14 @@ function EventCard({
 
   return (
     <li>
-      <Card className={cx("overflow-hidden", event.cancelled && "opacity-70")}>
+      <Card className={cx("relative overflow-hidden", event.cancelled && "opacity-70")}>
+        {/* An edge in the event's type color, so the card reads as one event from top to bottom */}
+        <span aria-hidden className={cx("absolute inset-y-0 left-0 w-1", isGame ? "bg-game" : "bg-practice")} />
         <div className="flex gap-4 p-4">
           <DateTile iso={event.date} kind={isGame ? "game" : "practice"} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className={cx("flex items-center gap-1 text-xs font-bold uppercase tracking-wider", isGame ? "text-ink" : "text-muted")}>
+              <span className={cx("flex items-center gap-1 text-xs font-bold uppercase tracking-wider", isGame ? "text-game" : "text-practice")}>
                 {isGame ? <SoccerBall size={14} weight="fill" /> : <Sneaker size={14} weight="fill" />}
                 {isGame ? "Game" : "Practice"}
               </span>
