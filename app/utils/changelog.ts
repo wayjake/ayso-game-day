@@ -13,6 +13,16 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "A tidier schedule for families",
+    summary: "Once you've answered for an event, its Going / Maybe / Can't go buttons fold away, and each event card is easier to tell apart.",
+    changes: [
+      { kind: "improved", text: "Families: once every kid on an event has an answer, the buttons fold into one line, like \"Charles · Going\", with Change to answer again." },
+      { kind: "improved", text: "If the other parent or a coach answered for your kid, the schedule says who, so it's clear nothing was picked for you." },
+      { kind: "improved", text: "Each game and practice card has a colored edge (blue for games, green for practices) and a white footer, so it's clear where one event ends and the next begins." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "Tournaments",
     summary: "Put a tournament's games together as one event, so a weekend shows up as a weekend.",
     changes: [
