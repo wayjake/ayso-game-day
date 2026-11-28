@@ -178,7 +178,7 @@ function Steps({ platform }: { platform: Platform }) {
   }
 
   if (platform.browser === "in-app") {
-    const browser = platform.os === "ios" ? "Safari" : "Chrome";
+    const browser = platform.os === "ios" ? "Safari or Chrome" : "Chrome";
     return (
       <>
         <p className="text-sm font-semibold">First, open this page in {browser}</p>

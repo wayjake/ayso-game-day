@@ -322,7 +322,7 @@ export function parentInviteEmail({
     "Team chat, announcements and a private thread with the coaches",
     "Team photos and videos",
   ];
-  const iphone = ["Open the link in Safari", "Tap the Share button, then Add to Home Screen", "Open BenchTalk from your Home Screen and turn on notifications"];
+  const iphone = ["Open the link in Safari or Chrome", "Tap the Share button (in Chrome it's next to the address bar), then Add to Home Screen", "Open BenchTalk from your Home Screen and turn on notifications"];
   const android = ["Open the link in Chrome", "Tap the menu (three dots), then Install app or Add to Home screen", "Open BenchTalk from your home screen and allow notifications"];
 
   const subject = `${coachName} invited you to ${team.name} on BenchTalk`;
