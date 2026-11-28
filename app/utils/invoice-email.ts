@@ -47,7 +47,8 @@ export type InvoiceEmailData = {
   number: number;
   family: string;
   players: string[]; // full names; the email uses first names
-  lines: { label: string; cents: Cents }[];
+  // refundableCents: how much of the line could come back (see refundablePart)
+  lines: { label: string; cents: Cents; refundableCents?: Cents }[];
   totalCents: Cents;
   // What the family owes across all their invoices once this one is out (negative: due back)
   balanceCents: Cents;
@@ -60,6 +61,42 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 export function joinNames(names: string[]) {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+// How much of an invoice line could come back to the family: the expense's
+// refundable part (the $400 referee deposit in a $1,100 entry) in proportion to
+// the line, rounded toward zero so it never says more than could come back.
+// Worked out when the invoice is shown, from the expense as it is now, so it's
+// only ever "could": nothing once the expense is settled (refunds received are
+// in the settle-up by then) or for lines that aren't shares (refunds, covers).
+export type RefundRule = {
+  refundable: boolean;
+  refundableCents: Cents | null; // null: all of it
+  baseCents: Cents | null; // the expense's total (split) or its shares added up (fixed)
+  settled: boolean;
+};
+
+export function refundablePart(cents: Cents, rule: RefundRule | undefined): Cents {
+  if (!rule || !rule.refundable || rule.settled || cents === 0) return 0;
+  if (rule.refundableCents === null) return cents;
+  if (!rule.baseCents || rule.baseCents <= 0) return 0;
+  const part = Math.trunc((cents * Math.min(rule.refundableCents, rule.baseCents)) / rule.baseCents);
+  return part === 0 ? 0 : part; // no −0
+}
+
+// What could come back across an invoice's lines (a lowered share counts against it)
+export function refundableTotal(lines: { refundableCents?: Cents }[]): Cents {
+  return Math.max(0, lines.reduce((sum, l) => sum + (l.refundableCents ?? 0), 0));
+}
+
+// "$42.18 refundable*" under a line (only shown when it's more than nothing)
+export function refundableLineText(cents: Cents) {
+  return `${formatCents(cents)} refundable*`;
+}
+
+// The footnote under an invoice with anything refundable on it
+export function refundableFootnote(totalCents: Cents) {
+  return `*Up to ${formatCents(totalCents)} of this could come back to you later, like a deposit returned to the team. It isn't guaranteed.`;
 }
 
 // A line on an invoice that covers more than one kid names whose it is
@@ -125,6 +162,7 @@ export function renderInvoiceEmail(template: InvoiceEmailTemplate, d: InvoiceEma
   // The pay link is the point of the email, so it's never left out
   if (!/\{\s*pay_link\s*\}/i.test(body)) body = `${body}\n\n{pay_link}`;
   const { owed, plain } = values(d);
+  const refundable = refundableTotal(d.lines);
 
   const subject = fillPlaceholders(subjectTpl.replace(BLOCK, "").replace(/[\r\n]+/g, " "), plain, false)
     .replace(/\s+/g, " ")
@@ -137,7 +175,13 @@ export function renderInvoiceEmail(template: InvoiceEmailTemplate, d: InvoiceEma
   // Plain text
   const text = parts
     .map((p) => {
-      if (isBlock(p, "items")) return [...d.lines.map((l) => `  ${l.label}: ${signedAmount(l.cents)}`), `  Total: ${signedAmount(d.totalCents)}`].join("\n");
+      if (isBlock(p, "items")) {
+        return [
+          ...d.lines.map((l) => `  ${l.label}: ${signedAmount(l.cents)}${(l.refundableCents ?? 0) > 0 ? ` (${refundableLineText(l.refundableCents!)})` : ""}`),
+          `  Total: ${signedAmount(d.totalCents)}`,
+          ...(refundable > 0 ? ["", refundableFootnote(refundable)] : []),
+        ].join("\n");
+      }
       if (isBlock(p, "pay_link")) return owed > 0 ? `Pay ${formatCents(owed)} here, no sign-in needed:\n${d.payUrl}` : `See your invoices here, no sign-in needed:\n${d.payUrl}`;
       return fillPlaceholders(p, plain, false);
     })
@@ -151,9 +195,9 @@ export function renderInvoiceEmail(template: InvoiceEmailTemplate, d: InvoiceEma
     .map((p) => {
       if (isBlock(p, "items")) {
         return `<table style="width:100%;border-collapse:collapse;font-size:14px;margin:0 0 16px">
-${d.lines.map((l) => `<tr><td style="${cell};color:${emailColors.muted}">${escapeHtml(l.label)}</td><td style="${cell};text-align:right;white-space:nowrap">${signedAmount(l.cents)}</td></tr>`).join("\n")}
+${d.lines.map((l) => `<tr><td style="${cell};color:${emailColors.muted}">${escapeHtml(l.label)}${(l.refundableCents ?? 0) > 0 ? `<br><span style="font-size:13px">${escapeHtml(refundableLineText(l.refundableCents!))}</span>` : ""}</td><td style="${cell};text-align:right;white-space:nowrap;vertical-align:top">${signedAmount(l.cents)}</td></tr>`).join("\n")}
 <tr><td style="padding:8px 0;font-weight:600">Total</td><td style="padding:8px 0;text-align:right;font-weight:600">${signedAmount(d.totalCents)}</td></tr>
-</table>`;
+</table>${refundable > 0 ? `\n<p style="margin:-8px 0 16px;color:${emailColors.muted};font-size:13px">${escapeHtml(refundableFootnote(refundable))}</p>` : ""}`;
       }
       if (isBlock(p, "pay_link")) {
         return `<p style="margin:0 0 16px"><a href="${escapeHtml(d.payUrl)}" style="display:inline-block;background:${emailColors.primary};color:${emailColors.onPrimary};text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${owed > 0 ? `See it and pay ${formatCents(owed)}` : "See your invoices"}</a><br><span style="color:${emailColors.muted};font-size:13px">No sign-in needed.</span></p>`;

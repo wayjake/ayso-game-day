@@ -7,6 +7,7 @@ import { navMotion } from "~/utils/nav-motion";
 import { formatCents, parseCents, plainAmount, sumCents, type Cents } from "~/utils/money";
 import { FULL_SHARE, METHOD_LABELS, PAYMENT_METHODS, shareTargets, type PaymentMethod, type Rounding, type TxnKind } from "~/utils/ledger";
 import { Alert, Badge, Button, Card, cx, hintClass, inputClass, labelClass } from "~/components/ui";
+import { refundableFootnote, refundableLineText, refundableTotal } from "~/utils/invoice-email";
 
 // "Refundable", or "$400 refundable" when only part of it can come back
 export function RefundableBadge({ item }: { item: { refundable: boolean; refundableCents: Cents | null } }) {
@@ -510,8 +511,21 @@ type InvoiceView = {
   totalCents: Cents;
   paid: Cents;
   remaining: Cents;
-  lines: { label: string; cents: Cents }[];
+  lines: { label: string; cents: Cents; refundableCents?: Cents }[];
 };
+
+// "$42.18 refundable*" under an invoice line, when some of it could come back
+export function RefundableLine({ cents }: { cents?: Cents }) {
+  if (!cents || cents <= 0) return null;
+  return <span className="block text-xs text-subtle">{refundableLineText(cents)}</span>;
+}
+
+// The footnote that goes with it, under the invoice's lines
+export function RefundableFootnote({ lines, className }: { lines: { refundableCents?: Cents }[]; className?: string }) {
+  const total = refundableTotal(lines);
+  if (total <= 0) return null;
+  return <p className={cx("text-xs text-muted", className)}>{refundableFootnote(total)}</p>;
+}
 
 // One invoice for a family: open ones start expanded
 export function InvoiceCard({ inv }: { inv: Pick<InvoiceView, "id" | "number" | "issuedAt" | "totalCents" | "paid" | "remaining" | "lines"> }) {
@@ -539,7 +553,10 @@ export function InvoiceCard({ inv }: { inv: Pick<InvoiceView, "id" | "number" | 
           <ul className="space-y-1.5 border-t border-line px-5 py-3 text-sm">
             {inv.lines.map((l, i) => (
               <li key={i} className="flex justify-between gap-3">
-                <span className="min-w-0 text-muted">{l.label}</span>
+                <span className="min-w-0 text-muted">
+                  {l.label}
+                  <RefundableLine cents={l.refundableCents} />
+                </span>
                 <span className={cx("shrink-0 tabular", l.cents < 0 && "text-success")}>
                   {l.cents < 0 ? "−" : ""}
                   {formatCents(Math.abs(l.cents))}
@@ -547,6 +564,7 @@ export function InvoiceCard({ inv }: { inv: Pick<InvoiceView, "id" | "number" | 
               </li>
             ))}
           </ul>
+          <RefundableFootnote lines={inv.lines} className="border-t border-line px-5 py-3" />
         </details>
       </Card>
     </li>
