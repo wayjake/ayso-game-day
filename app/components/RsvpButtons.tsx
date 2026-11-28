@@ -13,10 +13,12 @@ export function rsvpFetcherKey(playerId: string, eventType: string, eventId: str
   return `rsvp:${playerId}:${eventType}:${eventId}`;
 }
 
+// The picked answer is filled: Going in success, Maybe and Can't go in ink. A family
+// that can't make it did what was asked, so no is never danger (color-guide.md, Status)
 const options: { status: RsvpStatus; icon: typeof Check; active: string }[] = [
-  { status: "yes", icon: Check, active: "bg-success text-white ring-success" },
-  { status: "maybe", icon: Question, active: "bg-warning text-white ring-warning" },
-  { status: "no", icon: X, active: "bg-danger text-white ring-danger" },
+  { status: "yes", icon: Check, active: "bg-success text-on-primary ring-success" },
+  { status: "maybe", icon: Question, active: "bg-ink text-on-primary ring-ink" },
+  { status: "no", icon: X, active: "bg-ink text-on-primary ring-ink" },
 ];
 
 export function RsvpButtons({

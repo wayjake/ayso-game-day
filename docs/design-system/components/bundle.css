@@ -1,0 +1,103 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Geist:wght@400;600&display=swap");
+
+/* BenchTalk component styles. Every colour, distance and radius is a token from tokens.json. */
+
+body { margin: 0; font-family: var(--font-sans); font-size: 16px; line-height: 24px; background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+/* Eyebrow: the label above a headline, in the secondary colour */
+.bt-eyebrow { margin: 0; color: var(--coral-ink); font-weight: 600; font-size: 14px; line-height: 20px; }
+
+/* preview scaffolding */
+.bt-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4); }
+.bt-col { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); }
+
+/* Wordmark */
+.bt-lockup { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none; }
+.bt-mark { width: var(--logo-tile); height: var(--logo-tile); flex: none; display: block; }
+.bt-wordmark { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 28px; letter-spacing: -0.5px; color: var(--ink); }
+.bt-wordmark b { font-weight: inherit; color: var(--primary); }
+
+/* Button */
+.bt-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); box-sizing: border-box; height: var(--control-md); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-lg); background: var(--primary); color: var(--on-primary); font-family: var(--font-sans); font-weight: 600; font-size: 14px; line-height: 20px; text-decoration: none; cursor: pointer; }
+.bt-btn:hover { background: var(--primary-hover); }
+.bt-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.bt-btn-sm { height: var(--control-sm); padding: 0 var(--space-3); }
+.bt-btn-lg { height: var(--control-lg); padding: 0 var(--space-5); font-size: 16px; line-height: 24px; }
+.bt-btn-secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); }
+.bt-btn-secondary:hover { background: var(--surface-2); }
+.bt-btn-ghost { background: transparent; color: var(--muted); }
+.bt-btn-ghost:hover { background: var(--surface-2); color: var(--ink); }
+.bt-btn-danger { background: var(--danger); color: var(--on-primary); }
+.bt-btn-danger:hover { background: var(--danger); }
+.bt-btn-danger:focus-visible { outline-color: var(--danger); }
+.bt-btn:disabled { background: var(--surface-2); border-color: transparent; color: var(--subtle); cursor: default; }
+
+/* Chip */
+.bt-chip { display: inline-flex; align-items: center; box-sizing: border-box; height: var(--chip-height); padding: var(--space-0-5) var(--space-1-5); border-radius: var(--radius-md); background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.bt-chip-primary { background: var(--primary-soft); color: var(--primary-ink); }
+.bt-chip-warning { background: var(--warning-soft); color: var(--warning); }
+.bt-chip-success { background: var(--success-soft); color: var(--success); }
+.bt-chip-danger { background: var(--danger-soft); color: var(--danger); }
+
+/* Tabs */
+.bt-tabs { display: flex; padding: 0 var(--space-4); background: var(--surface); border-bottom: 1px solid var(--line); }
+.bt-tab { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; font-size: 14px; line-height: 20px; text-decoration: none; }
+.bt-tab:hover { color: var(--ink); }
+.bt-tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--primary); }
+
+/* SegmentedControl */
+.bt-seg { display: inline-flex; padding: var(--space-1); border-radius: var(--radius-xl); background: var(--surface-2); }
+.bt-seg-item { box-sizing: border-box; height: var(--control-sm); padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--muted); font-family: var(--font-sans); font-weight: 600; font-size: 14px; line-height: 20px; cursor: pointer; }
+.bt-seg-item[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+
+/* FilterPill */
+.bt-pill { display: inline-flex; align-items: center; box-sizing: border-box; height: var(--control-sm); padding: 0 var(--space-3-5); border: 1px solid var(--line-strong); border-radius: var(--radius-full); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-weight: 600; font-size: 14px; line-height: 20px; cursor: pointer; }
+.bt-pill[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-primary); }
+
+/* Card */
+.bt-card { box-sizing: border-box; padding: var(--space-5); border-radius: var(--radius-2xl); background: var(--surface); box-shadow: var(--shadow-outline); }
+.bt-card-raised { padding: var(--space-8); box-shadow: var(--shadow-raised); }
+.bt-card-title { margin: 0; font-weight: 600; font-size: 16px; line-height: 24px; }
+.bt-card-text { margin: 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+.bt-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-8) var(--space-5); text-align: center; }
+.bt-icon-tile { display: grid; place-items: center; width: var(--control-md); height: var(--control-md); border-radius: var(--radius-lg); background: var(--primary-soft); color: var(--primary); }
+
+/* ConversationRow */
+.bt-conv { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3-5) var(--space-5); color: var(--ink); text-decoration: none; }
+.bt-conv + .bt-conv { border-top: 1px solid var(--line); }
+.bt-conv[aria-current="true"] { background: var(--primary-soft); }
+.bt-conv-body { flex: 1; min-width: 0; }
+.bt-conv-title { display: block; font-weight: 600; font-size: 16px; line-height: 24px; }
+.bt-conv-sub { display: block; color: var(--muted); font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-conv-meta { align-self: flex-start; color: var(--muted); font-size: 12px; line-height: 24px; white-space: nowrap; }
+
+/* MessageBubble */
+.bt-thread { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); background: var(--canvas); }
+.bt-daysep { margin: 0 0 var(--space-2); color: var(--muted); font-weight: 600; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; text-transform: uppercase; text-align: center; }
+.bt-bubble { box-sizing: border-box; max-width: 75%; margin: 0; padding: var(--space-2) var(--space-3-5); border-radius: var(--radius-2xl); font-size: 16px; line-height: 24px; }
+.bt-bubble-out { align-self: flex-end; background: var(--primary); color: var(--on-primary); }
+.bt-bubble-in { align-self: flex-start; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-outline); }
+.bt-bubble-meta { align-self: flex-end; margin: 0; color: var(--muted); font-size: 12px; line-height: 16px; }
+.bt-bubble-meta-in { align-self: flex-start; }
+
+/* EventRow: one event in a schedule. The date tile says what type it is. */
+.bt-event { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); color: var(--ink); text-decoration: none; }
+.bt-event + .bt-event { border-top: 1px solid var(--line); }
+.bt-datetile { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-lg); background: var(--practice); color: var(--on-practice); }
+.bt-datetile-day { color: var(--muted); font-weight: 600; font-size: 11px; line-height: 14px; letter-spacing: 0.05em; text-transform: uppercase; }
+.bt-datetile-num { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 22px; }
+.bt-datetile-game { background: var(--game); color: var(--on-game); }
+.bt-datetile-game .bt-datetile-day { color: var(--on-game); }
+.bt-datetile-other { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.bt-event-body { flex: 1; min-width: 0; }
+.bt-event-title { display: block; font-weight: 600; font-size: 16px; line-height: 24px; }
+.bt-event-sub { display: block; color: var(--muted); font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-event-meta { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+.bt-event[data-cancelled] .bt-event-title { color: var(--muted); text-decoration: line-through; }
+/* the same two types as dots, for a month grid */
+.bt-dot { display: inline-block; box-sizing: border-box; width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full); border: 2px solid var(--muted); }
+.bt-dot-game { background: var(--game); border-color: var(--game); }
+
+/* Logo mark, inline */
+.bt-mark-tile { fill: var(--primary); }
+.bt-mark-fg { fill: var(--on-primary); }

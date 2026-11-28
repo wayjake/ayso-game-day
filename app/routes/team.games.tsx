@@ -251,9 +251,9 @@ function RsvpSummary({ counts, href }: { counts?: RsvpCounts; href: string }) {
     <Link to={href} className="mt-1.5 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md text-sm hover:underline">
       <UsersThree size={16} className="text-subtle" />
       <span className="font-semibold text-success">{counts.yes} going</span>
-      {counts.maybe > 0 && <span className="text-warning">· {counts.maybe} maybe</span>}
-      {counts.no > 0 && <span className="text-danger">· {counts.no} out</span>}
-      {counts.none > 0 && <span className="text-muted">· {counts.none} no reply</span>}
+      {counts.maybe > 0 && <span className="text-muted">· {counts.maybe} maybe</span>}
+      {counts.no > 0 && <span className="text-muted">· {counts.no} out</span>}
+      {counts.none > 0 && <span className="font-semibold text-warning">· {counts.none} no reply</span>}
     </Link>
   );
 }
@@ -262,7 +262,7 @@ function TournamentScheduleRow({ tournament, base, games }: { tournament: Tourna
   return (
     <li className="flex flex-col gap-3 bg-surface-2/50 p-4 sm:px-5 md:flex-row md:items-center md:gap-6">
       <div className="flex min-w-0 flex-1 items-start gap-4">
-        <DateTile iso={tournament.startDate} />
+        <DateTile iso={tournament.startDate} kind="other" />
         <div className="min-w-0 flex-1">
           <h3 className="flex min-w-0 items-center gap-1.5 break-words font-display text-xl font-bold leading-tight tracking-tight">
             <Trophy size={18} weight="fill" className="shrink-0 text-warning" />
@@ -332,11 +332,11 @@ function UpcomingPracticeRow({
   return (
     <li className="flex flex-col gap-3 p-4 sm:px-5 md:flex-row md:items-center md:gap-6">
       <div className="flex min-w-0 flex-1 items-start gap-4">
-        <DateTile iso={practice.practiceDate} className={cancelled ? "opacity-60" : ""} />
+        <DateTile iso={practice.practiceDate} kind="practice" className={cancelled ? "opacity-60" : ""} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className={`flex items-center gap-1.5 font-display text-xl font-bold leading-tight tracking-tight ${cancelled ? "text-muted line-through" : ""}`}>
-              <Sneaker size={18} weight="fill" className="text-pitch" />
+              <Sneaker size={18} weight="fill" className="text-muted" />
               Practice
             </h3>
             {practice.seriesId && (
@@ -404,7 +404,7 @@ function UpcomingGameRow({
   return (
     <li className="flex flex-col gap-3 p-4 sm:px-5 md:flex-row md:items-center md:gap-6">
       <div className="flex min-w-0 flex-1 items-start gap-4">
-        <DateTile iso={game.gameDate} />
+        <DateTile iso={game.gameDate} kind="game" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="min-w-0 break-words font-display text-xl font-bold leading-tight tracking-tight">
@@ -490,7 +490,7 @@ function PastGameRow({ game, base }: { game: GameRow; base: string }) {
   const notes = gameNotesText(game.notes);
   return (
     <li className="flex items-center gap-4 px-4 py-3 sm:px-5">
-      <DateTile iso={game.gameDate} className="opacity-70" />
+      <DateTile iso={game.gameDate} kind="game" className="opacity-70" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="min-w-0 break-words font-semibold text-muted">vs {game.opponent}</h3>

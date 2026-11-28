@@ -129,7 +129,7 @@ function Body({
   return (
     <>
       <ul className="mt-5 space-y-3 text-[15px]">
-        <Benefit icon={<Bell size={20} weight="fill" />} tone="text-brand">
+        <Benefit icon={<Bell size={20} weight="fill" />} tone="text-primary">
           <strong className="font-semibold">Notifications</strong> the moment a coach messages, or a game or practice
           changes or is cancelled
           {platform.os === "ios" && (
@@ -139,10 +139,10 @@ function Body({
         <Benefit icon={<CalendarCheck size={20} weight="fill" />} tone="text-primary">
           RSVP for games and practices in one tap
         </Benefit>
-        <Benefit icon={<ChatsCircle size={20} weight="fill" />} tone="text-pitch">
+        <Benefit icon={<ChatsCircle size={20} weight="fill" />} tone="text-primary">
           Team chat and private messages with each coach
         </Benefit>
-        <Benefit icon={<Lightning size={20} weight="fill" />} tone="text-warning">
+        <Benefit icon={<Lightning size={20} weight="fill" />} tone="text-primary">
           Opens full screen and stays signed in
         </Benefit>
       </ul>
@@ -303,12 +303,14 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 
 // Drawn to look like the buttons they point at, rather than the app's own icon set
 const glyph = "inline-block size-5 -translate-y-0.5 align-middle";
+// Share and Add in Safari's own system blue: the one color in the app that isn't a token (color-guide.md, Pictures)
+const safariGlyph = `${glyph} text-[#007AFF]`;
 
 function ShareIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className={cx(glyph, "text-[#007AFF]")}
+      className={safariGlyph}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
@@ -326,7 +328,7 @@ function AddIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className={cx(glyph, "text-[#007AFF]")}
+      className={safariGlyph}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"

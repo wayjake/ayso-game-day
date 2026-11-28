@@ -13,6 +13,18 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "Games stand out on the schedule",
+    summary: "Game and practice dates look different at a glance, and emails match the app.",
+    changes: [
+      { kind: "improved", text: "On every schedule, a game's date is a dark tile and a practice's a light one, so Saturday's game is the first thing you see. Tournaments get an outlined tile." },
+      { kind: "improved", text: "Emails from BenchTalk (invoices, receipts, invites, announcements and staff alerts) use the app's own blue button and text colors." },
+      { kind: "improved", text: "A button you can't use yet is grey, instead of a faded blue that still looked tappable." },
+      { kind: "improved", text: "Maybe and Can't go answers are shown in grey rather than amber and red: a family that can't make it has done what was asked. Families who haven't answered are what's highlighted now." },
+      { kind: "improved", text: "Family schedule cards drop the colored edge; the date tile already says whether it's a game or a practice." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "A tidier schedule for families",
     summary: "Once you've answered for an event, its Going / Maybe / Can't go buttons fold away, and each event card is easier to tell apart.",
     changes: [

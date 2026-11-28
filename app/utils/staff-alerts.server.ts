@@ -4,6 +4,7 @@ import { escapeHtml, isFamilyDeliveryRedirected, sendEmail } from "~/utils/email
 import { getCoachUserIds } from "~/utils/family.server";
 import { parseNotifyPrefs, wantsNotification, type NotifyKind } from "~/utils/notify";
 import { sendPush, type PushPayload } from "~/utils/push.server";
+import { emailColors } from "~/utils/email-colors";
 
 // Payment alerts for a team's staff: a push, and an email for the kinds that
 // can come by email (utils/notify.ts), each to whoever on staff wants it.
@@ -43,10 +44,10 @@ export async function alertStaff(
     const text = [...lines, url ? `Open it in BenchTalk: ${url}` : "", "You get these because you're on the team's staff. Change which emails you get on your Account page in BenchTalk."]
       .filter(Boolean)
       .join("\n\n");
-    const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.5;color:#0f172a;max-width:520px">
+    const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.5;color:${emailColors.ink};max-width:520px">
 ${lines.map((l) => `<p style="margin:0 0 16px">${escapeHtml(l)}</p>`).join("\n")}
-${url ? `<p style="margin:0 0 16px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Open in BenchTalk</a></p>` : ""}
-<p style="margin:24px 0 0;color:#64748b;font-size:13px">You get these because you're on the team's staff. Change which emails you get on your Account page in BenchTalk.</p>
+${url ? `<p style="margin:0 0 16px"><a href="${escapeHtml(url)}" style="display:inline-block;background:${emailColors.primary};color:${emailColors.onPrimary};text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Open in BenchTalk</a></p>` : ""}
+<p style="margin:24px 0 0;color:${emailColors.muted};font-size:13px">You get these because you're on the team's staff. Change which emails you get on your Account page in BenchTalk.</p>
 </div>`;
 
     for (const address of [...new Set(to)]) {

@@ -1,0 +1,97 @@
+<!-- @dsCard group="Foundations" height=560 width=1000 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ColorRoles — preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Geist:wght@400;600&display=swap">
+<style>
+.cr { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); }
+.cr-head { margin: 0 0 var(--space-2); font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 28px; }
+.cr-row { display: grid; grid-template-columns: 20px 272px 1fr 292px; align-items: center; gap: var(--space-4); min-height: 48px; padding: var(--space-3) var(--space-5); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-outline); }
+.cr-n { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 28px; color: var(--muted); }
+.cr-q { margin: 0; font-weight: 600; font-size: 16px; line-height: 24px; }
+.cr-role { margin: 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+.cr-sw { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.cr-s { display: inline-flex; align-items: center; gap: var(--space-1-5); color: var(--muted); font-weight: 600; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.cr-s i { width: 20px; height: 20px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px rgba(16, 27, 45, 0.12); }
+.cr-ex { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.cr-field { width: 104px; height: 48px; border-radius: var(--radius-lg); background: repeating-linear-gradient(90deg, var(--pitch) 0 13px, var(--pitch-dark) 13px 26px); }
+.cr-mock { position: relative; width: 104px; height: 48px; }
+.cr-mock i { position: absolute; inset: 8px 0 0 12px; border-radius: var(--radius-lg); background: var(--coral); }
+.cr-mock b { position: absolute; inset: 0 12px 8px 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-raised), var(--shadow-outline); }
+</style></head>
+<body>
+<div class="cr">
+  <p class="cr-head">Ask in order. The first yes picks the colour.</p>
+
+  <div class="cr-row">
+    <span class="cr-n">1</span>
+    <div><p class="cr-q">Can a person tap it?</p><p class="cr-role">Action: one filled button a view</p></div>
+    <div class="cr-sw">
+      <span class="cr-s"><i style="background:var(--primary)"></i>primary</span>
+      <span class="cr-s"><i style="background:var(--primary-hover)"></i>primary-hover</span>
+      <span class="cr-s"><i style="background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-strong)"></i>surface + line-strong</span>
+    </div>
+    <div class="cr-ex"><button class="bt-btn bt-btn-sm">Schedule game</button><button class="bt-btn bt-btn-secondary bt-btn-sm">Announcement</button></div>
+  </div>
+
+  <div class="cr-row">
+    <span class="cr-n">2</span>
+    <div><p class="cr-q">Does it report a state?</p><p class="cr-role">Status: always with a word</p></div>
+    <div class="cr-sw">
+      <span class="cr-s"><i style="background:var(--success)"></i>success</span>
+      <span class="cr-s"><i style="background:var(--warning)"></i>warning</span>
+      <span class="cr-s"><i style="background:var(--danger)"></i>danger</span>
+      <span class="cr-s"><i style="background:var(--surface-2)"></i>neutral</span>
+    </div>
+    <div class="cr-ex"><span class="bt-chip bt-chip-success">12 yes</span><span class="bt-chip bt-chip-warning">Needs reply</span><span class="bt-chip bt-chip-danger">Cancelled</span><span class="bt-chip">1 maybe</span></div>
+  </div>
+
+  <div class="cr-row">
+    <span class="cr-n">3</span>
+    <div><p class="cr-q">Does it say what kind it is?</p><p class="cr-role">Type: weight, never a new hue</p></div>
+    <div class="cr-sw">
+      <span class="cr-s"><i style="background:var(--game)"></i>game</span>
+      <span class="cr-s"><i style="background:var(--practice)"></i>practice</span>
+    </div>
+    <div class="cr-ex">
+      <span class="bt-datetile bt-datetile-game"><span class="bt-datetile-day">Sat</span><span class="bt-datetile-num">16</span></span>
+      <span class="bt-datetile"><span class="bt-datetile-day">Tue</span><span class="bt-datetile-num">12</span></span>
+    </div>
+  </div>
+
+  <div class="cr-row">
+    <span class="cr-n">4</span>
+    <div><p class="cr-q">Is it a picture of something real?</p><p class="cr-role">Picture: the field, an avatar</p></div>
+    <div class="cr-sw">
+      <span class="cr-s"><i style="background:var(--pitch)"></i>pitch</span>
+      <span class="cr-s"><i style="background:var(--pitch-dark)"></i>pitch-dark</span>
+    </div>
+    <div class="cr-ex"><div class="cr-field" role="img" aria-label="A striped playing field"></div></div>
+  </div>
+
+  <div class="cr-row">
+    <span class="cr-n">5</span>
+    <div><p class="cr-q">Is it only there for warmth?</p><p class="cr-role">Decoration: once per section</p></div>
+    <div class="cr-sw">
+      <span class="cr-s"><i style="background:var(--coral)"></i>coral</span>
+      <span class="cr-s"><i style="background:var(--coral-soft)"></i>coral-soft</span>
+      <span class="cr-s"><i style="background:var(--coral-ink)"></i>coral-ink</span>
+    </div>
+    <div class="cr-ex"><p class="bt-eyebrow">For volunteer coaches</p><div class="cr-mock" role="img" aria-label="A coral shape behind a white card"><i></i><b></b></div></div>
+  </div>
+
+  <div class="cr-row">
+    <span class="cr-n">6</span>
+    <div><p class="cr-q">None of those?</p><p class="cr-role">Neutral: most of every screen</p></div>
+    <div class="cr-sw">
+      <span class="cr-s"><i style="background:var(--canvas)"></i>canvas</span>
+      <span class="cr-s"><i style="background:var(--surface)"></i>surface</span>
+      <span class="cr-s"><i style="background:var(--surface-2)"></i>surface-2</span>
+      <span class="cr-s"><i style="background:var(--ink)"></i>ink</span>
+      <span class="cr-s"><i style="background:var(--muted)"></i>muted</span>
+    </div>
+    <div class="cr-ex" style="flex-direction:column;align-items:flex-end;gap:0"><span style="font-weight:600">Message a family</span><span style="color:var(--muted);font-size:14px;line-height:20px">Private with the coaches</span></div>
+  </div>
+</div>
+</body>
+</html>
