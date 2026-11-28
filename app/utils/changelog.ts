@@ -17,6 +17,7 @@ export const releases: Release[] = [
     summary: "The invite email and the install steps now say you can add BenchTalk to an iPhone's Home Screen from Chrome as well as Safari.",
     changes: [
       { kind: "fixed", text: "The parent invite email, the add-to-Home-Screen sheet and the notifications card no longer say iPhone families must use Safari: Chrome works too." },
+      { kind: "fixed", text: "In the app on an iPhone's Home Screen, the strip behind the clock and battery is solid white instead of blurred." },
     ],
   },
   {
