@@ -13,6 +13,15 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "A snugger tab bar on iPhone",
+    summary: "The family app's tab bar sits at the bottom of the screen like an iPhone app's own.",
+    changes: [
+      { kind: "fixed", text: "On iPhones without a Home button, the tab bar's icons and labels sit lower, just above the home indicator, instead of floating high with a gap underneath." },
+      { kind: "improved", text: "The tab bar has a little room on each side, so Schedule and Settings don't touch the edges of the screen." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "Home Screen from Chrome on iPhone",
     summary: "The invite email and the install steps now say you can add BenchTalk to an iPhone's Home Screen from Chrome as well as Safari.",
     changes: [

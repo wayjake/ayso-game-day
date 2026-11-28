@@ -207,7 +207,7 @@ export default function FamilyLayout({ loaderData }: Route.ComponentProps) {
         {/* Phone tab bar */}
         {!inThread && (
           <nav
-            className="vt-tabbar fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-surface/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur sm:hidden"
+            className="vt-tabbar fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-surface/95 pr-[max(env(safe-area-inset-right),0.5rem)] pb-[var(--tabbar-pad-bottom)] pl-[max(env(safe-area-inset-left),0.5rem)] backdrop-blur sm:hidden"
             aria-label="Family"
           >
             {tabs.map(({ label, to, end, icon: Icon, badge, badgeText }) => (
@@ -219,7 +219,7 @@ export default function FamilyLayout({ loaderData }: Route.ComponentProps) {
                 {...navMotion("tab")}
                 className={(state) =>
                   cx(
-                    "group relative flex h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-semibold transition-colors duration-150 min-[400px]:text-xs",
+                    "group relative flex h-14 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-semibold transition-colors duration-150 min-[400px]:text-xs",
                     lit(state) ? "text-primary" : "text-muted",
                   )
                 }

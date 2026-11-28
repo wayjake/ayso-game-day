@@ -42,7 +42,7 @@ export default function FamilyPost({ loaderData }: Route.ComponentProps) {
         showTeamName={multiTeam}
         channels={channels}
         // Above the phone tab bar; the tab bar is gone from sm up
-        composerClassName="bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:bottom-0"
+        composerClassName="bottom-[var(--tabbar-height)] sm:bottom-0"
       />
     </div>
   );
