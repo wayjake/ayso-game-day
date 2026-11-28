@@ -35,7 +35,7 @@ import { useState } from "react";
 import { parseCents } from "~/utils/money";
 import { formatCents } from "~/utils/money";
 import { todayISO } from "~/utils/dates";
-import { ActionPanel, Amount, Balance, Choice, DateField, LedgerForm, MemberChecklist, MethodField, MoneyField, ReceiptButton, ReceiptCheckbox, TextField, UndoButton, memberLineText } from "~/components/money";
+import { ActionPanel, Amount, Balance, Choice, DateField, LedgerForm, MemberChecklist, MethodField, MoneyField, ReceiptButton, ReceiptCheckbox, RefundableFootnote, RefundableLine, TextField, UndoButton, memberLineText } from "~/components/money";
 import { Badge, Card, Page, PageHeader, cx, hintClass, inputClass, labelClass } from "~/components/ui";
 import { ArrowBendUpLeft, HandCoins, Plus } from "@phosphor-icons/react";
 import { teamIdFromCode } from "~/utils/team-access.server";
@@ -408,11 +408,13 @@ function FamilyInvoices({ family, preview, invoices, formKey }: { family: Loader
                 <span className="min-w-0">
                   {l.label}
                   {family.size > 1 && <span className="text-subtle"> · {l.who.split(" ")[0]}</span>}
+                  <RefundableLine cents={l.refundableCents} />
                 </span>
                 <Amount cents={l.cents} />
               </li>
             ))}
           </ul>
+          <RefundableFootnote lines={preview.lines} />
           <LedgerForm intent="sendFamily" formKey={formKey} submitLabel="Send their invoice">
             <p className={hintClass}>Emails it to their parents with a link to pay on Venmo, and notifies them in the app. Only this family.</p>
           </LedgerForm>

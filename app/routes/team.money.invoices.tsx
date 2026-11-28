@@ -16,7 +16,7 @@ import {
   invoiceLineLabel,
   renderInvoiceEmail,
 } from "~/utils/invoice-email";
-import { Amount } from "~/components/money";
+import { Amount, RefundableFootnote, RefundableLine } from "~/components/money";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Page, PageHeader, cx, hintClass, inputClass, labelClass } from "~/components/ui";
 import { ArrowCounterClockwise, CaretDown, CheckCircle, EnvelopeSimple, Eye, Invoice, LinkSimple, PaperPlaneTilt, WarningCircle } from "@phosphor-icons/react";
 import { teamIdFromCode } from "~/utils/team-access.server";
@@ -231,11 +231,13 @@ function DraftCard({ draft: d, picked, onToggle, onPreview }: { draft: Draft; pi
               <span className="min-w-0">
                 {l.label}
                 {d.lines.some((o) => o.who !== l.who) && <span className="text-subtle"> · {l.who.split(" ")[0]}</span>}
+                <RefundableLine cents={l.refundableCents} />
               </span>
               <Amount cents={l.cents} />
             </li>
           ))}
         </ul>
+        <RefundableFootnote lines={d.lines} className="mt-2 pl-9" />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-9 text-xs">
           {staff ? (
             <span className="text-muted">Staff: they see it in the app, no email</span>
@@ -306,7 +308,7 @@ function EmailSection({
             number: nextNumber + (index >= 0 ? index : chosen.length),
             family: draft.familyName,
             players: draft.players,
-            lines: draft.lines.map((l) => ({ label: invoiceLineLabel(l.label, l.who, several), cents: l.cents })),
+            lines: draft.lines.map((l) => ({ label: invoiceLineLabel(l.label, l.who, several), cents: l.cents, refundableCents: l.refundableCents })),
             totalCents: draft.totalCents,
             balanceCents: draft.balanceCents,
             payUrl: draft.payUrl,
@@ -670,11 +672,15 @@ function SentRow({ inv }: { inv: Sent }) {
           <ul className="space-y-1">
             {inv.lines.map((l, i) => (
               <li key={i} className="flex justify-between gap-3">
-                <span className="min-w-0 text-muted">{l.label}</span>
+                <span className="min-w-0 text-muted">
+                  {l.label}
+                  <RefundableLine cents={l.refundableCents} />
+                </span>
                 <Amount cents={l.cents} />
               </li>
             ))}
           </ul>
+          <RefundableFootnote lines={inv.lines} className="mt-2" />
           {inv.payPath && <CopyPayLink path={inv.payPath} />}
         </div>
       </details>
