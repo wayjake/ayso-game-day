@@ -236,6 +236,14 @@ img {
  * from the usual classes (h-4 w-4, size-4) and the touch rule below; accent-*
  * classes are now no-ops. The hidden switch that plays haptics keeps its own look.
  */
+/* Tailwind v4 gives buttons the default arrow; bring back the hand everywhere. */
+@layer base {
+	button:not(:disabled),
+	[role="button"]:not([aria-disabled="true"]) {
+		cursor: pointer;
+	}
+}
+
 @layer base {
 	input[type="checkbox"]:not([switch]),
 	input[type="radio"] {

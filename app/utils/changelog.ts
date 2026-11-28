@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "Buttons look clickable",
+    summary: "On a computer, the pointer turns into a hand over every button again.",
+    changes: [
+      { kind: "fixed", text: "Smaller buttons, like Not a team payment on Finances, now show the hand pointer when you hover over them, like links do." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "Guest players",
     summary: "Bring a player in for a week or a tournament: their family is in on everything until the last day, then the team leaves their app.",
     changes: [
