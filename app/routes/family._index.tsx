@@ -18,6 +18,8 @@ import { MoneyCard } from "~/components/money";
 import { familyTasks } from "~/utils/tasks.server";
 import { alertJobGivenBack, getJob, getSignup, jobsByEvent, releaseSpot, takeSpot, teamFamilies } from "~/utils/jobs.server";
 import { FamilyEventJobs } from "~/components/EventJobs";
+import { changeMarksFor } from "~/utils/event-changes.server";
+import type { ChangeMarks } from "~/utils/event-changes";
 import { getTournaments } from "~/utils/tournaments.server";
 import { tournamentDates } from "~/utils/tournaments";
 import { Alert, Badge, Card, DateTile, EmptyState, HomeAwayBadge, PlayerAvatar, buttonClass, cx } from "~/components/ui";
@@ -63,6 +65,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     shares: await familySharesByGame(kids),
     jobs,
     myPlayerIds,
+    changes: await changeMarksFor(events),
     tournaments: (await getTournaments(teamIds, { from: today })).map((t) => ({ id: t.id, teamId: t.teamId, name: t.name, startDate: t.startDate, endDate: t.endDate, location: t.location, notes: t.notes })),
   });
 }
@@ -146,7 +149,7 @@ function summarizeMoney(teams: FamilyTeamMoney[]) {
 }
 
 export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
-  const { kids, events, answers, today, firstName, suggestPush, openTasks, money, shares, jobs, myPlayerIds, tournaments } = loaderData;
+  const { kids, events, answers, today, firstName, suggestPush, openTasks, money, shares, jobs, myPlayerIds, tournaments, changes } = loaderData;
   // A tournament card sits above its first day's events; one already under way, at the top
   const items = [
     ...tournaments.map((t) => ({ kind: "tournament" as const, date: t.startDate < today ? today : t.startDate, time: "", tournament: t })),
@@ -234,6 +237,7 @@ export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
                 shares={shares[item.event.key]}
                 jobs={jobs[item.event.key] ?? []}
                 myPlayerIds={myPlayerIds}
+                changed={changes[item.event.key]}
               />
             )
           )}
@@ -301,7 +305,9 @@ function EventCard({
   shares,
   jobs,
   myPlayerIds,
+  changed,
 }: {
+  changed?: ChangeMarks;
   event: ScheduleEvent;
   kids: LoaderData["kids"];
   answers: LoaderData["answers"];
@@ -332,27 +338,67 @@ function EventCard({
               {isGame && <HomeAwayBadge homeAway={event.homeAway} />}
               {event.cancelled && <Badge tone="danger">Cancelled</Badge>}
               {!event.cancelled && (soon === "Today" || soon === "Tomorrow") && <Badge tone="primary">{soon}</Badge>}
+              {changed && <Badge tone="warning">Changed</Badge>}
             </div>
             <h2 className={cx("mt-0.5 font-display text-xl font-bold leading-tight tracking-tight", event.cancelled && "line-through")}>
               {isGame ? event.title : formatGameDate(event.date, { weekday: "long" })}
             </h2>
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-              {isGame && <span>{formatGameDate(event.date, { weekday: "long" })}</span>}
-              <span className="flex items-center gap-1.5">
+              {changed && "date" in changed ? (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <Was>{formatGameDate(changed.date!, { weekday: "short", month: "short", day: "numeric" })}</Was>
+                  <Now>{formatGameDate(event.date, { weekday: "short", month: "short", day: "numeric" })}</Now>
+                </span>
+              ) : (
+                isGame && <span>{formatGameDate(event.date, { weekday: "long" })}</span>
+              )}
+              <span className="flex flex-wrap items-center gap-1.5">
                 <Clock size={16} className="text-subtle" />
-                {time || "Time TBD"}
+                {changed?.time ? (
+                  <>
+                    <Was>{(isGame ? formatGameTime(changed.time.start) : formatTimeRange(changed.time.start, changed.time.end)) || "Time TBD"}</Was>
+                    <Now>{time || "Time TBD"}</Now>
+                  </>
+                ) : (
+                  time || "Time TBD"
+                )}
               </span>
-              {event.arriveBy && (
-                <span className="flex items-center gap-1.5 font-semibold text-ink">
+              {(event.arriveBy || changed?.arriveBy) && (
+                <span className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
                   <Timer size={16} className="text-subtle" />
-                  Arrive by {formatGameTime(event.arriveBy)}
+                  {changed && "arriveBy" in changed ? (
+                    event.arriveBy ? (
+                      <>
+                        Arrive by {changed.arriveBy && <Was>{formatGameTime(changed.arriveBy)}</Was>}
+                        <Now>{formatGameTime(event.arriveBy)}</Now>
+                      </>
+                    ) : (
+                      <Was>Arrive by {formatGameTime(changed.arriveBy!)}</Was>
+                    )
+                  ) : (
+                    <>Arrive by {formatGameTime(event.arriveBy)}</>
+                  )}
                 </span>
               )}
-              {event.location && (
-                <a href={mapsUrl(event.location)} target="_blank" rel="noopener" className="pointer-coarse:min-h-11 flex min-w-0 items-center gap-1.5 underline decoration-line-strong underline-offset-2 hover:text-ink">
+              {changed && "location" in changed ? (
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                   <MapPin size={16} className="shrink-0 text-subtle" />
-                  <span className="break-words">{event.location}</span>
-                </a>
+                  {changed.location && <Was>{changed.location}</Was>}
+                  {event.location ? (
+                    <a href={mapsUrl(event.location)} target="_blank" rel="noopener" className="pointer-coarse:min-h-11 flex min-w-0 items-center underline decoration-line-strong underline-offset-2">
+                      <Now>{event.location}</Now>
+                    </a>
+                  ) : (
+                    <Now>Place to be set</Now>
+                  )}
+                </span>
+              ) : (
+                event.location && (
+                  <a href={mapsUrl(event.location)} target="_blank" rel="noopener" className="pointer-coarse:min-h-11 flex min-w-0 items-center gap-1.5 underline decoration-line-strong underline-offset-2 hover:text-ink">
+                    <MapPin size={16} className="shrink-0 text-subtle" />
+                    <span className="break-words">{event.location}</span>
+                  </a>
+                )
               )}
             </div>
             {event.tournament && (
@@ -501,5 +547,24 @@ function FamilyRsvps({
         </div>
       )}
     </div>
+  );
+}
+
+// A notified change on a card: the old value crossed out, the new one highlighted
+function Was({ children }: { children: React.ReactNode }) {
+  return (
+    <s className="text-subtle decoration-1">
+      <span className="sr-only">was </span>
+      {children}
+    </s>
+  );
+}
+
+function Now({ children }: { children: React.ReactNode }) {
+  return (
+    <mark className="break-words rounded bg-warning-soft px-1 font-semibold text-ink">
+      <span className="sr-only">now </span>
+      {children}
+    </mark>
   );
 }
