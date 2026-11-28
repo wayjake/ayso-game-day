@@ -15,6 +15,7 @@ import { teamPath } from "~/utils/team-path";
 import { checkGameTournament, getTournament, tournamentChoices } from "~/utils/tournaments.server";
 import { parseId } from "~/utils/ids";
 import { todayISO } from "~/utils/dates";
+import { arrivePhrase, resolveArrive } from "~/utils/arrival";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -75,7 +76,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     await notifyFamilies(teamId, {
       title: `Game added: vs ${newGame.opponent}`,
-      body: `${formatGameDateTime(newGame.gameDate, newGame.gameTime)}${newGame.field ? ` at ${newGame.field}` : ""}. Tap to RSVP.`,
+      body: `${formatGameDateTime(newGame.gameDate, newGame.gameTime)}${newGame.field ? ` at ${newGame.field}` : ""}.${arrivePhrase(newGame.gameTime, resolveArrive(newGame.arriveMinutes, team.gameArriveMinutes))} Tap to RSVP.`,
       tag: `game-${newGame.id}`,
     });
     
@@ -114,7 +115,11 @@ export default function NewGame({ loaderData, actionData }: Route.ComponentProps
 
       <Card>
         <Form method="post" className="space-y-6 p-5 sm:p-6">
-          <GameFormFields tournaments={tournaments} defaults={picked ? { tournamentId: picked.id, gameDate: picked.startDate } : {}} />
+          <GameFormFields
+            tournaments={tournaments}
+            arriveDefault={team.gameArriveMinutes}
+            defaults={picked ? { tournamentId: picked.id, gameDate: picked.startDate } : {}}
+          />
 
           {/* Form actions */}
           <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">

@@ -15,7 +15,11 @@ export type ScheduleEvent = {
   title: string; // "vs Galaxy" or "Practice"
   location: string | null;
   homeAway: "home" | "away" | null;
-  notes: string | null;
+  notes: string | null; // What families see (games: familyNotes, never the coach's notes)
+  /** Minutes early to arrive, resolved from the event's own value and the team's default */
+  arriveMinutes: number | null;
+  /** HH:MM to arrive by; null without a start time or arrival time */
+  arriveBy: string | null;
   cancelled: boolean;
   seriesId: string | null;
   /** Games only: the tournament it's part of */

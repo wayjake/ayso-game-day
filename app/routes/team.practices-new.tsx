@@ -13,6 +13,7 @@ import { Alert, Card, Page, PageHeader, buttonClass, labelClass, cx } from "~/co
 import { ArrowsClockwise, CalendarBlank, Sneaker } from "@phosphor-icons/react";
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { teamPath } from "~/utils/team-path";
+import { arrivePhrase, resolveArrive } from "~/utils/arrival";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -23,7 +24,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export async function action({ request, params }: Route.ActionArgs) {
   const user = await getUser(request);
   const teamId = (await teamIdFromCode(params.teamCode));
-  await requireTeamAccess(teamId, user.id);
+  const { team } = await requireTeamAccess(teamId, user.id);
   const formData = await request.formData();
 
   const details = readPracticeDetails(formData);
@@ -55,9 +56,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     dates.map((practiceDate) => ({ teamId, seriesId, practiceDate, ...details.values, createdBy: user.id }))
   );
 
+  const arrive = arrivePhrase(details.values.startTime, resolveArrive(details.values.arriveMinutes, team.practiceArriveMinutes));
   await notifyFamilies(teamId, repeat
-    ? { title: "Practice schedule posted", body: `${describeSeries(weekdays, dates, details.values.startTime, details.values.endTime)}. Tap to RSVP.`, tag: `practices-${seriesId}` }
-    : { title: "Practice added", body: `${describePractice({ practiceDate: startDate, ...details.values })}. Tap to RSVP.` });
+    ? { title: "Practice schedule posted", body: `${describeSeries(weekdays, dates, details.values.startTime, details.values.endTime)}.${arrive} Tap to RSVP.`, tag: `practices-${seriesId}` }
+    : { title: "Practice added", body: `${describePractice({ practiceDate: startDate, ...details.values })}.${arrive} Tap to RSVP.` });
 
   return redirect(`${teamPath(params.teamCode)}/games`);
 }
@@ -145,7 +147,7 @@ export default function NewPractice({ loaderData, actionData }: Route.ComponentP
             )}
           </div>
 
-          <PracticeDetailFields defaults={{ startTime: "17:30", endTime: "19:00" }} />
+          <PracticeDetailFields defaults={{ startTime: "17:30", endTime: "19:00" }} arriveDefault={loaderData.team.practiceArriveMinutes} />
 
           <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
             <Link to={scheduleUrl} className={buttonClass({ variant: "secondary", size: "lg" })}>

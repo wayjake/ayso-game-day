@@ -53,6 +53,11 @@ export const teams = sqliteTable('teams', {
   // The team's own payment receipt email; null = the default. See utils/receipt-email.ts.
   receiptEmailSubject: text('receipt_email_subject'),
   receiptEmailBody: text('receipt_email_body'),
+  // How many minutes before the start families should arrive, by default.
+  // Null = no arrival time. Events following the default (their own
+  // arriveMinutes null) change with it; events with their own value don't.
+  gameArriveMinutes: integer('game_arrive_minutes'),
+  practiceArriveMinutes: integer('practice_arrive_minutes'),
   // Secret part of the address the coach forwards Venmo's "paid you" emails to
   // (venmo-<token>@<sending domain>). Made on first visit to Finances → Venmo.
   venmoEmailToken: text('venmo_email_token').unique(),
@@ -121,7 +126,10 @@ export const games = sqliteTable('games', {
   field: text('field'),
   homeAway: text('home_away', { enum: ['home', 'away'] }),
   status: text('status', { enum: ['scheduled', 'in-progress', 'completed', 'cancelled'] }).default('scheduled'),
-  notes: text('notes'),
+  notes: text('notes'), // Coach-only JSON (game-notes.ts); never shown to families
+  familyNotes: text('family_notes'), // What families see on the game
+  // Minutes before kickoff to arrive: null = the team's default, 0 = none
+  arriveMinutes: integer('arrive_minutes'),
   tournamentId: text('tournament_id').references(() => tournaments.id),
   createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -358,6 +366,8 @@ export const practices = sqliteTable('practices', {
   endTime: text('end_time'),
   location: text('location'),
   notes: text('notes'),
+  // Minutes before the start to arrive: null = the team's default, 0 = none
+  arriveMinutes: integer('arrive_minutes'),
   status: text('status', { enum: ['scheduled', 'cancelled'] }).notNull().default('scheduled'),
   createdBy: text('created_by').references(() => users.id),
   createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),

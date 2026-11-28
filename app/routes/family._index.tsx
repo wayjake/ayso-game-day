@@ -21,7 +21,7 @@ import { FamilyEventJobs } from "~/components/EventJobs";
 import { getTournaments } from "~/utils/tournaments.server";
 import { tournamentDates } from "~/utils/tournaments";
 import { Alert, Badge, Card, DateTile, EmptyState, HomeAwayBadge, PlayerAvatar, buttonClass, cx } from "~/components/ui";
-import { Bell, CalendarBlank, CaretRight, Check, Clock, Coins, ListChecks, MapPin, Note, Question, Sneaker, SoccerBall, Trophy, X } from "@phosphor-icons/react";
+import { Bell, CalendarBlank, CaretRight, Check, Clock, Coins, ListChecks, MapPin, Note, Question, Sneaker, SoccerBall, Timer, Trophy, X } from "@phosphor-icons/react";
 import { navMotion } from "~/utils/nav-motion";
 import { parseId } from "~/utils/ids";
 
@@ -138,15 +138,11 @@ async function jobAction(intent: "volunteer" | "giveBack", formData: FormData, u
   return data({ ok: true });
 }
 
-// One line for the Schedule page: shown once the team has money on the app
+// One line for the Schedule page: shown only while the family owes something
 function summarizeMoney(teams: FamilyTeamMoney[]) {
-  const active = teams.filter((t) => t.history.length > 0 || t.pending.length > 0);
-  if (active.length === 0) return null;
-  return {
-    owed: active.reduce((a, t) => a + t.owed, 0),
-    dueBack: active.reduce((a, t) => a + t.dueBack, 0),
-    pending: active.reduce((a, t) => a + t.pending.length, 0),
-  };
+  const owed = teams.reduce((a, t) => a + t.owed, 0);
+  if (owed <= 0) return null;
+  return { owed, pending: teams.reduce((a, t) => a + t.pending.length, 0) };
 }
 
 export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
@@ -346,6 +342,12 @@ function EventCard({
                 <Clock size={16} className="text-subtle" />
                 {time || "Time TBD"}
               </span>
+              {event.arriveBy && (
+                <span className="flex items-center gap-1.5 font-semibold text-ink">
+                  <Timer size={16} className="text-subtle" />
+                  Arrive by {formatGameTime(event.arriveBy)}
+                </span>
+              )}
               {event.location && (
                 <a href={mapsUrl(event.location)} target="_blank" rel="noopener" className="pointer-coarse:min-h-11 flex min-w-0 items-center gap-1.5 underline decoration-line-strong underline-offset-2 hover:text-ink">
                   <MapPin size={16} className="shrink-0 text-subtle" />

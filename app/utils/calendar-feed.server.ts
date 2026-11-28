@@ -9,6 +9,7 @@ import { addMinutes, buildCalendar, type IcalEvent } from "~/utils/ical";
 import { getTournaments } from "~/utils/tournaments.server";
 import { formatGameDate, formatGameTime } from "~/utils/dates";
 import { teamPath } from "~/utils/team-path";
+import { arrivalCalendarEvent } from "~/utils/arrival";
 
 // A person's subscribed calendar: one private link covering every team they
 // coach and every team they have kids on. Teams are worked out on each fetch,
@@ -84,7 +85,7 @@ export async function buildCalendarFeed(token: string, request: Request) {
   const origin = appOrigin(request);
   const manyTeams = teamIds.length > 1;
 
-  const icalEvents: IcalEvent[] = events.map((event) => {
+  const icalEvents: IcalEvent[] = events.flatMap((event) => {
     const team = byId.get(event.teamId)!;
     const what = event.type === "game" ? (event.title === "Game" ? "Game" : `Game ${event.title}`) : "Practice";
     const summary = [event.cancelled ? "Cancelled: " : "", manyTeams ? `${team.name}: ` : "", what].join("");
@@ -101,13 +102,14 @@ export async function buildCalendarFeed(token: string, request: Request) {
       event.homeAway ? (event.homeAway === "home" ? "Home game" : "Away game") : null,
       event.tournament ? `Part of ${event.tournament.name}.` : null,
       event.time ? null : "Time to be confirmed.",
+      event.arriveBy ? `Arrive by ${formatGameTime(event.arriveBy)}.` : null,
       event.notes,
       `RSVP and details: ${url}`,
     ]
       .filter(Boolean)
       .join("\n\n");
 
-    return {
+    const main: IcalEvent = {
       // Fixed domain, so moving the app never duplicates everyone's events.
       // (Ids became UUIDs in migration 0020, which re-added every event once.)
       uid: `${event.type}-${event.id}@benchtalk.app`,
@@ -120,6 +122,9 @@ export async function buildCalendarFeed(token: string, request: Request) {
       url,
       cancelled: event.cancelled,
     };
+    // An arrival time is its own event before this one, so the kickoff stays put
+    const arrive = arrivalCalendarEvent(event, { what: [manyTeams ? `${team.name}: ` : "", what].join(""), url });
+    return arrive ? [arrive, main] : [main];
   });
 
   // A tournament is one all-day event across its days, marked free: its games

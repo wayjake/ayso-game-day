@@ -9,12 +9,13 @@ import { CopyButton, RoleSelect, StaffInviteForm } from "~/components/StaffInvit
 import { isEmailConfigured } from "~/utils/email.server";
 import { db, teams, teamInvites } from "~/db";
 import { eq, and, desc, sql } from "drizzle-orm";
-import { Alert, Badge, Button, Card, CardHeader, Page, PageHeader, PlayerAvatar, buttonClass, inputClass, labelClass } from "~/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Page, PageHeader, PlayerAvatar, buttonClass, hintClass, inputClass, labelClass } from "~/components/ui";
 import { APP_TIME_ZONE } from "~/utils/dates";
 import { StaffBadge } from "~/components/StaffBadge";
 import { parseStaffRole, staffRoleLabel, type StaffRole } from "~/utils/team-roles";
 import { Archive, ArrowCounterClockwise, Crown, EnvelopeSimple, UserCircle } from "@phosphor-icons/react";
 import { parseId } from "~/utils/ids";
+import { ARRIVE_CHOICES, arriveLabel, readTeamArrive } from "~/utils/arrival";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -92,6 +93,18 @@ export async function action({ request, params }: Route.ActionArgs) {
       .where(eq(teams.id, teamId));
 
     return data({ intent, success: "Team details saved" });
+  }
+
+  // Only events following the default move; ones with their own arrival keep it
+  if (intent === "arriveDefaults") {
+    const game = readTeamArrive(formData.get("gameArriveMinutes"));
+    const practice = readTeamArrive(formData.get("practiceArriveMinutes"));
+    if (game === undefined || practice === undefined) return data({ intent, error: "Pick how early families should arrive" }, { status: 400 });
+    await db
+      .update(teams)
+      .set({ gameArriveMinutes: game, practiceArriveMinutes: practice, updatedAt: sql`CURRENT_TIMESTAMP` })
+      .where(eq(teams.id, teamId));
+    return data({ intent, success: "Arrival times saved" });
   }
 
   // This team only; inviting to several teams at once is on the Account page
@@ -216,6 +229,13 @@ export default function TeamSettings({ loaderData, actionData }: Route.Component
           {message("updateTeam")}
         </Form>
       </Card>
+
+      <ArrivalDefaults
+        game={team.gameArriveMinutes}
+        practice={team.practiceArriveMinutes}
+        busy={busy("arriveDefaults")}
+        message={message("arriveDefaults")}
+      />
 
       {/* Personal settings moved to the Account page (avatar menu, top right) */}
       <Card className="flex items-center gap-3 p-5 sm:p-6">
@@ -393,3 +413,55 @@ function ArchiveCard({ archived, isOwner, message }: { archived: boolean; isOwne
   );
 }
 
+
+// How early families should arrive, by default. Each game and practice can
+// pick its own instead (or none), and keeps it when these change.
+function ArrivalDefaults({
+  game,
+  practice,
+  busy,
+  message,
+}: {
+  game: number | null;
+  practice: number | null;
+  busy: boolean;
+  message: React.ReactNode;
+}) {
+  const select = (id: string, label: string, value: number | null) => (
+    <div>
+      <label htmlFor={id} className={labelClass}>{label}</label>
+      <select id={id} name={id} defaultValue={value ? String(value) : ""} className={inputClass}>
+        <option value="">No arrival time</option>
+        {[...new Set([...ARRIVE_CHOICES, ...(value ? [value] : [])])].sort((a, b) => a - b).map((n) => (
+          <option key={n} value={String(n)}>{arriveLabel(n)}</option>
+        ))}
+      </select>
+    </div>
+  );
+  return (
+    <Card className="p-5 sm:p-6">
+      <CardHeader title="Arrival times" />
+      <p className="mt-0.5 text-sm text-muted">
+        How early families should get there. They see "Arrive by" on their schedule, and synced calendars get an Arrive event
+        before the game or practice.
+      </p>
+      <Form method="post" className="mt-5 space-y-4">
+        <input type="hidden" name="_action" value="arriveDefaults" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {select("gameArriveMinutes", "Games", game)}
+          {select("practiceArriveMinutes", "Practices", practice)}
+        </div>
+        <p className={hintClass}>
+          Applies to every game or practice left on Team default, including ones already scheduled. One you gave its own arrival
+          time (or none) keeps it.
+        </p>
+        <div className="pt-1">
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : "Save arrival times"}
+          </Button>
+        </div>
+        {message}
+      </Form>
+    </Card>
+  );
+}
