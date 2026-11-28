@@ -72,6 +72,8 @@
 :root {
 	--safe-top: env(safe-area-inset-top, 0px);
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	/* Height of .status-strip: something sticky at the very top sits below it */
+	--status-strip: var(--safe-top);
 }
 
 html,
@@ -85,20 +87,30 @@ body {
 
 /*
  * iOS 26 blurs whatever sits under the status bar, unless the page has an
- * opaque fixed or sticky element touching the top (most of the width, over
- * 4px tall); then it fills the status bar with that element's color instead.
- * Our top bars don't qualify (the coach one scrolls away, the family one is
- * translucent), so this strip does: as tall as the status bar, zero elsewhere.
- * It must stay opaque, with no backdrop-filter.
+ * opaque fixed or sticky element touching the top (most of the width, more
+ * than 10px tall, found by hit testing a few px in from the edge); then it
+ * fills the status bar with that element's color instead. Our top bars don't
+ * qualify (the coach one scrolls away, the family one is translucent), so
+ * this strip does. It must stay opaque, with no backdrop-filter.
+ *
+ * With the "default" status bar style the installed app's page starts below
+ * the status bar and env(safe-area-inset-top) is 0, so a strip sized only by
+ * it is 0px tall and iOS ignores it: the installed app gets a 12px floor.
+ * It takes taps (no pointer-events: none) so the hit test finds it; 12px of
+ * a 56px top bar is padding, not buttons.
  */
 .status-strip {
 	position: fixed;
 	inset-inline: 0;
 	top: 0;
-	height: var(--safe-top);
+	height: var(--status-strip);
 	z-index: 40;
-	pointer-events: none;
 	background-color: var(--color-surface);
+}
+@media (display-mode: standalone) {
+	:root {
+		--status-strip: max(var(--safe-top), 12px);
+	}
 }
 html:has(.canvas-top) .status-strip {
 	background-color: var(--color-canvas);
