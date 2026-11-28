@@ -9,8 +9,7 @@ import { GameDatePicker } from "~/components/GameDateTimePickers";
 import { PracticeDetailFields, readPracticeDetails } from "~/components/PracticeFormFields";
 import { deletePractices } from "~/utils/practices.server";
 import { describePractice } from "~/utils/schedule";
-import { formatTimeRange } from "~/utils/dates";
-import { notifyFamilies } from "~/utils/schedule.server";
+import { getEvents, notifyFamilies } from "~/utils/schedule.server";
 import { getParentUserIds } from "~/utils/family.server";
 import { usersWithPush } from "~/utils/messages.server";
 import { Alert, Badge, Button, Card, Page, PageHeader, buttonClass, cx, hintClass, inputClass, labelClass } from "~/components/ui";
@@ -19,7 +18,9 @@ import { ArrowCounterClockwise, Bell, BellSlash, Check, Prohibit, Trash, UsersTh
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
-import { arrivePhrase, arriveTime, resolveArrive } from "~/utils/arrival";
+import { recordChanges, snapshotOf } from "~/utils/event-changes.server";
+import { changeSentence } from "~/utils/event-changes";
+import { NotifyChangeBox } from "~/components/NotifyChangeBox";
 
 async function loadPractice(request: Request, params: { teamCode: string; practiceId: string }) {
   const user = await getUser(request);
@@ -58,7 +59,7 @@ const MAX_NOTICE_TITLE = 60;
 const MAX_NOTICE_BODY = 240;
 
 export async function action({ request, params }: Route.ActionArgs) {
-  const { team, practice } = await loadPractice(request, params);
+  const { user, team, practice } = await loadPractice(request, params);
   const formData = await request.formData();
   const intent = formData.get("_action");
   const scheduleUrl = `${teamPath(team)}/games`;
@@ -70,6 +71,17 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(practiceDate)) return data({ error: "Pick a date" }, { status: 400 });
 
     const applyToSeries = practice.seriesId && formData.get("applyToSeries") === "on";
+    const affected = applyToSeries
+      ? (await db.select({ id: practices.id }).from(practices).where(laterInSeries(practice))).map((p) => p.id)
+      : [practice.id];
+    const snapshots = async () =>
+      new Map(
+        (await getEvents([team.id], { from: practice.practiceDate < practiceDate ? practice.practiceDate : practiceDate }))
+          .filter((e) => e.type === "practice" && affected.includes(e.id))
+          .map((e) => [e.id, e])
+      );
+    const beforeEvents = await snapshots();
+
     if (applyToSeries) {
       // Time, place and notes for the rest of the series; the date only moves this one
       await db
@@ -82,21 +94,26 @@ export async function action({ request, params }: Route.ActionArgs) {
       .set({ practiceDate, ...details.values, updatedAt: sql`CURRENT_TIMESTAMP` })
       .where(eq(practices.id, practice.id));
 
-    const updated = { practiceDate, ...details.values };
-    const arriveMinutes = resolveArrive(updated.arriveMinutes, team.practiceArriveMinutes);
-    const arrive = arrivePhrase(updated.startTime, arriveMinutes);
-    const moved =
-      practice.practiceDate !== updated.practiceDate ||
-      practice.startTime !== updated.startTime ||
-      practice.endTime !== updated.endTime ||
-      practice.location !== updated.location ||
-      arriveTime(practice.startTime, resolveArrive(practice.arriveMinutes, team.practiceArriveMinutes)) !== arriveTime(updated.startTime, arriveMinutes);
-    if (moved && practice.status === "scheduled") {
-      await notifyFamilies(team.id, applyToSeries
-        ? { title: "Practice schedule changed", body: `Upcoming practices are now ${[formatTimeRange(updated.startTime, updated.endTime), updated.location].filter(Boolean).join(" at ")}.${arrive}` }
-        : { title: "Practice changed", body: `Now ${describePractice(updated)} (was ${describePractice(practice)}).${arrive}`, tag: `practice-${practice.id}` },
+    // Families hear about it only when staff ticked Notify families
+    if (formData.get("notifyFamilies") === "1" && practice.status === "scheduled") {
+      const afterEvents = await snapshots();
+      const changed: { eventId: string; before: ReturnType<typeof snapshotOf> }[] = [];
+      for (const [id, was] of beforeEvents) {
+        const now = afterEvents.get(id);
+        if (!now || now.cancelled) continue;
+        if (changeSentence(snapshotOf(was), snapshotOf(now), "practice")) changed.push({ eventId: id, before: snapshotOf(was) });
+      }
+      await recordChanges(team.id, "practice", changed, user.id);
+      const was = beforeEvents.get(practice.id);
+      const now = afterEvents.get(practice.id);
+      const sentence = was && now ? changeSentence(snapshotOf(was), snapshotOf(now), "practice", { andLater: Boolean(applyToSeries) }) : null;
+      await notifyFamilies(team.id, {
+        title: sentence ? (applyToSeries ? "Practice schedule changed" : "Practice changed") : "Practice updated",
+        body: sentence ?? `${describePractice({ practiceDate, ...details.values })}. Tap for the details.`,
+        tag: `practice-${practice.id}`,
+      },
         // A whole series runs on past any guest's last day, so only regular families hear about it
-        applyToSeries ? [] : [updated.practiceDate]);
+        applyToSeries ? [] : [practiceDate]);
     }
     return redirect(scheduleUrl);
   }
@@ -166,6 +183,8 @@ export default function EditPractice({ loaderData, actionData }: Route.Component
           </div>
 
           <PracticeDetailFields defaults={practice} arriveDefault={team.practiceArriveMinutes} />
+
+          {practice.status === "scheduled" && <NotifyChangeBox reach={reach} />}
 
           {practice.seriesId && following > 1 && (
             <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-surface-2 p-4 text-sm">

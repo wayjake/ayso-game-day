@@ -222,8 +222,15 @@
     {
       "idx": 31,
       "version": "6",
-      "when": 1795896966745,
-      "tag": "0031_guest_players",
+      "when": 1795896848667,
+      "tag": "0031_event_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1795897786306,
+      "tag": "0032_guest_players",
       "breakpoints": true
     }
   ]

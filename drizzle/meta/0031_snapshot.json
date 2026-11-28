@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "13a0ea3d-f0e6-49a3-95aa-8189003346e7",
+  "id": "e18c9e5a-634d-4532-9086-6ed7e2ed8ebd",
   "prevId": "48d0224c-8a3b-4791-8107-e054e8ef1f98",
   "tables": {
     "announcement_recipients": {
@@ -1362,6 +1362,103 @@
           "tableTo": "users",
           "columnsFrom": [
             "sent_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "event_changes": {
+      "name": "event_changes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "before": {
+          "name": "before",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "event_changes_event_idx": {
+          "name": "event_changes_event_idx",
+          "columns": [
+            "team_id",
+            "event_type",
+            "event_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "event_changes_team_id_teams_id_fk": {
+          "name": "event_changes_team_id_teams_id_fk",
+          "tableFrom": "event_changes",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_changes_created_by_users_id_fk": {
+          "name": "event_changes_created_by_users_id_fk",
+          "tableFrom": "event_changes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
           ],
           "columnsTo": [
             "id"
@@ -4959,13 +5056,6 @@
         },
         "preferred_positions": {
           "name": "preferred_positions",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "guest_until": {
-          "name": "guest_until",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
