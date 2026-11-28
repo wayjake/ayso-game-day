@@ -1,8 +1,8 @@
 # About this folder
 
-A local copy of the BenchTalk design system, the brand guide kept in Claude as a Design System artifact (https://claude.ai/artifact/H6v9fa4PmVBCpRXgnxiudc). Copied 2026-11-28 from the version Jake last changed that day.
+A local copy of the BenchTalk design system, the brand guide kept in Claude as a Design System artifact (https://claude.ai/artifact/H6v9fa4PmVBCpRXgnxiudc). Copied 2026-11-28.
 
-**This copy is ahead of the artifact** on one point: since 2026-11-28 games are plum and practices teal (the `game`, `practice`, `practice-soft` and `practice-ink` tokens, the Types section of `color-guide.md`, EventRow, and the `bt-datetile` and `bt-dot` styles in `bundle.css`). The artifact still tells them apart by weight alone. Bring the artifact up to date before copying it over this folder again, or the colours will be lost.
+The artifact and this folder match as of 2026-11-28 (artifact version 9, which added plum games and teal practices from here). Keep them in step: change one, then the other.
 
 Start with:
 

@@ -86,6 +86,15 @@
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	/* Height of .status-strip: something sticky at the very top sits below it */
 	--status-strip: var(--safe-top);
+	/*
+	 * The family tab bar (family.tsx): 3.5rem of tabs, then the home indicator's
+	 * inset less 0.5rem, so the labels sit about where a native iOS tab bar's do
+	 * (the full 34pt inset under 4rem of centered tabs left them floating high).
+	 * 0.25rem with no inset (Safari, Android, older iPhones). Anything pinned above
+	 * the bar sits at --tabbar-height.
+	 */
+	--tabbar-pad-bottom: max(calc(var(--safe-bottom) - 0.5rem), 0.25rem);
+	--tabbar-height: calc(3.5rem + var(--tabbar-pad-bottom));
 }
 
 html,
