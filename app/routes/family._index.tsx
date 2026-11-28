@@ -321,9 +321,7 @@ function EventCard({
 
   return (
     <li>
-      <Card className={cx("relative overflow-hidden", event.cancelled && "opacity-70")}>
-        {/* A colored edge down the whole card, so it reads as one event from top to bottom */}
-        <span aria-hidden className={cx("absolute inset-y-0 left-0 w-1", isGame ? "bg-brand" : "bg-pitch")} />
+      <Card className={cx("overflow-hidden", event.cancelled && "opacity-70")}>
         <div className="flex gap-4 p-4">
           <DateTile iso={event.date} kind={isGame ? "game" : "practice"} />
           <div className="min-w-0 flex-1">
@@ -386,10 +384,12 @@ function EventCard({
 // answer it folds to one line ("Charles · Going · Becca") with Change, so a
 // long schedule isn't a wall of buttons; answering from the buttons folds it
 // again. Who answered is shown so a family knows it wasn't picked for them.
-const ANSWER_STYLE: Record<RsvpStatus, { tone: "success" | "warning" | "danger"; icon: typeof Check }> = {
+// Going is the one confirmed state; maybe and can't go are settled answers, not
+// problems, so they stay neutral (docs/design-system/color-guide.md, Status)
+const ANSWER_STYLE: Record<RsvpStatus, { tone: "success" | "neutral"; icon: typeof Check }> = {
   yes: { tone: "success", icon: Check },
-  maybe: { tone: "warning", icon: Question },
-  no: { tone: "danger", icon: X },
+  maybe: { tone: "neutral", icon: Question },
+  no: { tone: "neutral", icon: X },
 };
 
 function FamilyRsvps({

@@ -164,7 +164,8 @@ export function meta({}: Route.MetaArgs) {
 
 const order: (RsvpStatus | null)[] = ["yes", "maybe", "no", null];
 const groupTitle = (s: RsvpStatus | null) => (s ? RSVP_LABELS[s] : "No reply yet");
-const groupTone = { yes: "text-success", maybe: "text-warning", no: "text-danger" } as const;
+// Going is confirmed, maybe and can't go are settled (neutral), no reply needs the coach
+const groupTone = { yes: "text-success", maybe: "text-muted", no: "text-muted" } as const;
 
 export default function EventRsvps({ loaderData, actionData, params }: Route.ComponentProps) {
   const { event, players, today, jobs, familyOptions, staffOptions } = loaderData;
@@ -207,7 +208,7 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
           if (group.length === 0) return null;
           return (
             <section key={status ?? "none"}>
-              <h2 className={cx("mb-2 text-sm font-semibold", status ? groupTone[status] : "text-muted")}>
+              <h2 className={cx("mb-2 text-sm font-semibold", status ? groupTone[status] : "text-warning")}>
                 {groupTitle(status)} <span className="font-normal text-subtle tabular">{group.length}</span>
               </h2>
               <Card>

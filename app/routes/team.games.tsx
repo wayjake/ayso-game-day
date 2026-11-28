@@ -251,9 +251,9 @@ function RsvpSummary({ counts, href }: { counts?: RsvpCounts; href: string }) {
     <Link to={href} className="mt-1.5 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md text-sm hover:underline">
       <UsersThree size={16} className="text-subtle" />
       <span className="font-semibold text-success">{counts.yes} going</span>
-      {counts.maybe > 0 && <span className="text-warning">· {counts.maybe} maybe</span>}
-      {counts.no > 0 && <span className="text-danger">· {counts.no} out</span>}
-      {counts.none > 0 && <span className="text-muted">· {counts.none} no reply</span>}
+      {counts.maybe > 0 && <span className="text-muted">· {counts.maybe} maybe</span>}
+      {counts.no > 0 && <span className="text-muted">· {counts.no} out</span>}
+      {counts.none > 0 && <span className="font-semibold text-warning">· {counts.none} no reply</span>}
     </Link>
   );
 }

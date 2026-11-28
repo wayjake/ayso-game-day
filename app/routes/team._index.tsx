@@ -413,9 +413,9 @@ function PitchArt({ className }: { className?: string }) {
 function RsvpSummary({ counts, compact = false, className }: { counts: RsvpCounts; compact?: boolean; className?: string }) {
   const parts = [
     { n: counts.yes, label: "going", tone: "text-success" },
-    { n: counts.maybe, label: "maybe", tone: "text-warning" },
-    { n: counts.no, label: "can't", tone: "text-danger" },
-    { n: counts.none, label: "no answer", tone: "text-subtle" },
+    { n: counts.maybe, label: "maybe", tone: "text-ink" },
+    { n: counts.no, label: "can't", tone: "text-ink" },
+    { n: counts.none, label: "no answer", tone: "text-warning" },
   ].filter((p) => p.n > 0);
   if (parts.length === 0) return null;
   return (
