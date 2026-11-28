@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "Home Screen from Chrome on iPhone",
+    summary: "The invite email and the install steps now say you can add BenchTalk to an iPhone's Home Screen from Chrome as well as Safari.",
+    changes: [
+      { kind: "fixed", text: "The parent invite email, the add-to-Home-Screen sheet and the notifications card no longer say iPhone families must use Safari: Chrome works too." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "Games and practices in color",
     summary: "Games are plum and practices teal, so you can tell them apart at a glance.",
     changes: [
