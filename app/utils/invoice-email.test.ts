@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_INVOICE_BODY, DEFAULT_INVOICE_SUBJECT, cleanTemplate, invoiceLineLabel, joinNames, refundablePart, refundableTotal, renderInvoiceEmail, type InvoiceEmailData, type RefundRule } from "./invoice-email.ts";
+import { DEFAULT_INVOICE_BODY, DEFAULT_INVOICE_SUBJECT, cleanTemplate, invoiceLineLabel, joinNames, lessRefunded, refundablePart, refundableTotal, renderInvoiceEmail, type InvoiceEmailData, type RefundRule } from "./invoice-email.ts";
 
 const data: InvoiceEmailData = {
   team: "U14 All Stars",
@@ -96,4 +96,21 @@ test("the email shows what could come back, with the footnote", () => {
   // Nothing refundable: no footnote
   const plain = renderInvoiceEmail({ subject: null, body: null }, data);
   assert.doesNotMatch(plain.text, /refundable|come back to you later/);
+});
+
+test("refunds already given come off what could come back, oldest line first", () => {
+  const lines = [
+    { group: "kickmas|player:a", cents: 4218 },
+    { group: "cup|player:a", cents: 3080 },
+    { group: "kickmas|player:a", cents: 1000 }, // a later raise to the share
+    { group: "kickmas|player:b", cents: -500 }, // a lowered share is left as it is
+  ];
+  const { parts, left } = lessRefunded(lines, new Map([["kickmas|player:a", 5000], ["kickmas|player:b", 300]]));
+  assert.deepEqual(parts, [0, 3080, 218, -500]);
+  assert.equal(left.get("kickmas|player:a"), 0);
+  assert.equal(left.get("kickmas|player:b"), 300);
+  // More refunded than was ever on the invoices: nothing left, and the rest carries over
+  const more = lessRefunded([{ group: "g", cents: 100 }], new Map([["g", 250]]));
+  assert.deepEqual(more.parts, [0]);
+  assert.equal(more.left.get("g"), 150);
 });

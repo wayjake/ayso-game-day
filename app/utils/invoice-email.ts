@@ -65,14 +65,16 @@ export function joinNames(names: string[]) {
 
 // How much of an invoice line could come back to the family: the expense's
 // refundable part (the $400 referee deposit in a $1,100 entry) in proportion to
-// the line, rounded toward zero so it never says more than could come back.
+// the line, rounded toward zero. The base is the larger of the total and what
+// the shares add up to (rounding and the locked share price can take them
+// over), so the parts never add up to more than the refundable amount.
 // Worked out when the invoice is shown, from the expense as it is now, so it's
 // only ever "could": nothing once the expense is settled (refunds received are
 // in the settle-up by then) or for lines that aren't shares (refunds, covers).
 export type RefundRule = {
   refundable: boolean;
   refundableCents: Cents | null; // null: all of it
-  baseCents: Cents | null; // the expense's total (split) or its shares added up (fixed)
+  baseCents: Cents | null; // the larger of the total and the shares added up
   settled: boolean;
 };
 
@@ -82,6 +84,21 @@ export function refundablePart(cents: Cents, rule: RefundRule | undefined): Cent
   if (!rule.baseCents || rule.baseCents <= 0) return 0;
   const part = Math.trunc((cents * Math.min(rule.refundableCents, rule.baseCents)) / rule.baseCents);
   return part === 0 ? 0 : part; // no −0
+}
+
+// Less what's already been refunded. Each group (one expense and one person)
+// has its refunds taken off its lines oldest first; lowered shares are left as
+// they are. Returns what's left of each line, and each group's refunds not used up.
+export function lessRefunded(lines: { group: string; cents: Cents }[], refunded: Map<string, Cents>) {
+  const left = new Map(refunded);
+  const parts = lines.map((l) => {
+    const r = left.get(l.group) ?? 0;
+    if (l.cents <= 0 || r <= 0) return l.cents;
+    const used = Math.min(r, l.cents);
+    left.set(l.group, r - used);
+    return l.cents - used;
+  });
+  return { parts, left };
 }
 
 // What could come back across an invoice's lines (a lowered share counts against it)

@@ -16,7 +16,7 @@ export const releases: Release[] = [
     title: "Invoices say what could come back",
     summary: "When an expense is refundable, each family's invoice shows how much of their share could be refunded.",
     changes: [
-      { kind: "improved", text: "Families: a share of a refundable expense, like a tournament entry with a referee deposit, now says how much of it could come back, like \"$42.18 refundable*\". A note under the invoice adds it up and says it isn't guaranteed." },
+      { kind: "improved", text: "Families: a share of a refundable expense, like a tournament entry with a referee deposit, now says how much of it could come back, like \"$40.00 refundable*\". A note under the invoice adds it up and says it isn't guaranteed." },
       { kind: "improved", text: "It's on the invoice email, the pay link, the family's Finances, and on Invoices for coaches before and after sending. Change how much of an expense is refundable and its invoices follow." },
     ],
   },

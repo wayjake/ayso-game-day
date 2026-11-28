@@ -55,7 +55,7 @@ import { sendPush } from "~/utils/push.server";
 import { coachFromAddress, familyDeliveryAddress, sendEmail } from "~/utils/email.server";
 import { formatCents } from "~/utils/money";
 import { compareIds, parseId, parseIds } from "~/utils/ids";
-import { invoiceLineLabel, refundablePart, renderInvoiceEmail, type RefundRule } from "~/utils/invoice-email";
+import { invoiceLineLabel, lessRefunded, refundablePart, renderInvoiceEmail, type RefundRule } from "~/utils/invoice-email";
 
 type Reader = typeof db | Tx;
 
@@ -570,58 +570,72 @@ function lineLabel(e: { kind: TxnKind; correction: boolean }, itemName: string, 
 // part, worked out when the invoice is shown (refundablePart in invoice-email.ts),
 // so changing an expense's refundable amount updates its invoices too.
 
-// The refundable expenses on a team, with what their refundable part is out of
-async function refundRules(reader: Reader, teamId: string): Promise<Map<string, RefundRule>> {
-  const items = await reader
-    .select({ id: ledgerItems.id, refundableCents: ledgerItems.refundableCents, totalCents: ledgerItems.totalCents, shareMode: ledgerItems.shareMode, settledAt: ledgerItems.settledAt })
-    .from(ledgerItems)
-    .where(and(eq(ledgerItems.teamId, teamId), eq(ledgerItems.refundable, true)));
-  if (items.length === 0) return new Map();
-  const fixedIds = items.filter((i) => i.shareMode === "fixed").map((i) => i.id);
-  const fixedTotals = new Map(
-    fixedIds.length
-      ? (
-          await reader
-            .select({ itemId: ledgerShares.itemId, total: sql<number>`coalesce(sum(${ledgerShares.fixedCents}), 0)` })
-            .from(ledgerShares)
-            .where(inArray(ledgerShares.itemId, fixedIds))
-            .groupBy(ledgerShares.itemId)
-        ).map((r) => [r.itemId, Number(r.total)])
-      : []
-  );
-  return new Map(
-    items.map((i) => [
-      i.id,
-      {
-        refundable: true,
-        refundableCents: i.refundableCents,
-        baseCents: i.shareMode === "fixed" ? fixedTotals.get(i.id) ?? null : i.totalCents,
-        settled: i.settledAt !== null,
-      },
-    ])
-  );
-}
-
 // Only a share (or a change to one, or the undoing of one) can be refunded
 const refundableKind = (kind: TxnKind | undefined) => kind === "charge" || kind === "adjust";
+const refundGroup = (itemId: string, member: Member) => `${itemId}|${memberKey(member)}`;
 
-// Each sent line's refundable part, in order
-async function sentLineRefunds(reader: Reader, teamId: string, lines: { entryId: string; itemId: string | null; cents: Cents }[]): Promise<Cents[]> {
-  const rules = await refundRules(reader, teamId);
-  const candidates = lines.filter((l) => l.itemId !== null && rules.has(l.itemId));
-  if (candidates.length === 0) return lines.map(() => 0);
-  const rows = await reader
-    .select({ entryId: ledgerEntries.id, kind: ledgerTxns.kind, reversesId: ledgerTxns.reversesId })
-    .from(ledgerEntries)
+type InvoiceRefunds = {
+  rules: Map<string, RefundRule>; // per refundable expense
+  byLine: Map<string, Cents>; // each sent invoice line's part, less refunds already given
+  refundedLeft: Map<string, Cents>; // refunds given beyond the sent lines (per refundGroup)
+};
+
+// What could still come back on every invoice line of a team's refundable expenses
+async function invoiceRefunds(reader: Reader, teamId: string): Promise<InvoiceRefunds> {
+  const items = await reader.select().from(ledgerItems).where(and(eq(ledgerItems.teamId, teamId), eq(ledgerItems.refundable, true)));
+  if (items.length === 0) return { rules: new Map(), byLine: new Map(), refundedLeft: new Map() };
+  const ids = items.map((i) => i.id);
+  const shares = await getShares(reader, teamId, ids);
+  const rules = new Map<string, RefundRule>();
+  for (const item of items) {
+    let sharesTotal = 0;
+    const spec = expenseSpec(item);
+    if (spec) {
+      try {
+        sharesTotal = sumCents(shareTargets(spec, shares.filter((s) => s.itemId === item.id).map((s) => s.spec)).map((t) => t.cents));
+      } catch {
+        sharesTotal = 0; // A split with no total yet
+      }
+    }
+    const base = Math.max(item.totalCents ?? 0, sharesTotal);
+    rules.set(item.id, { refundable: true, refundableCents: item.refundableCents, baseCents: base > 0 ? base : null, settled: item.settledAt !== null });
+  }
+
+  // Refunds already given to each person on each expense (credit lines are negative on their account)
+  const refunded = new Map<string, Cents>();
+  for (const [itemId, list] of await billedByItem(reader, teamId, ["credit"])) {
+    if (!rules.has(itemId)) continue;
+    for (const c of list) if (c.cents < 0) refunded.set(refundGroup(itemId, c.member), -c.cents);
+  }
+
+  const lines = await reader
+    .select({
+      id: ledgerInvoiceLines.id,
+      itemId: ledgerInvoiceLines.itemId,
+      playerId: ledgerInvoiceLines.playerId,
+      userId: ledgerInvoiceLines.userId,
+      cents: ledgerInvoiceLines.cents,
+      kind: ledgerTxns.kind,
+      reversesId: ledgerTxns.reversesId,
+    })
+    .from(ledgerInvoiceLines)
+    .innerJoin(ledgerEntries, eq(ledgerInvoiceLines.entryId, ledgerEntries.id))
     .innerJoin(ledgerTxns, eq(ledgerEntries.txnId, ledgerTxns.id))
-    .where(inArray(ledgerEntries.id, candidates.map((l) => l.entryId)));
+    .where(inArray(ledgerInvoiceLines.itemId, ids))
+    .orderBy(asc(ledgerInvoiceLines.id));
   // A correction is the undoing of something: it counts as what it undid
-  const originalIds = [...new Set(rows.map((r) => r.reversesId).filter((id): id is string => id !== null))];
+  const originalIds = [...new Set(lines.map((l) => l.reversesId).filter((id): id is string => id !== null))];
   const originalKind = new Map(
     originalIds.length ? (await reader.select({ id: ledgerTxns.id, kind: ledgerTxns.kind }).from(ledgerTxns).where(inArray(ledgerTxns.id, originalIds))).map((o) => [o.id, o.kind]) : []
   );
-  const kindOf = new Map(rows.map((r) => [r.entryId, r.kind === "reversal" && r.reversesId ? originalKind.get(r.reversesId) : r.kind]));
-  return lines.map((l) => (l.itemId !== null && refundableKind(kindOf.get(l.entryId)) ? refundablePart(l.cents, rules.get(l.itemId)) : 0));
+  const { parts, left } = lessRefunded(
+    lines.map((l) => {
+      const kind = l.kind === "reversal" && l.reversesId ? originalKind.get(l.reversesId) : l.kind;
+      return { group: refundGroup(l.itemId!, shareMember(l)), cents: refundableKind(kind) ? refundablePart(l.cents, rules.get(l.itemId!)) : 0 };
+    }),
+    refunded
+  );
+  return { rules, byLine: new Map(lines.map((l, i) => [l.id, parts[i]])), refundedLeft: left };
 }
 
 // ---------------------------------------------------------------------------
@@ -676,8 +690,9 @@ export async function invoicePreview(teamId: string): Promise<{ drafts: PreviewD
   const n = await names(db, teamId);
   const pending = await pendingShareChanges(db, teamId);
   const open = await uninvoicedEntries(db, teamId);
-  const rules = await refundRules(db, teamId);
-  const lines: (DraftLine & { pending: boolean })[] = [
+  const refunds = await invoiceRefunds(db, teamId);
+  const rules = refunds.rules;
+  const lines: (DraftLine & { pending: boolean; itemId: string | null })[] = [
     ...open.map((e) => ({
       member: e.member,
       who: n.who(e.member),
@@ -685,6 +700,7 @@ export async function invoicePreview(teamId: string): Promise<{ drafts: PreviewD
       cents: e.cents,
       refundableCents: e.itemId !== null && refundableKind(e.kind) ? refundablePart(e.cents, rules.get(e.itemId)) : 0,
       pending: false,
+      itemId: e.itemId,
     })),
     ...pending.flatMap((p) =>
       p.changes.map((c) => ({
@@ -698,9 +714,16 @@ export async function invoicePreview(teamId: string): Promise<{ drafts: PreviewD
         cents: c.cents,
         refundableCents: refundablePart(c.cents, rules.get(p.item.id)),
         pending: true,
+        itemId: p.item.id,
       }))
     ),
   ];
+  // Refunds given beyond what's already been invoiced come off these too
+  const { parts } = lessRefunded(
+    lines.map((l) => ({ group: l.itemId ? refundGroup(l.itemId, l.member) : "", cents: l.refundableCents })),
+    refunds.refundedLeft
+  );
+  lines.forEach((l, i) => (l.refundableCents = parts[i]));
   const grouped = groupDrafts(await teamFamilies(db, teamId), lines);
   const drafts: PreviewDraft[] = [];
   for (const { raw, ...d } of grouped) {
@@ -913,8 +936,7 @@ export async function emailInvoices(team: { id: string; code: string; name: stri
   const from = coachFromAddress(sender, team);
   const invoices = await db.select().from(ledgerInvoices).where(inArray(ledgerInvoices.id, invoiceIds));
   const lines = await db.select().from(ledgerInvoiceLines).where(inArray(ledgerInvoiceLines.invoiceId, invoiceIds)).orderBy(asc(ledgerInvoiceLines.id));
-  const refunds = await sentLineRefunds(db, team.id, lines);
-  const refundOf = new Map(lines.map((l, i) => [l.id, refunds[i]]));
+  const refundOf = (await invoiceRefunds(db, team.id)).byLine;
   const roster = await db.select({ id: players.id, name: players.name }).from(players).where(eq(players.teamId, team.id)).orderBy(asc(players.name));
   for (const inv of invoices) {
     const path = payPath(team.id, inv.familyKey);
@@ -1016,8 +1038,7 @@ export async function teamInvoices(teamId: string): Promise<InvoiceView[]> {
     .from(ledgerInvoiceLines)
     .where(inArray(ledgerInvoiceLines.invoiceId, invoices.map((i) => i.id)))
     .orderBy(asc(ledgerInvoiceLines.id));
-  const refunds = await sentLineRefunds(db, teamId, lines);
-  const refundOf = new Map(lines.map((l, i) => [l.id, refunds[i]]));
+  const refundOf = (await invoiceRefunds(db, teamId)).byLine;
   const byFamily = new Map<string, LedgerInvoice[]>();
   for (const inv of invoices) byFamily.set(inv.familyKey, [...(byFamily.get(inv.familyKey) ?? []), inv]);
   const status = new Map<string, { paid: Cents; remaining: Cents }>();
@@ -1056,9 +1077,9 @@ export async function familyInvoices(teamId: string, playerIds: string[]): Promi
     .where(and(eq(ledgerInvoices.teamId, teamId), inArray(ledgerInvoiceLines.playerId, playerIds)))
     .orderBy(asc(ledgerInvoices.id), asc(ledgerInvoiceLines.id));
   if (lines.length === 0) return [];
-  const refunds = await sentLineRefunds(db, teamId, lines.map((l) => l.line));
+  const refundOf = (await invoiceRefunds(db, teamId)).byLine;
   const invoices = new Map<string, InvoiceView>();
-  for (const [i, { line, invoice }] of lines.entries()) {
+  for (const { line, invoice } of lines) {
     const view = invoices.get(invoice.id) ?? {
       id: invoice.id,
       number: invoice.number,
@@ -1070,7 +1091,7 @@ export async function familyInvoices(teamId: string, playerIds: string[]): Promi
       remaining: 0,
       lines: [],
     };
-    view.lines.push({ label: line.label, cents: line.cents, refundableCents: refunds[i], playerId: line.playerId, itemId: line.itemId });
+    view.lines.push({ label: line.label, cents: line.cents, refundableCents: refundOf.get(line.id) ?? 0, playerId: line.playerId, itemId: line.itemId });
     view.totalCents += line.cents;
     invoices.set(invoice.id, view);
   }
