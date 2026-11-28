@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_INVOICE_BODY, DEFAULT_INVOICE_SUBJECT, cleanTemplate, invoiceLineLabel, joinNames, renderInvoiceEmail, type InvoiceEmailData } from "./invoice-email.ts";
+import { DEFAULT_INVOICE_BODY, DEFAULT_INVOICE_SUBJECT, cleanTemplate, invoiceLineLabel, joinNames, lessRefunded, refundablePart, refundableTotal, renderInvoiceEmail, type InvoiceEmailData, type RefundRule } from "./invoice-email.ts";
 
 const data: InvoiceEmailData = {
   team: "U14 All Stars",
@@ -63,4 +63,54 @@ test("names and labels", () => {
   assert.equal(joinNames(["Ava", "Holden", "Jude"]), "Ava, Holden and Jude");
   assert.equal(invoiceLineLabel("Merch", "Jude Smith", true), "Merch (Jude)");
   assert.equal(invoiceLineLabel("Merch", "Jude Smith", false), "Merch");
+});
+
+test("the refundable part of a share is in proportion, never rounded up", () => {
+  // The $400 referee deposit in a $1,100 tournament entry, on a $116 share
+  const kickmas: RefundRule = { refundable: true, refundableCents: 40000, baseCents: 110000, settled: false };
+  assert.equal(refundablePart(11600, kickmas), 4218);
+  assert.equal(refundablePart(5800, kickmas), 2109);
+  // A lowered share lowers it too
+  assert.equal(refundablePart(-5800, kickmas), -2109);
+  // All of it refundable
+  assert.equal(refundablePart(11600, { ...kickmas, refundableCents: null }), 11600);
+  // Nothing: not refundable, settled (refunds are in the settle-up), no total to go by, no rule
+  assert.equal(refundablePart(11600, { ...kickmas, refundable: false }), 0);
+  assert.equal(refundablePart(11600, { ...kickmas, settled: true }), 0);
+  assert.equal(refundablePart(11600, { ...kickmas, baseCents: null }), 0);
+  assert.equal(refundablePart(11600, undefined), 0);
+  // Never more than the line
+  assert.equal(refundablePart(11600, { ...kickmas, refundableCents: 200000 }), 11600);
+  assert.equal(refundableTotal([{ refundableCents: 4218 }, { refundableCents: -5000 }]), 0);
+  assert.equal(refundableTotal([{ refundableCents: 4218 }, {}, { refundableCents: 3080 }]), 7298);
+});
+
+test("the email shows what could come back, with the footnote", () => {
+  const withRefund = { ...data, lines: [{ label: "Share of Quartz Hill Kickmas", cents: 11600, refundableCents: 4218 }, { label: "All-Star merch", cents: 3000 }], totalCents: 14600 };
+  const email = renderInvoiceEmail({ subject: null, body: null }, withRefund);
+  assert.match(email.text, /Share of Quartz Hill Kickmas: \$116\.00 \(\$42\.18 refundable\*\)/);
+  assert.match(email.text, /All-Star merch: \$30\.00\n/);
+  assert.match(email.text, /\*Up to \$42\.18 of this could come back to you later/);
+  assert.match(email.html, /\$42\.18 refundable\*/);
+  assert.match(email.html, /\*Up to \$42\.18 of this could come back/);
+  // Nothing refundable: no footnote
+  const plain = renderInvoiceEmail({ subject: null, body: null }, data);
+  assert.doesNotMatch(plain.text, /refundable|come back to you later/);
+});
+
+test("refunds already given come off what could come back, oldest line first", () => {
+  const lines = [
+    { group: "kickmas|player:a", cents: 4218 },
+    { group: "cup|player:a", cents: 3080 },
+    { group: "kickmas|player:a", cents: 1000 }, // a later raise to the share
+    { group: "kickmas|player:b", cents: -500 }, // a lowered share is left as it is
+  ];
+  const { parts, left } = lessRefunded(lines, new Map([["kickmas|player:a", 5000], ["kickmas|player:b", 300]]));
+  assert.deepEqual(parts, [0, 3080, 218, -500]);
+  assert.equal(left.get("kickmas|player:a"), 0);
+  assert.equal(left.get("kickmas|player:b"), 300);
+  // More refunded than was ever on the invoices: nothing left, and the rest carries over
+  const more = lessRefunded([{ group: "g", cents: 100 }], new Map([["g", 250]]));
+  assert.deepEqual(more.parts, [0]);
+  assert.equal(more.left.get("g"), 150);
 });
