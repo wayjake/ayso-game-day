@@ -1,3 +1,4 @@
+import { currentGuardian } from "~/utils/guests.server";
 import crypto from "node:crypto";
 import {
   db,
@@ -228,7 +229,7 @@ async function isGuardianOnTeam(userId: string, teamId: string) {
   const [row] = await db
     .select({ id: guardians.id })
     .from(guardians)
-    .where(and(eq(guardians.userId, userId), eq(guardians.teamId, teamId)))
+    .where(and(eq(guardians.userId, userId), eq(guardians.teamId, teamId), currentGuardian()))
     .limit(1);
   return Boolean(row);
 }
@@ -538,7 +539,7 @@ export async function listCoachConversations(teamId: string, userId: string): Pr
   const kids = await kidsByParent(teamId, directs.flatMap((d) => (d.parentUserId ? [d.parentUserId] : [])));
   const labels = await familyLabels(teamId, directs.flatMap((d) => (d.familyEmail ? [d.familyEmail] : [])));
   const linked = new Set(
-    (await db.selectDistinct({ userId: guardians.userId }).from(guardians).where(eq(guardians.teamId, teamId))).map((r) => r.userId)
+    (await db.selectDistinct({ userId: guardians.userId }).from(guardians).where(and(eq(guardians.teamId, teamId), currentGuardian()))).map((r) => r.userId)
   );
   const groups = await groupSummaries(teamId, await groupIdsFor(userId, [teamId]), userId);
   const channels = await channelSummaries(teamId, await channelIdsFor(teamId, userId, "coach"));

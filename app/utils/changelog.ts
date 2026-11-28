@@ -13,6 +13,17 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "Guest players",
+    summary: "Bring a player in for a week or a tournament: their family is in on everything until the last day, then the team leaves their app.",
+    changes: [
+      { kind: "new", text: "Coaches: tick Guest player when adding or editing a player and pick their last day. It starts on this Sunday." },
+      { kind: "new", text: "A guest's family gets every message, announcement and photo like any family. Their schedule, RSVPs and calendar stop at the last day, and the invite email says how long they're with the team." },
+      { kind: "new", text: "The day after, the guest moves to Past guests on the Roster and their family no longer sees the team. Pick a new last day to bring them back, or use End guest access now if they leave early." },
+      { kind: "new", text: "Guests can share an expense when you tick them. They start unticked, and Everyone leaves them as they are. What they owe can still be invoiced and paid after they've gone." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "Arrival times",
     summary: "Tell families how early to get to games and practices, and give games notes families can see.",
     changes: [

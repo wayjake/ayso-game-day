@@ -1,3 +1,4 @@
+import { currentGuardian } from "~/utils/guests.server";
 import { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql } from "drizzle-orm";
 import { UTApi } from "uploadthing/server";
 import { db, guardians, postComments, postLikes, postMedia, postUploads, posts, teams, users } from "~/db";
@@ -26,14 +27,14 @@ export async function feedRole(userId: string, teamId: string): Promise<FeedRole
   const [row] = await db
     .select({ id: guardians.id })
     .from(guardians)
-    .where(and(eq(guardians.userId, userId), eq(guardians.teamId, teamId)))
+    .where(and(eq(guardians.userId, userId), eq(guardians.teamId, teamId), currentGuardian()))
     .limit(1);
   return row ? "parent" : null;
 }
 
 /** Teams a parent sees in the family feed: every team they have a kid on */
 export async function parentFeedTeamIds(userId: string) {
-  const rows = await db.selectDistinct({ teamId: guardians.teamId }).from(guardians).where(eq(guardians.userId, userId));
+  const rows = await db.selectDistinct({ teamId: guardians.teamId }).from(guardians).where(and(eq(guardians.userId, userId), currentGuardian()));
   return rows.map((r) => r.teamId);
 }
 

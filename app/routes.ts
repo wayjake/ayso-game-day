@@ -23,6 +23,7 @@ export default [
   route("todo/:token", "routes/todo.tsx"),
   route("pay/:token", "routes/pay.tsx"),
   route("cal/:file", "routes/cal.ts"),
+  route("guest-ended", "routes/guest-ended.tsx"),
   // Family app: parents' schedule, RSVPs and messages
   route("family", "routes/family.tsx", [
     index("routes/family._index.tsx"),

@@ -1,3 +1,4 @@
+import { withinCutoff } from "~/utils/guests";
 import type { Route } from "./+types/team.games";
 import { Link, data } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -80,7 +81,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     .orderBy(asc(practices.practiceDate), asc(practices.startTime));
 
   // Who's coming, per event
-  const playerIds = (await db.select({ id: players.id }).from(players).where(eq(players.teamId, teamId))).map((p) => p.id);
+  const roster = await db.select({ id: players.id, guestUntil: players.guestUntil }).from(players).where(eq(players.teamId, teamId));
+  // Guests count only for events up to their last day
+  const onTeam = (date: string) => roster.filter((p) => withinCutoff(date, p.guestUntil)).map((p) => p.id);
+  const dates = new Map<string, string>([...teamGames.map((g) => [`game-${g.id}`, g.gameDate] as const), ...teamPractices.map((p) => [`practice-${p.id}`, p.practiceDate] as const)]);
   const answers = await db
     .select({ playerId: rsvps.playerId, eventType: rsvps.eventType, eventId: rsvps.eventId, status: rsvps.status })
     .from(rsvps)
@@ -88,7 +92,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const counts: Record<string, RsvpCounts> = {};
   const keys = [...teamGames.map((g) => `game-${g.id}`), ...teamPractices.map((p) => `practice-${p.id}`)];
   for (const key of keys) {
-    counts[key] = countRsvps(playerIds, answers.filter((a) => `${a.eventType}-${a.eventId}` === key));
+    counts[key] = countRsvps(onTeam(dates.get(key)!), answers.filter((a) => `${a.eventType}-${a.eventId}` === key));
   }
 
   return data({

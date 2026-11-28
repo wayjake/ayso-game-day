@@ -1,3 +1,4 @@
+import { onTeamOn } from "~/utils/guests.server";
 import type { Route } from "./+types/team.games.game.card";
 import { getUser } from "~/utils/auth.server";
 import { getTeamStaff, requireTeamAccess } from "~/utils/team-access.server";
@@ -27,7 +28,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const roster = await db
     .select({ name: players.name, jerseyNumber: players.jerseyNumber })
     .from(players)
-    .where(eq(players.teamId, teamId));
+    .where(and(eq(players.teamId, teamId), onTeamOn(game.gameDate)));
 
   // Coach is the owner unless they've given themselves another role; the
   // assistant is the first assistant coach, else a second coach. Team

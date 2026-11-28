@@ -2,6 +2,7 @@
 // Every function takes the database as an argument and this file only uses
 // relative imports, because the MCP server builds its own client.
 
+import { todayISO } from "./dates";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import * as schema from "../db/schema";
@@ -13,15 +14,17 @@ export type TasksDb = LibSQLDatabase<typeof schema>;
 
 const now = () => new Date().toISOString();
 
-// Tasks given to everyone also cover players added after the task was made.
+// Tasks given to everyone also cover players added after the task was made
+// (guests too, but not once they're archived: guests.ts).
 // Fills in any missing rows; safe to run on every read.
 // Goes through drizzle's insert, not raw SQL, so each row gets its id (ids are
 // made in the app; see utils/ids.ts).
-export async function ensureAssignments(db: TasksDb, teamId: string) {
+export async function ensureAssignments(db: TasksDb, teamId: string, today = todayISO()) {
   const missing = await db.all<{ taskId: string; playerId: string }>(sql`
     select t.id as taskId, p.id as playerId
     from tasks t join players p on p.team_id = t.team_id
     where t.team_id = ${teamId} and t.assign_all = 1
+      and (p.guest_until is null or p.guest_until >= ${today})
       and not exists (select 1 from task_assignments a where a.task_id = t.id and a.player_id = p.id)
   `);
   if (missing.length === 0) return;

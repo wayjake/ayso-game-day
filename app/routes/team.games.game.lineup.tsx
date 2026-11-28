@@ -1,3 +1,4 @@
+import { onTeamOn } from "~/utils/guests.server";
 import type { Route } from "./+types/team.games.game.lineup";
 import { data, Link, useFetcher } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -81,7 +82,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       preferredPositions: players.preferredPositions,
     })
     .from(players)
-    .where(eq(players.teamId, teamId))
+    // Guests only for games up to their last day
+    .where(and(eq(players.teamId, teamId), onTeamOn(game.gameDate)))
     .orderBy(players.name);
   
   // Get positions for this format

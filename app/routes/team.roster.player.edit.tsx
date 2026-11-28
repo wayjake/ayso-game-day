@@ -12,6 +12,9 @@ import { Lightbulb } from "@phosphor-icons/react";
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
+import { GuestFields, readGuestFields } from "~/components/GuestFields";
+import { defaultGuestUntil, guestStatus, parseGuestForm, shortDay } from "~/utils/guests";
+import { addDays, formatGameDate, todayISO } from "~/utils/dates";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -55,10 +58,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     ))
     .orderBy(positions.number);
   
+  const today = todayISO();
   return data({
     team,
     player,
     positions: availablePositions,
+    today,
+    suggestedGuestUntil: defaultGuestUntil(today),
   });
 }
 
@@ -90,6 +96,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     throw new Response("Player not found", { status: 404 });
   }
   
+  // End a guest's time now: yesterday was their last day, so they're archived today
+  if (formData.get("_action") === "endGuest") {
+    if (guestStatus(existingPlayer.guestUntil, todayISO()) !== "guest") return data({ error: "They aren't a current guest." }, { status: 400 });
+    await db.update(players).set({ guestUntil: addDays(todayISO(), -1) }).where(eq(players.id, playerId));
+    return redirect(`${teamPath(params.teamCode)}/roster`);
+  }
+
   // Get form data
   const name = formData.get("name") as string;
   const jerseyNumberStr = formData.get("jerseyNumber") as string;
@@ -106,6 +119,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       { status: 400 }
     );
   }
+  const guest = parseGuestForm(readGuestFields(formData), todayISO(), existingPlayer.guestUntil);
+  if ("error" in guest) return data({ error: guest.error }, { status: 400 });
   
   try {
     let profilePicturePath = existingPlayer.profilePicture;
@@ -136,6 +151,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         description: description?.trim() || null,
         preferredPositions: preferredPositions.length > 0 ? JSON.stringify(preferredPositions) : null,
         profilePicture: profilePicturePath,
+        guestUntil: guest.guestUntil,
       })
       .where(eq(players.id, playerId));
     
@@ -157,7 +173,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function EditPlayer({ loaderData, actionData }: Route.ComponentProps) {
-  const { team, player, positions } = loaderData;
+  const { team, player, positions, today, suggestedGuestUntil } = loaderData;
+  const status = guestStatus(player.guestUntil, today);
   const error = actionData?.error;
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
@@ -222,6 +239,24 @@ export default function EditPlayer({ loaderData, actionData }: Route.ComponentPr
               />
             </div>
           </div>
+
+          {status === "archived" && (
+            <Alert tone="primary">
+              {player.name.split(" ")[0]} was a guest until {formatGameDate(player.guestUntil!, { weekday: "long", month: "long", day: "numeric" })}, so their family
+              no longer sees the team. To bring them back, pick a new last day or untick Guest player, then save and invite the family again.
+            </Alert>
+          )}
+
+          <GuestFields defaultGuestUntil={player.guestUntil} suggested={suggestedGuestUntil} />
+          {status === "guest" && (
+            <div className="-mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+              <span>Leaving early?</span>
+              <Button type="submit" name="_action" value="endGuest" formNoValidate variant="secondary" size="sm">
+                End guest access now
+              </Button>
+              <span>Their last day becomes {shortDay(addDays(today, -1))}.</span>
+            </div>
+          )}
 
           {/* Profile Picture Upload */}
           <div>

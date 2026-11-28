@@ -1,3 +1,4 @@
+import { currentPlayer } from "~/utils/guests.server";
 import type { Route } from "./+types/dashboard.teams";
 import { data, Link } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -41,7 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       const [playerCount] = await db
         .select({ count: count() })
         .from(players)
-        .where(eq(players.teamId, team.id));
+        .where(and(eq(players.teamId, team.id), currentPlayer()));
 
       const [nextGame] = await db
         .select({

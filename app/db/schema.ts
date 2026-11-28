@@ -81,6 +81,10 @@ export const players = sqliteTable('players', {
   profilePicture: text('profile_picture'), // Legacy single URL
   profileImageBase: text('profile_image_base'), // Base URL for multi-size images (e.g., "https://utfs.io/f/abc123")
   preferredPositions: text('preferred_positions'), // JSON array of position IDs
+  // Guest players: the last day they're with the team ("YYYY-MM-DD", included).
+  // Null for a regular player. From the day after, the player is archived and
+  // their families lose the team (utils/guests.ts).
+  guestUntil: text('guest_until'),
   createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 });

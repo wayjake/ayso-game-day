@@ -10,6 +10,9 @@ import { Alert, Button, Card, Page, PageHeader, buttonClass, hintClass, inputCla
 import { Lightbulb, Plus } from "@phosphor-icons/react";
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { teamPath } from "~/utils/team-path";
+import { GuestFields, readGuestFields } from "~/components/GuestFields";
+import { defaultGuestUntil, parseGuestForm } from "~/utils/guests";
+import { todayISO } from "~/utils/dates";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -44,6 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return data({
     team,
     positions: availablePositions,
+    suggestedGuestUntil: defaultGuestUntil(todayISO()),
   });
 }
 
@@ -78,6 +82,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       { status: 400 }
     );
   }
+  const guest = parseGuestForm(readGuestFields(formData), todayISO());
+  if ("error" in guest) return data({ error: guest.error }, { status: 400 });
   
   try {
     // Create player with UploadThing URL if provided
@@ -88,9 +94,11 @@ export async function action({ request, params }: Route.ActionArgs) {
       description: description?.trim() || null,
       preferredPositions: preferredPositions.length > 0 ? JSON.stringify(preferredPositions) : null,
       profilePicture: profilePictureUrl || null,
+      guestUntil: guest.guestUntil,
     }).returning({ id: players.id });
     
-    return redirect(`${teamPath(params.teamCode)}/roster`);
+    // A guest is usually added to invite their family straight away
+    return redirect(guest.guestUntil ? `${teamPath(params.teamCode)}/families/edit?playerId=${newPlayer.id}` : `${teamPath(params.teamCode)}/roster`);
   } catch (error) {
     console.error("Error creating player:", error);
     return data(
@@ -108,7 +116,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function NewPlayer({ loaderData, actionData }: Route.ComponentProps) {
-  const { team, positions } = loaderData;
+  const { team, positions, suggestedGuestUntil } = loaderData;
   const error = actionData?.error;
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -165,6 +173,8 @@ export default function NewPlayer({ loaderData, actionData }: Route.ComponentPro
               />
             </div>
           </div>
+
+          <GuestFields defaultGuestUntil={null} suggested={suggestedGuestUntil} />
 
           {/* Profile Picture Upload */}
           <div>

@@ -59,7 +59,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const arrive = arrivePhrase(details.values.startTime, resolveArrive(details.values.arriveMinutes, team.practiceArriveMinutes));
   await notifyFamilies(teamId, repeat
     ? { title: "Practice schedule posted", body: `${describeSeries(weekdays, dates, details.values.startTime, details.values.endTime)}.${arrive} Tap to RSVP.`, tag: `practices-${seriesId}` }
-    : { title: "Practice added", body: `${describePractice({ practiceDate: startDate, ...details.values })}.${arrive} Tap to RSVP.` });
+    : { title: "Practice added", body: `${describePractice({ practiceDate: startDate, ...details.values })}.${arrive} Tap to RSVP.` }, dates);
 
   return redirect(`${teamPath(params.teamCode)}/games`);
 }

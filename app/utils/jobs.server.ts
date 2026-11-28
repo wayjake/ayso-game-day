@@ -1,3 +1,4 @@
+import { parentsForDates } from "~/utils/guests.server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { contacts, db, eventJobSignups, eventJobs, players, teams, type EventJob } from "~/db";
 import { newId } from "~/utils/ids";
@@ -170,7 +171,8 @@ export async function askForVolunteers(job: EventJob, event: ScheduleEvent, fami
   if (left === 0) return 0;
   const onIt = new Set(signups.flatMap((s) => (s.playerId ? families.get(s.playerId)?.playerIds ?? [s.playerId] : [])));
   const already = new Set(await getParentUserIdsForPlayers([...onIt]));
-  const parents = (await getParentUserIds(job.teamId)).filter((id) => !already.has(id));
+  // Guest families only for events up to their guest's last day
+  const parents = await parentsForDates(job.teamId, (await getParentUserIds(job.teamId)).filter((id) => !already.has(id)), [event.date]);
   await sendPush(parents, "team", {
     title: `Can you help with ${job.title.toLowerCase()}?`,
     body: `${jobPhrase(job, event)} needs ${left === 1 ? "one more family" : `${left} more families`}. Tap to sign up.`,

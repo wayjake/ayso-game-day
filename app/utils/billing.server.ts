@@ -8,6 +8,7 @@
 // they've been billed), and puts it, with anything else not yet invoiced, on
 // one locked invoice per family.
 
+import { currentGuardian } from "~/utils/guests.server";
 import crypto from "node:crypto";
 import { UTApi } from "uploadthing/server";
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -767,7 +768,8 @@ export async function sendInvoices(teamId: string, by: string, formKey: string, 
     for (const inv of sent) {
       const playerIds = inv.members.filter((m) => m.type === "player").map((m) => m.id);
       const parentIds = playerIds.length
-        ? (await db.selectDistinct({ userId: guardians.userId }).from(guardians).where(and(eq(guardians.teamId, teamId), inArray(guardians.playerId, playerIds)))).map((r) => r.userId)
+        // Past guests' families can't open the app any more: their invoice comes by email only
+        ? (await db.selectDistinct({ userId: guardians.userId }).from(guardians).where(and(eq(guardians.teamId, teamId), inArray(guardians.playerId, playerIds), currentGuardian()))).map((r) => r.userId)
         : inv.members.map((m) => m.id);
       if (parentIds.length === 0) continue;
       await sendPush(parentIds, "team", {

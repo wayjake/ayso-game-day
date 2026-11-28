@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { currentPlayer } from "~/utils/guests.server";
 import { db, contacts, players, taskAssignments, tasks, teams, users, type Task } from "~/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { listFamilies, type Family } from "~/utils/parent-invites.server";
@@ -67,8 +68,15 @@ const cellFor = (task: Task, a: typeof taskAssignments.$inferSelect): Cell => ({
 async function teamTasks(teamId: string) {
   await ensureAssignments(db, teamId);
   const list = await db.select().from(tasks).where(eq(tasks.teamId, teamId)).orderBy(sql`${tasks.dueDate} is null`, asc(tasks.dueDate), asc(tasks.id));
+  // Archived guests' rows stay in the table but don't count any more
   const rows = list.length
-    ? await db.select().from(taskAssignments).where(eq(taskAssignments.teamId, teamId))
+    ? (
+        await db
+          .select({ a: taskAssignments })
+          .from(taskAssignments)
+          .innerJoin(players, eq(taskAssignments.playerId, players.id))
+          .where(and(eq(taskAssignments.teamId, teamId), currentPlayer()))
+      ).map((r) => r.a)
     : [];
   return { list, rows };
 }
@@ -88,7 +96,7 @@ export async function getTaskBoard(teamId: string) {
   const roster = await db
     .select({ id: players.id, name: players.name, jerseyNumber: players.jerseyNumber })
     .from(players)
-    .where(eq(players.teamId, teamId))
+    .where(and(eq(players.teamId, teamId), currentPlayer()))
     .orderBy(players.name);
   const families = await listFamilies(null, teamId);
 
@@ -172,7 +180,7 @@ export async function getTaskDetail(teamId: string, taskId: string) {
     .select({ a: taskAssignments, name: players.name, jerseyNumber: players.jerseyNumber })
     .from(taskAssignments)
     .innerJoin(players, eq(taskAssignments.playerId, players.id))
-    .where(and(eq(taskAssignments.taskId, task.id), eq(players.teamId, teamId)))
+    .where(and(eq(taskAssignments.taskId, task.id), eq(players.teamId, teamId), currentPlayer()))
     .orderBy(players.name);
 
   const userIds = [...new Set(rows.flatMap((r) => [r.a.familyDoneBy, r.a.confirmedBy]).filter((id): id is string => id != null))];
@@ -204,7 +212,7 @@ export async function getTaskDetail(teamId: string, taskId: string) {
   const unassigned = await db
     .select({ id: players.id, name: players.name })
     .from(players)
-    .where(eq(players.teamId, teamId))
+    .where(and(eq(players.teamId, teamId), currentPlayer()))
     .orderBy(players.name)
     .then((all) => all.filter((p) => !assigned.has(p.id)));
 
@@ -302,7 +310,7 @@ async function kidsForEmail(teamId: string, email: string) {
     .selectDistinct({ playerId: players.id, name: players.name, teamId: players.teamId })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), sql`lower(trim(${contacts.email})) = ${email.trim().toLowerCase()}`))
+    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), currentPlayer(), sql`lower(trim(${contacts.email})) = ${email.trim().toLowerCase()}`))
     .orderBy(players.name);
 }
 

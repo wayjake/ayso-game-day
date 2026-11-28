@@ -1,3 +1,4 @@
+import { currentGuardian, currentPlayer } from "~/utils/guests.server";
 import crypto from "node:crypto";
 import { redirect } from "react-router";
 import { commitSession, getSession } from "~/sessions.server";
@@ -57,7 +58,7 @@ async function teamsForEmail(email: string) {
     .selectDistinct({ teamId: players.teamId })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(matchesEmail(contacts.email, email), eq(contacts.teamId, players.teamId)));
+    .where(and(matchesEmail(contacts.email, email), eq(contacts.teamId, players.teamId), currentPlayer()));
   return rows.map((r) => r.teamId);
 }
 
@@ -71,7 +72,7 @@ async function isEligible(email: string) {
   // Already linked, e.g. joined from an invite under this email before the contact changed
   const user = await findUserByEmail(email);
   if (!user) return false;
-  const [link] = await db.select({ id: guardians.id }).from(guardians).where(eq(guardians.userId, user.id)).limit(1);
+  const [link] = await db.select({ id: guardians.id }).from(guardians).where(and(eq(guardians.userId, user.id), currentGuardian())).limit(1);
   return Boolean(link);
 }
 

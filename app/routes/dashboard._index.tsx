@@ -3,7 +3,7 @@ import { redirect } from "react-router";
 import { getUser } from "~/utils/auth.server";
 import { canAccessTeam } from "~/utils/team-access.server";
 import { getLastTeamId } from "~/utils/last-team.server";
-import { isParent } from "~/utils/family.server";
+import { endedGuestTeams, isParent } from "~/utils/family.server";
 import { db, teams } from "~/db";
 import { desc } from "drizzle-orm";
 import { teamPath } from "~/utils/team-path";
@@ -28,6 +28,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Parents who don't coach anything belong in the family app
   if (userTeams.length === 0 && (await isParent(user.id))) {
     throw redirect("/family");
+  }
+  // A guest family whose time with the team is over
+  if (userTeams.length === 0 && (await endedGuestTeams(user.id)).length > 0) {
+    throw redirect("/guest-ended");
   }
 
   if (active.length === 1) {

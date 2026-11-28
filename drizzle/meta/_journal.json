@@ -218,6 +218,13 @@
       "when": 1795896125743,
       "tag": "0030_arrive_by",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1795896966745,
+      "tag": "0031_guest_players",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@
 // (pure, unit tested); this file is the only place that writes ledger rows,
 // and every write goes through postTxn.
 
+import { guestStatus } from "~/utils/guests";
 import crypto from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
@@ -356,6 +357,8 @@ export type MemberSummary = {
   detail: string | null; // "Staff" or jersey number
   statement: Statement;
   onTeam: boolean;
+  /** A guest player, now or in the past: billed only when staff pick them (guests.ts) */
+  guest: boolean;
 };
 
 export type ItemSummary = {
@@ -371,14 +374,17 @@ export type ItemSummary = {
 };
 
 // Everyone with an account: every player on the team (their family), every
-// current staff member, and anyone else the team has had money with
+// current staff member, and anyone else the team has had money with. Guest
+// players are here too, past guests included, so what they owe can still be
+// billed and paid after their last day.
 export async function getMembers(teamId: string, book: BookTxn[]): Promise<MemberSummary[]> {
   const roster = await db
-    .select({ id: players.id, name: players.name, jerseyNumber: players.jerseyNumber })
+    .select({ id: players.id, name: players.name, jerseyNumber: players.jerseyNumber, guestUntil: players.guestUntil })
     .from(players)
     .where(eq(players.teamId, teamId))
     .orderBy(asc(players.name));
   const staff = await getTeamStaff(teamId);
+  const today = todayISO();
   const staffIds = new Set(staff.map((s) => s.userId));
   const pastStaffIds = [
     ...new Set(book.flatMap((t) => t.lines.filter((l) => l.account.type === "staff").map((l) => l.account.id!)).filter((id) => !staffIds.has(id))),
@@ -387,16 +393,22 @@ export async function getMembers(teamId: string, book: BookTxn[]): Promise<Membe
     ? await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(inArray(users.id, pastStaffIds))
     : [];
 
-  const summary = (member: Member, name: string, detail: string | null, onTeam: boolean): MemberSummary => ({
+  const summary = (member: Member, name: string, detail: string | null, onTeam: boolean, guest = false): MemberSummary => ({
     member,
     name,
     detail,
     onTeam,
+    guest,
     statement: statement(memberLinesFromBook(book, member)),
   });
+  const playerDetail = (p: (typeof roster)[number]) => {
+    const guest = guestStatus(p.guestUntil, today);
+    const parts = [p.jerseyNumber !== null ? `#${p.jerseyNumber}` : null, guest === "guest" ? "Guest" : guest === "archived" ? "Past guest" : null];
+    return parts.filter(Boolean).join(" · ") || null;
+  };
 
   return [
-    ...roster.map((p) => summary({ type: "player", id: p.id }, p.name, p.jerseyNumber !== null ? `#${p.jerseyNumber}` : null, true)),
+    ...roster.map((p) => summary({ type: "player", id: p.id }, p.name, playerDetail(p), true, Boolean(p.guestUntil))),
     ...staff.map((s) => summary({ type: "staff", id: s.userId }, s.name || s.email.split("@")[0], "Staff", true)),
     ...pastStaff.map((u) => summary({ type: "staff", id: u.id }, u.name || u.email.split("@")[0], "Former staff", false)),
   ];

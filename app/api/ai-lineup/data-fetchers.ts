@@ -1,4 +1,5 @@
 // Data fetching functions for AI lineup API
+import { currentPlayer } from "~/utils/guests.server";
 import type {
   PlayerContext,
   QuarterFormationInfo,
@@ -75,7 +76,7 @@ export async function getQuarterFormations(game: any, teamFormat: GameFormat) {
 
 export async function getTeamPlayers(teamId: string) {
   const { db, players } = await import('~/db');
-  const { eq } = await import('drizzle-orm');
+  const { eq, and } = await import('drizzle-orm');
 
   const teamPlayers = await db
     .select({
@@ -85,7 +86,7 @@ export async function getTeamPlayers(teamId: string) {
       preferredPositions: players.preferredPositions,
     })
     .from(players)
-    .where(eq(players.teamId, teamId));
+    .where(and(eq(players.teamId, teamId), currentPlayer()));
 
   return teamPlayers;
 }

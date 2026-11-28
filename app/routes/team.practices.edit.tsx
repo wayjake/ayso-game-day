@@ -94,7 +94,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (moved && practice.status === "scheduled") {
       await notifyFamilies(team.id, applyToSeries
         ? { title: "Practice schedule changed", body: `Upcoming practices are now ${[formatTimeRange(updated.startTime, updated.endTime), updated.location].filter(Boolean).join(" at ")}.${arrive}` }
-        : { title: "Practice changed", body: `Now ${describePractice(updated)} (was ${describePractice(practice)}).${arrive}`, tag: `practice-${practice.id}` });
+        : { title: "Practice changed", body: `Now ${describePractice(updated)} (was ${describePractice(practice)}).${arrive}`, tag: `practice-${practice.id}` },
+        // A whole series runs on past any guest's last day, so only regular families hear about it
+        applyToSeries ? [] : [updated.practiceDate]);
     }
     return redirect(scheduleUrl);
   }
@@ -110,7 +112,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     const status = intent === "cancel" ? "cancelled" : "scheduled";
     await db.update(practices).set({ status, updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(practices.id, practice.id));
-    if (notify) await notifyFamilies(team.id, { title, body, tag: `practice-${practice.id}` });
+    if (notify) await notifyFamilies(team.id, { title, body, tag: `practice-${practice.id}` }, [practice.practiceDate]);
     return redirect(scheduleUrl);
   }
 

@@ -1,3 +1,4 @@
+import { currentGuardian } from "~/utils/guests.server";
 import { createHttpClient, type PubSubHttpClient } from "@ably/pubsub-server";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, conversationMembers, conversations, guardians, teams } from "~/db";
@@ -81,7 +82,7 @@ async function capabilityFor(userId: string) {
   const coachedIds = new Set(coached.map((t) => t.id));
   const parentTeamIds = [
     ...new Set(
-      (await db.selectDistinct({ teamId: guardians.teamId }).from(guardians).where(eq(guardians.userId, userId)))
+      (await db.selectDistinct({ teamId: guardians.teamId }).from(guardians).where(and(eq(guardians.userId, userId), currentGuardian())))
         .map((g) => g.teamId)
         .filter((id) => !coachedIds.has(id))
     ),

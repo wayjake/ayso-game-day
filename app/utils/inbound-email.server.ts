@@ -12,6 +12,7 @@ import {
   teams,
   users,
 } from "~/db";
+import { currentPlayer } from "~/utils/guests.server";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getReceivedEmail, parseCoachTeamAddress } from "~/utils/email.server";
 import {
@@ -195,7 +196,8 @@ async function matchBySender(address: string, subject: string | null, ownerUserI
     .selectDistinct({ teamId: contacts.teamId })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(sql`lower(trim(${contacts.email})) = ${address}`, eq(players.teamId, contacts.teamId)));
+    // Not an archived guest's family: their mail waits in Emails to sort
+    .where(and(sql`lower(trim(${contacts.email})) = ${address}`, eq(players.teamId, contacts.teamId), currentPlayer()));
   let teamIds = teamRows.map((r) => r.teamId);
   if (teamIds.length === 0) return null;
 

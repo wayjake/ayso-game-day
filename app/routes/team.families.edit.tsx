@@ -1,10 +1,11 @@
+import { currentPlayer } from "~/utils/guests.server";
 import type { Route } from "./+types/team.families.edit";
 import { useState } from "react";
 import { Form, Link, data, redirect, useNavigation } from "react-router";
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess, teamIdFromCode } from "~/utils/team-access.server";
 import { db, players } from "~/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   deleteFamily,
   getHousehold,
@@ -36,7 +37,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const roster = await db
     .select({ id: players.id, name: players.name })
     .from(players)
-    .where(eq(players.teamId, teamId))
+    .where(and(eq(players.teamId, teamId), currentPlayer()))
     .orderBy(players.name);
 
   const isOwner = role === "owner";

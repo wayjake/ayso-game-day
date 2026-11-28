@@ -1,3 +1,4 @@
+import { clipEvents, clipTournaments, cutoffsByTeam } from "~/utils/guests";
 import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { calendarFeeds, db, teams } from "~/db";
@@ -81,7 +82,9 @@ export async function buildCalendarFeed(token: string, request: Request) {
   for (const k of kids) if (!byId.has(k.teamId)) byId.set(k.teamId, { name: k.teamName, format: k.teamFormat, code: null });
 
   const teamIds = [...byId.keys()];
-  const events = await getEvents(teamIds, { from: addDays(todayISO(), -PAST_DAYS) });
+  // A guest family's teams stop at the guest's last day; teams they coach don't
+  const cutoffs = cutoffsByTeam(kids.filter((k) => !coachTeams.some((t) => t.id === k.teamId)));
+  const events = clipEvents(await getEvents(teamIds, { from: addDays(todayISO(), -PAST_DAYS) }), cutoffs);
   const origin = appOrigin(request);
   const manyTeams = teamIds.length > 1;
 
@@ -129,7 +132,7 @@ export async function buildCalendarFeed(token: string, request: Request) {
 
   // A tournament is one all-day event across its days, marked free: its games
   // are their own timed events and those are the busy ones
-  for (const t of await getTournaments(teamIds, { from: addDays(todayISO(), -PAST_DAYS) })) {
+  for (const t of clipTournaments(await getTournaments(teamIds, { from: addDays(todayISO(), -PAST_DAYS) }), cutoffs)) {
     const team = byId.get(t.teamId)!;
     const url = team.code ? `${origin}${teamPath(team.code, `tournaments/${t.id}`)}` : `${origin}/family`;
     const itsGames = events
