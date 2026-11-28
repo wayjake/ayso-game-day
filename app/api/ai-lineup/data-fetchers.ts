@@ -1,5 +1,4 @@
 // Data fetching functions for AI lineup API
-import { currentPlayer } from "~/utils/guests.server";
 import type {
   PlayerContext,
   QuarterFormationInfo,
@@ -76,7 +75,8 @@ export async function getQuarterFormations(game: any, teamFormat: GameFormat) {
 
 export async function getTeamPlayers(teamId: string) {
   const { db, players } = await import('~/db');
-  const { eq, and } = await import('drizzle-orm');
+  const { eq, and, gte, isNull, or } = await import('drizzle-orm');
+  const { todayISO } = await import('~/utils/dates');
 
   const teamPlayers = await db
     .select({
@@ -86,7 +86,10 @@ export async function getTeamPlayers(teamId: string) {
       preferredPositions: players.preferredPositions,
     })
     .from(players)
-    .where(and(eq(players.teamId, teamId), currentPlayer()));
+    // Not archived guests (past their last day; see utils/guests.ts). Written
+    // out here because this file is also bundled for the browser, so it can't
+    // import guests.server.
+    .where(and(eq(players.teamId, teamId), or(isNull(players.guestUntil), gte(players.guestUntil, todayISO()))));
 
   return teamPlayers;
 }
