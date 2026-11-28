@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "Games and practices in color",
+    summary: "Games are plum and practices teal, so you can tell them apart at a glance.",
+    changes: [
+      { kind: "improved", text: "On every schedule a game has a solid plum date and a practice a pale teal one. On the family schedule each card has an edge and label in the same color." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "Games stand out on the schedule",
     summary: "Game and practice dates look different at a glance, and emails match the app.",
     changes: [

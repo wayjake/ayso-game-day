@@ -52,7 +52,7 @@ Keep the "not affiliated with" line on any page that still names AYSO or another
 - `warning` on `warning-soft` is the only warm status colour, and it means one thing: this needs the coach's attention. Use it at most once per row. `coral-ink` sits at the same lightness as `warning` and `danger`, which is one more reason coral never carries meaning.
 - `success` and `danger` have the same lightness. Never let colour alone carry the meaning; pair each with a word or an icon.
 - `pitch` and `pitch-dark` draw the field in lineup views. The only other place they appear is an avatar gradient. No grass green or referee yellow in the brand.
-- `game` and `practice` are event types, shown on the date tile of an EventRow: a game is `ink`-heavy, a practice is quiet `surface-2`. Type is weight, never a new hue.
+- `game` (plum) and `practice` (teal) are event types: the date tile, the card's edge and the type label of an EventRow. They are the only kinds of thing with colours of their own; see **Choosing a colour**, Types.
 - Set secondary text in `muted`. `subtle` is the lightest grey allowed for text (4.99:1 on `surface`): placeholders, timestamps, disabled labels. Nothing lighter carries words.
 - `line-strong` is too faint (1.62:1) to mark a control on its own. A secondary Button and an idle FilterPill are recognised by their label and shape, so always give them both. Inputs and checkboxes use `field` (3.46:1), the one border that marks a control without help.
 - There is one theme, light. Do not invent a dark theme screen by screen; add it here first.

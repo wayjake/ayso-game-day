@@ -31,7 +31,7 @@ This project is an AYSO (American Youth Soccer Organization) team management app
 
 ### Styling & UI
 - **Tailwind CSS v4** - Utility-first CSS framework
-- **Design system: `docs/design-system/`** (start with `ABOUT.md`), a local copy of the BenchTalk brand guide: voice, color, type, logo and components. Before picking a color for anything new, read `color-guide.md` ("Choosing a colour"): what a thing is decides its color (action `primary`, status `success`/`warning`/`danger`, type `game`/`practice`, picture `pitch`, decoration `coral`), otherwise neutral.
+- **Design system: `docs/design-system/`** (start with `ABOUT.md`), a local copy of the BenchTalk brand guide: voice, color, type, logo and components. Before picking a color for anything new, read `color-guide.md` ("Choosing a colour"): what a thing is decides its color (action `primary`, status `success`/`warning`/`danger`, type `game` (plum)/`practice` (teal), picture `pitch`, decoration `coral`), otherwise neutral.
 - Colors are tokens in `app/app.css` `@theme` (`bg-surface`, `text-muted`, `bg-game text-on-game`, ...), matching `docs/design-system/tokens.json`. Never a hex value or a stock Tailwind color in code; emails take hex from `app/utils/email-colors.ts`. `app/utils/colors.test.ts` enforces both.
 - One light theme: royal blue `primary` (#2251C4) for actions and the logo, coral for decoration only. The AYSO-era red and cyan are retired.
 
