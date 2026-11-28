@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-28",
+    title: "A quieter Schedule page",
+    summary: "The Finances card on the family Schedule only shows up when you owe something.",
+    changes: [
+      { kind: "improved", text: "Families who are all paid up no longer see a Finances card at the top of their Schedule. It appears when there's a balance to pay, and Finances is always one tap away in the tab bar." },
+    ],
+  },
+  {
+    date: "2026-11-28",
     title: "A snugger tab bar on iPhone",
     summary: "The family app's tab bar sits at the bottom of the screen like an iPhone app's own.",
     changes: [

@@ -476,16 +476,9 @@ export function Balance({ cents, note }: { cents: number; note?: string }) {
 }
 
 
-// The family Schedule page's link to Finances
-export function MoneyCard({ owed, dueBack, pending, className }: { owed: Cents; dueBack: Cents; pending: number; className?: string }) {
-  const line =
-    owed > 0 ? (
-      <>You owe <Amount cents={owed} className="font-semibold text-danger" /></>
-    ) : dueBack > 0 ? (
-      <>The team owes you <Amount cents={dueBack} className="font-semibold text-success" /></>
-    ) : (
-      <>You're all paid up</>
-    );
+// The family Schedule page's link to Finances, shown while they owe something
+export function MoneyCard({ owed, pending, className }: { owed: Cents; pending: number; className?: string }) {
+  const line = <>You owe <Amount cents={owed} className="font-semibold text-danger" /></>;
   return (
     <Link to="/family/finances" {...navMotion("push")} className={cx("flex items-center gap-4 rounded-2xl bg-surface p-4 shadow-card ring-1 ring-line transition hover:ring-line-strong", className)}>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">

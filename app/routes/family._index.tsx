@@ -138,15 +138,11 @@ async function jobAction(intent: "volunteer" | "giveBack", formData: FormData, u
   return data({ ok: true });
 }
 
-// One line for the Schedule page: shown once the team has money on the app
+// One line for the Schedule page: shown only while the family owes something
 function summarizeMoney(teams: FamilyTeamMoney[]) {
-  const active = teams.filter((t) => t.history.length > 0 || t.pending.length > 0);
-  if (active.length === 0) return null;
-  return {
-    owed: active.reduce((a, t) => a + t.owed, 0),
-    dueBack: active.reduce((a, t) => a + t.dueBack, 0),
-    pending: active.reduce((a, t) => a + t.pending.length, 0),
-  };
+  const owed = teams.reduce((a, t) => a + t.owed, 0);
+  if (owed <= 0) return null;
+  return { owed, pending: teams.reduce((a, t) => a + t.pending.length, 0) };
 }
 
 export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
