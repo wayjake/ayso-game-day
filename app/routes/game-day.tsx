@@ -54,7 +54,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     throw new Response("Game not found", { status: 404 });
   }
 
-  const rows = await getLineupRows(teamId, gameId);
+  const rows = await getLineupRows(teamId, gameId, game.gameDate);
 
   return data({
     team: { id: team.id, code: team.code, name: team.name, format: team.format },

@@ -32,7 +32,7 @@ async function load(request: Request, params: { teamCode: string; eventType: str
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { teamId, event } = await load(request, params);
-  const players = await getTeamPlayers(teamId);
+  const players = await getTeamPlayers(teamId, { on: event.date });
   const answers = await getEventRsvps(event.type, event.id);
   const names = await getUserNames([...new Set(answers.map((a) => a.respondedBy))]);
   const linked = new Set(
@@ -40,7 +40,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 
   const families = await teamFamilies([teamId]);
-  const familyOptions = [...new Map([...families.values()].map((f) => [f.key, f])).values()]
+  // Families on the team that day (a guest's only up to their last day)
+  const onTeam = new Set(players.map((p) => p.id));
+  const familyOptions = [...new Map([...families.values()].filter((f) => f.playerIds.some((id) => onTeam.has(id))).map((f) => [f.key, f])).values()]
     .sort((a, b) => a.label.localeCompare(b.label))
     .map((f) => ({ value: `player:${f.playerIds[0]}`, label: f.label, playerIds: f.playerIds }));
   const staffOptions = (await getTeamStaff(teamId)).map((m) => ({ value: `staff:${m.userId}`, label: m.name || m.email.split("@")[0], userId: m.userId }));
@@ -72,7 +74,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "rsvp") {
     const playerId = parseId(formData.get("playerId"));
     const status = formData.get("status");
-    const players = await getTeamPlayers(teamId);
+    const players = await getTeamPlayers(teamId, { on: event.date });
     if (!playerId || !players.some((p) => p.id === playerId) || !isRsvpStatus(status)) {
       return data({ error: "Can't RSVP for that player" }, { status: 400 });
     }
@@ -83,7 +85,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (typeof intent === "string" && JOB_INTENTS.has(intent)) return jobAction(intent, formData, user.id, teamId, event);
 
   if (intent === "nudge") {
-    const players = await getTeamPlayers(teamId);
+    const players = await getTeamPlayers(teamId, { on: event.date });
     const answered = new Set((await getEventRsvps(event.type, event.id)).map((a) => a.playerId));
     const waiting = players.filter((p) => !answered.has(p.id)).map((p) => p.id);
     const parents = await getParentUserIdsForPlayers(waiting);

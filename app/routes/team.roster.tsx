@@ -11,6 +11,8 @@ import { Badge, Button, Card, CardHeader, EmptyState, Page, PageHeader, PlayerAv
 import { CaretRight, Plus, Trash, UploadSimple, UsersThree } from "@phosphor-icons/react";
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { teamPath } from "~/utils/team-path";
+import { guestLabel, isArchivedGuest } from "~/utils/guests";
+import { todayISO } from "~/utils/dates";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -36,14 +38,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       profilePicture: players.profilePicture,
       preferredPositions: players.preferredPositions,
       jerseyNumber: players.jerseyNumber,
+      guestUntil: players.guestUntil,
     })
     .from(players)
     .where(eq(players.teamId, teamId))
     .orderBy(players.name);
   
+  // Archived guests (past their last day) move to their own folded list
+  const today = todayISO();
   return data({
     team,
-    players: teamPlayers,
+    players: teamPlayers.filter((p) => !isArchivedGuest(p.guestUntil, today)),
+    pastGuests: teamPlayers.filter((p) => isArchivedGuest(p.guestUntil, today)),
+    today,
   });
 }
 
@@ -54,7 +61,7 @@ export function meta({ params }: Route.MetaArgs) {
   ];
 }
 
-function PlayerRow({ player, teamCode }: { player: any; teamCode: string }) {
+function PlayerRow({ player, teamCode, today }: { player: any; teamCode: string; today: string }) {
   const fetcher = useFetcher();
   const [showConfirm, setShowConfirm] = useState(false);
   const busy = fetcher.state !== "idle";
@@ -98,6 +105,7 @@ function PlayerRow({ player, teamCode }: { player: any; teamCode: string }) {
                 </span>
               )}
               <span className="truncate font-semibold">{player.name}</span>
+              {guestLabel(player.guestUntil, today) && <Badge className="shrink-0">{guestLabel(player.guestUntil, today)}</Badge>}
             </div>
             {player.description && (
               <p className="mt-0.5 line-clamp-2 text-sm text-muted sm:line-clamp-1">{player.description}</p>
@@ -141,7 +149,7 @@ function PlayerRow({ player, teamCode }: { player: any; teamCode: string }) {
 }
 
 export default function TeamRoster({ loaderData }: Route.ComponentProps) {
-  const { team, players } = loaderData;
+  const { team, players, pastGuests, today } = loaderData;
   const [showImportModal, setShowImportModal] = useState(false);
   const revalidator = useRevalidator();
 
@@ -184,7 +192,7 @@ export default function TeamRoster({ loaderData }: Route.ComponentProps) {
             <CardHeader title="Players" count={players.length} className="px-5 pt-5 pb-2 sm:px-6" />
             <ul className="divide-y divide-line pb-2">
               {players.map((player) => (
-                <PlayerRow key={player.id} player={player} teamCode={team.code} />
+                <PlayerRow key={player.id} player={player} teamCode={team.code} today={today} />
               ))}
             </ul>
           </>
@@ -203,6 +211,24 @@ export default function TeamRoster({ loaderData }: Route.ComponentProps) {
           </EmptyState>
         )}
       </Card>
+
+      {pastGuests.length > 0 && (
+        <Card className="mt-6">
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
+              <CaretRight size={16} className="shrink-0 text-subtle transition group-open:rotate-90" />
+              <span className="font-semibold">Past guests</span>
+              <span className="text-sm text-muted">{pastGuests.length}</span>
+              <span className="ml-auto hidden text-sm text-muted sm:block">Their families no longer see the team. Open one to bring them back.</span>
+            </summary>
+            <ul className="divide-y divide-line border-t border-line pb-2">
+              {pastGuests.map((player) => (
+                <PlayerRow key={player.id} player={player} teamCode={team.code} today={today} />
+              ))}
+            </ul>
+          </details>
+        </Card>
+      )}
 
       {/* Import Roster Modal */}
       <RosterImportModal

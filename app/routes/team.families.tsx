@@ -1,3 +1,4 @@
+import { currentPlayer } from "~/utils/guests.server";
 import type { Route } from "./+types/team.families";
 import { useState } from "react";
 import { Form, Link, data, redirect, useNavigate, useNavigation } from "react-router";
@@ -9,13 +10,14 @@ import { db, contacts, players } from "~/db";
 import { and, eq, isNotNull, notInArray } from "drizzle-orm";
 import { inviteFamily, listFamilies, type Family } from "~/utils/parent-invites.server";
 import { isEmailConfigured } from "~/utils/email.server";
-import { formatMessageTime } from "~/utils/dates";
+import { formatMessageTime, todayISO } from "~/utils/dates";
+import { familyCutoff, guestLabel } from "~/utils/guests";
 import { handleNoteAction } from "~/utils/announcements.server";
 import { getOrCreateFamilyConversation } from "~/utils/messages.server";
 import { findFamily, getFamilyContext } from "~/utils/family-context.server";
 import { groupHouseholds, sendCoachInvite, staffAccountFor } from "~/utils/family-admin.server";
 import { FamilyContext, familyStatusBadge as statusBadge } from "~/components/FamilyContext";
-import { Alert, Button, Card, EmptyState, Page, PageHeader, buttonClass, cx, inputClass } from "~/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Page, PageHeader, buttonClass, cx, inputClass } from "~/components/ui";
 import { AddressBook, ChatCircleDots, Check, Copy, EnvelopeSimple, PaperPlaneTilt, PencilSimple, Plus, X } from "@phosphor-icons/react";
 import { teamPath } from "~/utils/team-path";
 
@@ -45,7 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const missing = await db
     .select({ id: players.id, name: players.name })
     .from(players)
-    .where(and(eq(players.teamId, teamId), ids.length ? notInArray(players.id, ids) : undefined))
+    .where(and(eq(players.teamId, teamId), currentPlayer(), ids.length ? notInArray(players.id, ids) : undefined))
     .orderBy(players.name);
 
   // The family panel, opened with ?family=<email>
@@ -58,7 +60,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const search = new URL(request.url).searchParams;
   const invited = { sent: parseInt(search.get("invited") ?? "") || 0, linkOnly: parseInt(search.get("linkOnly") ?? "") || 0 };
 
-  return data({ team, me: user.id, families, households, missing, panel, invited, isOwner: role === "owner", emailConfigured: isEmailConfigured() });
+  return data({ team, me: user.id, families, households, missing, panel, invited, isOwner: role === "owner", emailConfigured: isEmailConfigured(), today: todayISO() });
 }
 
 const staffAccount = staffAccountFor;
@@ -164,7 +166,7 @@ function CopyLink({ url }: { url: string }) {
 }
 
 export default function Families({ loaderData, actionData }: Route.ComponentProps) {
-  const { team, me, families, households, missing, panel, invited, isOwner, emailConfigured } = loaderData;
+  const { team, me, families, households, missing, panel, invited, isOwner, emailConfigured, today } = loaderData;
   const base = teamPath(team);
   const navigate = useNavigate();
   const closePanel = () => navigate(`${base}/families`, { preventScrollReset: true });
@@ -251,6 +253,7 @@ export default function Families({ loaderData, actionData }: Route.ComponentProp
                     <Link to={panelHref(parents[0].email)} preventScrollReset className="min-w-0 flex-1 truncate font-semibold hover:text-primary hover:underline">
                       {parents[0].kids.map((k) => k.name).join(" & ")}
                     </Link>
+                    {guestTag(parents[0].kids, today)}
                     <Link
                       to={`${base}/families/edit?email=${encodeURIComponent(parents[0].email)}`}
                       className={buttonClass({ variant: "ghost", size: "sm" })}
@@ -431,4 +434,10 @@ function summarize(outcomes: InviteOutcome[]) {
   if (linkOnly) parts.push(`${linkOnly} ${linkOnly === 1 ? "invite is" : "invites are"} ready: copy the link${linkOnly === 1 ? "" : "s"} below and send ${linkOnly === 1 ? "it" : "them"} yourself.`);
   if (linked.length) parts.push(`Linked ${linked.reduce((n, o) => n + (o.linkedCount ?? 0), 0)} more ${linked.length === 1 ? "player" : "players"} to families already on the app.`);
   return parts.join(" ") || "Nothing to do.";
+}
+
+// "Guest until Sun, Nov 30" when every kid in the household is a guest
+function guestTag(kids: { guestUntil: string | null }[], today: string) {
+  const label = guestLabel(familyCutoff(kids.map((k) => k.guestUntil)), today);
+  return label ? <Badge className="shrink-0">{label}</Badge> : null;
 }

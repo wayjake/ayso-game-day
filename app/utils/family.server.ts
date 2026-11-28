@@ -1,3 +1,4 @@
+import { currentGuardian, currentPlayer } from "~/utils/guests.server";
 import { redirect } from "react-router";
 import { db, guardians, players, teams, teamMembers, users } from "~/db";
 import { and, eq, inArray } from "drizzle-orm";
@@ -5,7 +6,9 @@ import { getUser } from "~/utils/auth.server";
 
 // Parent-side access. A user is a parent of a player when a guardians row links
 // them; that's the only thing that grants it. Coach access lives in
-// team-access.server.ts and is separate on purpose.
+// team-access.server.ts and is separate on purpose. A guest player whose last
+// day has passed is archived (guests.ts): their guardian rows stay, but grant
+// nothing, so every helper here leaves them out.
 
 export type Kid = {
   playerId: string;
@@ -16,6 +19,8 @@ export type Kid = {
   teamCode: string; // The team's URL code (staff links)
   teamName: string;
   teamFormat: string;
+  /** A guest player's last day with the team, or null */
+  guestUntil: string | null;
 };
 
 export async function getKids(userId: string): Promise<Kid[]> {
@@ -29,17 +34,39 @@ export async function getKids(userId: string): Promise<Kid[]> {
       teamCode: teams.code,
       teamName: teams.name,
       teamFormat: teams.format,
+      guestUntil: players.guestUntil,
     })
     .from(guardians)
     .innerJoin(players, eq(guardians.playerId, players.id))
     .innerJoin(teams, eq(players.teamId, teams.id))
-    .where(eq(guardians.userId, userId))
+    .where(and(eq(guardians.userId, userId), currentPlayer()))
     .orderBy(teams.name, players.name);
 }
 
 export async function isParent(userId: string) {
-  const [row] = await db.select({ id: guardians.id }).from(guardians).where(eq(guardians.userId, userId)).limit(1);
+  const [row] = await db.select({ id: guardians.id }).from(guardians).where(and(eq(guardians.userId, userId), currentGuardian())).limit(1);
   return Boolean(row);
+}
+
+/**
+ * Teams where this person was a guest family and isn't any more: every kid of
+ * theirs there is an archived guest. For the "your time with the team ended" page.
+ */
+export async function endedGuestTeams(userId: string) {
+  const rows = await db
+    .select({ teamId: teams.id, teamName: teams.name, guestUntil: players.guestUntil })
+    .from(guardians)
+    .innerJoin(players, eq(guardians.playerId, players.id))
+    .innerJoin(teams, eq(players.teamId, teams.id))
+    .where(eq(guardians.userId, userId));
+  const current = new Set((await getKids(userId)).map((k) => k.teamId));
+  const ended = new Map<string, { teamId: string; teamName: string; lastDay: string }>();
+  for (const r of rows) {
+    if (current.has(r.teamId) || !r.guestUntil) continue;
+    const seen = ended.get(r.teamId);
+    if (!seen || r.guestUntil > seen.lastDay) ended.set(r.teamId, { teamId: r.teamId, teamName: r.teamName, lastDay: r.guestUntil });
+  }
+  return [...ended.values()];
 }
 
 // For parent routes: signed in and linked to at least one player. Anyone else
@@ -47,7 +74,7 @@ export async function isParent(userId: string) {
 export async function requireParent(request: Request) {
   const user = await getUser(request);
   const kids = await getKids(user.id);
-  if (kids.length === 0) throw redirect("/dashboard");
+  if (kids.length === 0) throw redirect((await endedGuestTeams(user.id)).length > 0 ? "/guest-ended" : "/dashboard");
   const teamIds = [...new Set(kids.map((k) => k.teamId))];
   return { user, kids, teamIds };
 }
@@ -75,7 +102,7 @@ export async function getParentUserIds(teamId: string) {
   const rows = await db
     .selectDistinct({ userId: guardians.userId })
     .from(guardians)
-    .where(eq(guardians.teamId, teamId));
+    .where(and(eq(guardians.teamId, teamId), currentGuardian()));
   return rows.map((r) => r.userId);
 }
 
@@ -85,7 +112,7 @@ export async function getParentUserIdsForPlayers(playerIds: string[]) {
   const rows = await db
     .selectDistinct({ userId: guardians.userId })
     .from(guardians)
-    .where(inArray(guardians.playerId, playerIds));
+    .where(and(inArray(guardians.playerId, playerIds), currentGuardian()));
   return rows.map((r) => r.userId);
 }
 

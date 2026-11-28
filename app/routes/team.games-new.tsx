@@ -78,7 +78,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       title: `Game added: vs ${newGame.opponent}`,
       body: `${formatGameDateTime(newGame.gameDate, newGame.gameTime)}${newGame.field ? ` at ${newGame.field}` : ""}.${arrivePhrase(newGame.gameTime, resolveArrive(newGame.arriveMinutes, team.gameArriveMinutes))} Tap to RSVP.`,
       tag: `game-${newGame.id}`,
-    });
+    }, [newGame.gameDate]);
     
     // Redirect to lineup planning page for the new game
     return redirect(`${teamPath(params.teamCode)}/games/${newGame.id}/lineup`);

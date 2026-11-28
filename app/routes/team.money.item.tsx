@@ -119,7 +119,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     shareOptions: onTeam.map((m) => {
       const key = memberKey(m.member);
       const share = shareOf.get(key);
-      return { key, label: m.name, detail: m.detail ?? undefined, checked: Boolean(share), weight: share?.weight ?? FULL_SHARE, fixedCents: share?.fixedCents ?? null };
+      return { key, label: m.name, detail: m.detail ?? undefined, checked: Boolean(share), weight: share?.weight ?? FULL_SHARE, fixedCents: share?.fixedCents ?? null, guest: m.guest };
     }),
     shareTotal: targets.reduce((a, t) => a + t.cents, 0),
     settle,

@@ -1,3 +1,4 @@
+import { clipEvents, clipTournaments, cutoffsByTeam, shortDay, withinCutoff } from "~/utils/guests";
 import type { Route } from "./+types/family._index";
 import { teamPath } from "~/utils/team-path";
 import { useState } from "react";
@@ -30,7 +31,12 @@ import { parseId } from "~/utils/ids";
 export async function loader({ request }: Route.LoaderArgs) {
   const { user, kids, teamIds } = await requireParent(request);
   const today = todayISO();
-  const events = await getEvents(teamIds, { from: today });
+  // A guest family sees nothing after their guest's last day (guests.ts)
+  const cutoffs = cutoffsByTeam(kids);
+  const events = clipEvents(await getEvents(teamIds, { from: today }), cutoffs);
+  const guestTeams = [...cutoffs].flatMap(([teamId, lastDay]) =>
+    lastDay ? [{ teamId, teamName: kids.find((k) => k.teamId === teamId)!.teamName, lastDay }] : []
+  );
   const rows = await getRsvps(teamIds, kids.map((k) => k.playerId));
   // Who answered, so a family can see it was the other parent (or a coach), not a default
   const responderIds = [...new Set(rows.map((r) => r.respondedBy).filter((id) => id !== user.id))];
@@ -65,8 +71,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     shares: await familySharesByGame(kids),
     jobs,
     myPlayerIds,
+    guestTeams,
     changes: await changeMarksFor(events),
-    tournaments: (await getTournaments(teamIds, { from: today })).map((t) => ({ id: t.id, teamId: t.teamId, name: t.name, startDate: t.startDate, endDate: t.endDate, location: t.location, notes: t.notes })),
+    tournaments: clipTournaments(await getTournaments(teamIds, { from: today }), cutoffs).map((t) => ({ id: t.id, teamId: t.teamId, name: t.name, startDate: t.startDate, endDate: t.endDate, location: t.location, notes: t.notes })),
   });
 }
 
@@ -89,7 +96,8 @@ export async function action({ request }: Route.ActionArgs) {
     return data({ error: "Can't RSVP for that" }, { status: 400 });
   }
   const event = await getTeamEvent(kid.teamId, eventType, eventId);
-  if (!event || event.cancelled || event.date < todayISO()) {
+  // A guest player answers only for events up to their last day
+  if (!event || event.cancelled || event.date < todayISO() || !withinCutoff(event.date, kid.guestUntil)) {
     return data({ error: "That event can't take RSVPs" }, { status: 400 });
   }
 
@@ -112,10 +120,12 @@ type LoaderData = Route.ComponentProps["loaderData"];
 
 // Taking an open spot on a volunteer job, or giving back your own. Only your
 // kids' teams, only upcoming events that aren't cancelled.
-async function jobAction(intent: "volunteer" | "giveBack", formData: FormData, userId: string, kids: { playerId: string; teamId: string }[]) {
+async function jobAction(intent: "volunteer" | "giveBack", formData: FormData, userId: string, kids: { playerId: string; teamId: string; guestUntil: string | null }[]) {
+  // Only events the family can see: a guest family's stop at the guest's last day
   const upcoming = async (teamId: string, job: { eventType: "game" | "practice"; eventId: string }) => {
     const event = await getTeamEvent(teamId, job.eventType, job.eventId);
-    return event && !event.cancelled && event.date >= todayISO() ? event : null;
+    const visible = event && clipEvents([event], cutoffsByTeam(kids)).length > 0;
+    return event && visible && !event.cancelled && event.date >= todayISO() ? event : null;
   };
 
   if (intent === "volunteer") {
@@ -149,7 +159,7 @@ function summarizeMoney(teams: FamilyTeamMoney[]) {
 }
 
 export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
-  const { kids, events, answers, today, firstName, suggestPush, openTasks, money, shares, jobs, myPlayerIds, tournaments, changes } = loaderData;
+  const { kids, events, answers, today, firstName, suggestPush, openTasks, money, shares, jobs, myPlayerIds, tournaments, changes, guestTeams } = loaderData;
   // A tournament card sits above its first day's events; one already under way, at the top
   const items = [
     ...tournaments.map((t) => ({ kind: "tournament" as const, date: t.startDate < today ? today : t.startDate, time: "", tournament: t })),
@@ -210,6 +220,12 @@ export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
         </Card>
       )}
 
+      {guestTeams.map((g) => (
+        <p key={g.teamId} className="mt-5 rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
+          You're a guest {multipleTeams ? `on ${g.teamName} ` : ""}through <strong className="font-semibold text-ink">{shortDay(g.lastDay)}</strong>, so the schedule {multipleTeams ? "for it " : ""}ends there.
+        </p>
+      ))}
+
       {items.length === 0 ? (
         <Card className="mt-6">
           <EmptyState icon={<CalendarBlank size={24} />} title="Nothing scheduled yet">
@@ -230,7 +246,7 @@ export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
               <EventCard
                 key={item.event.key}
                 event={item.event}
-                kids={kids.filter((k) => k.teamId === item.event.teamId)}
+                kids={kids.filter((k) => k.teamId === item.event.teamId && withinCutoff(item.event.date, k.guestUntil))}
                 answers={answers}
                 today={today}
                 showTeam={multipleTeams}

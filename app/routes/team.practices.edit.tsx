@@ -111,7 +111,9 @@ export async function action({ request, params }: Route.ActionArgs) {
         title: sentence ? (applyToSeries ? "Practice schedule changed" : "Practice changed") : "Practice updated",
         body: sentence ?? `${describePractice({ practiceDate, ...details.values })}. Tap for the details.`,
         tag: `practice-${practice.id}`,
-      });
+      },
+        // A whole series runs on past any guest's last day, so only regular families hear about it
+        applyToSeries ? [] : [practiceDate]);
     }
     return redirect(scheduleUrl);
   }
@@ -127,7 +129,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     const status = intent === "cancel" ? "cancelled" : "scheduled";
     await db.update(practices).set({ status, updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(practices.id, practice.id));
-    if (notify) await notifyFamilies(team.id, { title, body, tag: `practice-${practice.id}` });
+    if (notify) await notifyFamilies(team.id, { title, body, tag: `practice-${practice.id}` }, [practice.practiceDate]);
     return redirect(scheduleUrl);
   }
 

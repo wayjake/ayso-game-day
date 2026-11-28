@@ -1,3 +1,5 @@
+import { currentPlayer } from "~/utils/guests.server";
+import { withinCutoff } from "~/utils/guests";
 import type { Route } from "./+types/team._index";
 import { data, Link } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -71,9 +73,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       name: players.name,
       jerseyNumber: players.jerseyNumber,
       profilePicture: players.profilePicture,
+      guestUntil: players.guestUntil,
     })
     .from(players)
-    .where(eq(players.teamId, teamId))
+    .where(and(eq(players.teamId, teamId), currentPlayer()))
     .orderBy(players.name);
 
   const [gameCount] = await db
@@ -82,7 +85,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     .where(eq(games.teamId, teamId));
 
   // The next two weeks of games and practices, with how many have answered
-  const rosterIds = roster.map((p) => p.id);
   const [events, answers] = await Promise.all([
     getEvents([teamId], { from: today, to: addDays(today, 13) }),
     getRsvps([teamId]),
@@ -99,7 +101,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       time: e.time,
       endTime: e.endTime,
       location: e.location,
-      counts: countRsvps(rosterIds, answers.filter((a) => a.eventType === e.type && a.eventId === e.id)),
+      // Guests count only for events up to their last day
+      counts: countRsvps(roster.filter((p) => withinCutoff(e.date, p.guestUntil)).map((p) => p.id), answers.filter((a) => a.eventType === e.type && a.eventId === e.id)),
     }));
 
   // What's waiting on the coach

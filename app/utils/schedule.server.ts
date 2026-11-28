@@ -1,5 +1,6 @@
+import { currentPlayer, parentsForDates } from "~/utils/guests.server";
 import { db, games, practices, rsvps, players, teams, tournaments } from "~/db";
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { RsvpStatus, ScheduleEvent } from "~/utils/schedule";
 import { arriveTime, resolveArrive } from "~/utils/arrival";
 import { getParentUserIds } from "~/utils/family.server";
@@ -196,15 +197,20 @@ export async function setRsvp({
   return previous?.status ?? null;
 }
 
-export async function getTeamPlayers(teamId: string) {
+// The team's players, or with `on`, the ones on the team that day: a guest
+// player only up to their last day (so a past event still lists them)
+export async function getTeamPlayers(teamId: string, { on }: { on?: string } = {}) {
   return db
     .select({ id: players.id, name: players.name, jerseyNumber: players.jerseyNumber, profilePicture: players.profilePicture })
     .from(players)
-    .where(eq(players.teamId, teamId))
+    .where(and(eq(players.teamId, teamId), on ? or(isNull(players.guestUntil), gte(players.guestUntil, on)) : currentPlayer()))
     .orderBy(players.name);
 }
 
-// Push to every linked family on the team, e.g. when the schedule changes
-export async function notifyFamilies(teamId: string, payload: { title: string; body: string; tag?: string }) {
-  await sendPush(await getParentUserIds(teamId), "team", { ...payload, url: "/family" });
+// Push to every linked family on the team, e.g. when the schedule changes.
+// `dates` are the event days the notice names: a guest family hears only when
+// all of them fall on or before their guest's last day (none: regular families only).
+export async function notifyFamilies(teamId: string, payload: { title: string; body: string; tag?: string }, dates: string[]) {
+  const parents = await parentsForDates(teamId, await getParentUserIds(teamId), dates);
+  await sendPush(parents, "team", { ...payload, url: "/family" });
 }

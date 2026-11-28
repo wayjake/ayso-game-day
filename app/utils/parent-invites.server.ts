@@ -1,3 +1,5 @@
+import { currentPlayer } from "~/utils/guests.server";
+import { familyCutoff, guestInviteExpiry } from "~/utils/guests";
 import crypto from "node:crypto";
 import { db, contacts, guardians, parentInvites, players, teamInvites, teams, users } from "~/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -9,6 +11,7 @@ import { claimFamilyConversation } from "~/utils/messages.server";
 import { alertStaff } from "~/utils/staff-alerts.server";
 import { teamPath } from "~/utils/team-path";
 import { emailColors } from "~/utils/email-colors";
+import { formatGameDate } from "~/utils/dates";
 
 // Parent invites go out per family: one email address per team, covering every
 // player on the team whose contacts list that address (so siblings come along).
@@ -22,13 +25,14 @@ export function parentInviteUrl(request: Request, shareCode: string) {
 
 const isExpired = (invite: { expiresAt: string }) => new Date(invite.expiresAt).getTime() < Date.now();
 
-// Players on the team with a contact at this email
+// Players on the team with a contact at this email (archived guests left out,
+// so their families can't be linked or invited again until they're brought back)
 async function playersForEmail(teamId: string, email: string) {
   return db
-    .selectDistinct({ id: players.id, name: players.name })
+    .selectDistinct({ id: players.id, name: players.name, guestUntil: players.guestUntil })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), sql`lower(trim(${contacts.email})) = ${email}`))
+    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), sql`lower(trim(${contacts.email})) = ${email}`, currentPlayer()))
     .orderBy(players.name);
 }
 
@@ -37,7 +41,7 @@ export type FamilyStatus = "joined" | "invited" | "expired" | "not-invited";
 export type Family = {
   email: string;
   parentNames: string[];
-  kids: { id: string; name: string; linked: boolean }[];
+  kids: { id: string; name: string; linked: boolean; guestUntil: string | null }[];
   status: FamilyStatus;
   invitedAt: string | null;
   inviteUrl: string | null;
@@ -49,7 +53,8 @@ export type Family = {
   userIds: string[]; // Parent accounts that belong to this family email
 };
 
-// Every family on the team (grouped by contact email) with where they are in
+// Every family on the team (grouped by contact email; families of archived
+// guests aren't on it any more) with where they are in
 // the invite flow. A family is "joined" once an account with that email, or
 // the account that accepted their invite, is linked to one of their kids.
 export async function listFamilies(request: Request | null, teamId: string): Promise<Family[]> {
@@ -59,10 +64,11 @@ export async function listFamilies(request: Request | null, teamId: string): Pro
       contactName: contacts.name,
       playerId: players.id,
       playerName: players.name,
+      guestUntil: players.guestUntil,
     })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId)))
+    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), currentPlayer()))
     .orderBy(players.name);
 
   const links = await db
@@ -94,7 +100,7 @@ export async function listFamilies(request: Request | null, teamId: string): Pro
     }
     if (!family.parentNames.includes(row.contactName)) family.parentNames.push(row.contactName);
     if (!family.kids.some((k) => k.id === row.playerId)) {
-      family.kids.push({ id: row.playerId, name: row.playerName, linked: false });
+      family.kids.push({ id: row.playerId, name: row.playerName, linked: false, guestUntil: row.guestUntil });
     }
   }
 
@@ -225,6 +231,8 @@ export async function inviteFamily({
   const normalized = normalizeEmail(email);
   const kids = await playersForEmail(teamId, normalized);
   if (kids.length === 0) return { result: "no-players" };
+  // Set when every kid of theirs here is a guest: the last day they're with the team
+  const guestUntil = familyCutoff(kids.map((k) => k.guestUntil));
 
   // Already joined: link any new kids directly
   const [account] = await db
@@ -256,7 +264,8 @@ export async function inviteFamily({
     email: normalized,
     shareCode,
     invitedBy: invitedBy.id,
-    expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+    // A guest family's link stops working after the guest's last day
+    expiresAt: guestInviteExpiry(new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString(), guestUntil),
   });
 
   const [team] = await db
@@ -274,6 +283,7 @@ export async function inviteFamily({
     kidNames: kids.map((k) => k.name.split(" ")[0]),
     coachName: invitedBy.name || invitedBy.email,
     coachEmail: invitedBy.email,
+    guestUntil,
   });
 
   return sent.sent ? { result: "sent", url } : { result: "link-only", url, error: sent.error };
@@ -300,6 +310,7 @@ export function parentInviteEmail({
   kidNames,
   coachName,
   coachEmail,
+  guestUntil = null,
 }: {
   url: string;
   team: InviteTeam;
@@ -307,8 +318,13 @@ export function parentInviteEmail({
   kidNames: string[];
   coachName: string;
   coachEmail: string;
+  /** A guest family's last day with the team */
+  guestUntil?: string | null;
 }) {
   const kids = joinNames(kidNames);
+  const lastDay = guestUntil ? formatGameDate(guestUntil, { weekday: "long", month: "long", day: "numeric" }) : null;
+  const asGuest = lastDay ? ` You're joining as a guest through ${lastDay}.` : "";
+  const expiry = lastDay ? `This link works through ${lastDay}.` : `This link expires in ${INVITE_TTL_DAYS} days.`;
   const headCoach = staff.find((s) => s.role === "coach")?.name ?? coachName;
   const otherStaff = staff.filter((s) => s.name !== headCoach);
   const details = [
@@ -327,7 +343,7 @@ export function parentInviteEmail({
 
   const subject = `${coachName} invited you to ${team.name} on BenchTalk`;
   const text = [
-    `${coachName} invited you to join ${team.name} on BenchTalk as ${kids}'s family.`,
+    `${coachName} invited you to join ${team.name} on BenchTalk as ${kids}'s family.${asGuest}`,
     ``,
     `THE TEAM`,
     team.name,
@@ -348,7 +364,7 @@ export function parentInviteEmail({
     `Android:`,
     ...android.map((step, i) => `${i + 1}. ${step}`),
     ``,
-    `This link expires in ${INVITE_TTL_DAYS} days. Questions? Just reply to this email to reach ${coachName}.`,
+    `${expiry} Questions? Just reply to this email to reach ${coachName}.`,
   ].join("\n");
 
   const muted = `color: ${emailColors.muted};`;
@@ -358,7 +374,7 @@ export function parentInviteEmail({
 
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; color: ${emailColors.ink}; font-size: 15px; line-height: 1.5;">
-      <p style="margin: 0 0 16px;">${escapeHtml(coachName)} invited you to join <strong>${escapeHtml(team.name)}</strong> on BenchTalk as ${escapeHtml(kids)}'s family.</p>
+      <p style="margin: 0 0 16px;">${escapeHtml(coachName)} invited you to join <strong>${escapeHtml(team.name)}</strong> on BenchTalk as ${escapeHtml(kids)}'s family.${escapeHtml(asGuest)}</p>
 
       <div style="border: 1px solid ${emailColors.line}; border-radius: 12px; padding: 16px 18px;">
         <div style="font-size: 18px; font-weight: 700;">${escapeHtml(team.name)}</div>
@@ -385,7 +401,7 @@ export function parentInviteEmail({
       ${list(android, true)}
 
       <p style="${muted} font-size: 13px; margin-top: 28px;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>
-      <p style="${muted} font-size: 13px;">This link expires in ${INVITE_TTL_DAYS} days. Questions? Reply to this email to reach ${escapeHtml(coachName)}.</p>
+      <p style="${muted} font-size: 13px;">${escapeHtml(expiry)} Questions? Reply to this email to reach ${escapeHtml(coachName)}.</p>
     </div>
   `;
 

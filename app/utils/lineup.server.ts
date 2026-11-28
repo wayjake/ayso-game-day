@@ -1,8 +1,9 @@
+import { onTeamOn } from "~/utils/guests.server";
 import { db, players, assignments, sitOuts } from "~/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 // Everything a read-only lineup view needs beyond the team and game rows
-export async function getLineupRows(teamId: string, gameId: string) {
+export async function getLineupRows(teamId: string, gameId: string, gameDate: string) {
   const [teamPlayers, savedAssignments, absences] = await Promise.all([
     db
       .select({
@@ -13,7 +14,7 @@ export async function getLineupRows(teamId: string, gameId: string) {
         preferredPositions: players.preferredPositions,
       })
       .from(players)
-      .where(eq(players.teamId, teamId))
+      .where(and(eq(players.teamId, teamId), onTeamOn(gameDate))) // Guests only up to their last day
       .orderBy(players.name),
     db
       .select({

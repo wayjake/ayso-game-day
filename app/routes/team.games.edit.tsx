@@ -88,7 +88,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       title: `${sentence ? "Game changed" : "Game updated"}: vs ${parsed.values.opponent}`,
       body: sentence ?? `${formatGameDateTime(after.date, after.time)}${after.location ? ` at ${after.location}` : ""}. Tap for the details.`,
       tag: `game-${game.id}`,
-    });
+    }, [parsed.values.gameDate]);
   }
 
   return redirect(`${teamPath(team)}/games`);

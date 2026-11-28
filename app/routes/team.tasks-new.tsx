@@ -1,7 +1,8 @@
+import { currentPlayer } from "~/utils/guests.server";
 import type { Route } from "./+types/team.tasks-new";
 import { data, redirect, useNavigation } from "react-router";
 import { db, players } from "~/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess, teamIdFromCode } from "~/utils/team-access.server";
 import { createTask } from "~/utils/tasks.core";
@@ -17,7 +18,7 @@ export function meta() {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   const { team } = await requireTeamAccess(await teamIdFromCode(params.teamCode), user.id);
-  const roster = await db.select({ id: players.id, name: players.name }).from(players).where(eq(players.teamId, team.id)).orderBy(players.name);
+  const roster = await db.select({ id: players.id, name: players.name }).from(players).where(and(eq(players.teamId, team.id), currentPlayer())).orderBy(players.name);
   return data({ teamCode: team.code, players: roster });
 }
 

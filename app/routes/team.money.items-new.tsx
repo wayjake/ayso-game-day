@@ -31,7 +31,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     teamId: team.id,
     teamCode: team.code,
     formKey: newFormKey(),
-    members: members.map((m) => ({ key: memberKey(m.member), label: m.name, detail: m.detail ?? undefined })),
+    members: members.map((m) => ({ key: memberKey(m.member), label: m.name, detail: m.detail ?? undefined, guest: m.guest })),
     upcomingGames: await db
       .select({ id: games.id, opponent: games.opponent, gameDate: games.gameDate })
       .from(games)
@@ -216,7 +216,8 @@ export default function NewExpense({ loaderData }: Route.ComponentProps) {
             mode={mode}
             totalCents={mode === "split" ? parseCents(total) : null}
             rounding={rounding}
-            options={members.map((m) => ({ ...m, checked: m.key.startsWith("player:"), weight: FULL_SHARE, fixedCents: null }))}
+            // Every regular player to start; guests only if picked
+            options={members.map((m) => ({ ...m, checked: m.key.startsWith("player:") && !m.guest, weight: FULL_SHARE, fixedCents: null }))}
           />
         </Card>
 

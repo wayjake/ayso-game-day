@@ -246,7 +246,8 @@ export function MemberChecklist({ name = "member", options, defaultChecked }: { 
   );
 }
 
-export type ShareOption = PickOption & { checked: boolean; weight: number; fixedCents: Cents | null };
+// `guest`: a guest player, picked only by hand (Everyone and Match RSVPs leave them as they are)
+export type ShareOption = PickOption & { checked: boolean; weight: number; fixedCents: Cents | null; guest?: boolean };
 
 // Who shares an expense, and how much each person's share comes to as you
 // pick. Split: a full or half share of the total. Fixed: each person's own
@@ -274,6 +275,7 @@ export function ShareEditor({
   );
   const set = (key: string, patch: Partial<(typeof rows)[string]>) => setRows((r) => ({ ...r, [key]: { ...r[key], ...patch } }));
   const picked = options.filter((o) => rows[o.key]?.checked);
+  const guests = new Set(options.filter((o) => o.guest).map((o) => o.key));
 
   // Each picked person's share, worked out the same way the server will
   let amounts = new Map<string, Cents>();
@@ -306,14 +308,19 @@ export function ShareEditor({
               title={cantGo.keys.length ? `Leaves off ${cantGo.keys.length} who can't make ${cantGo.games === 1 ? "the game" : "any of the games"}` : "Nobody has said they can't go"}
               onClick={() =>
                 setRows((r) =>
-                  Object.fromEntries(Object.entries(r).map(([k, v]) => [k, { ...v, checked: k.startsWith("player:") ? !cantGo.keys.includes(k) : v.checked }]))
+                  Object.fromEntries(Object.entries(r).map(([k, v]) => [k, { ...v, checked: k.startsWith("player:") && !guests.has(k) ? !cantGo.keys.includes(k) : v.checked }]))
                 )
               }
             >
               Match RSVPs{cantGo.keys.length ? ` (−${cantGo.keys.length})` : ""}
             </button>
           )}
-          <button type="button" className="tap font-semibold text-primary" onClick={() => setRows((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, { ...v, checked: true }])))}>
+          <button
+            type="button"
+            className="tap font-semibold text-primary"
+            title={guests.size ? "Guests stay as they are: tick them yourself" : undefined}
+            onClick={() => setRows((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, { ...v, checked: guests.has(k) ? v.checked : true }])))}
+          >
             Everyone
           </button>
           <button type="button" className="tap font-semibold text-muted" onClick={() => setRows((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, { ...v, checked: false }])))}>
