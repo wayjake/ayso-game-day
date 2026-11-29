@@ -24,7 +24,7 @@ This project is an AYSO (American Youth Soccer Organization) team management app
     - Scripts run with `tsx` (e.g. `npm run db:seed`) don't load `.env`. Prefix them with `DATABASE_URL=file:./data/dev.db` or they write to `local.db`.
     - `npm run db:push` currently fails on this schema: drizzle-kit mishandles the partial unique indexes from 0003 ("no such index") and applies nothing. Apply new migration SQL to `data/dev.db` directly with `sqlite3`.
     - Test logins: `jake@dubsado.com` (coach on team 1, below), `coach@example.com`, and parents `maria`/`chen`/`patel`/`rivera` `@example.com`.
-    - Commands: `npm run db:push`, `npm run db:migrate`, `npm run db:studio`
+    - Commands: `npm run db:generate`, `npm run db:studio`
   - **Production**: Uses `TURSO_PROD_URL` and `TURSO_PROD_TOKEN`
     - Commands: `npm run db:prod:migrate`, `npm run db:prod:studio`
     - No `db:prod:push` by design (use migrations only for production)
@@ -45,12 +45,13 @@ This project is an AYSO (American Youth Soccer Organization) team management app
 ```
 app/
 ├── api/
-│   └── ai-lineup/          # AI lineup generation modules
-│       ├── route.ts        # Main AI API endpoint
-│       ├── types.ts        # Shared TypeScript types
-│       ├── prompt-builder.ts
-│       ├── validation.ts
-│       └── data-fetchers.ts
+│   ├── ai-lineup/          # AI lineup generation modules
+│   │   ├── route.ts        # Main AI API endpoint
+│   │   ├── types.ts        # Shared TypeScript types
+│   │   ├── prompt-builder.ts
+│   │   ├── validation.ts
+│   │   └── data-fetchers.ts
+│   └── roster-import/      # AI roster import from a CSV, PDF or photo
 ├── components/             # Reusable UI components
 ├── db/
 │   ├── schema.ts          # Drizzle ORM schema definitions
@@ -68,6 +69,10 @@ app/
 ├── root.tsx               # Root layout component
 ├── routes.ts              # Route configuration
 └── sessions.server.ts     # Session management
+docs/design-system/        # BenchTalk brand guide (start with ABOUT.md)
+drizzle/                   # Migrations and journal
+mcp/                       # Roster import and tasks MCP server (see Key Files)
+scripts/                   # trees.ts (worktree status), id-migration/, launch-images/
 ```
 
 ## Development Commands
@@ -80,10 +85,8 @@ npm run start            # Start production server
 npm run typecheck        # TypeScript + route type generation
 npm test                 # Unit tests (node --test app/**/*.test.ts), also run on every PR
 
-# Database (Local/Staging)
-npm run db:push          # Apply schema changes to database
-npm run db:generate      # Create migration files
-npm run db:migrate       # Run migrations
+# Database (Local)
+npm run db:generate      # Create migration files (then apply the SQL to data/dev.db with sqlite3; see Migrations below)
 npm run db:seed          # Seed formations and positions
 npm run db:studio        # Open Drizzle Studio GUI (localhost:4983)
 
@@ -101,9 +104,7 @@ npm run db:prod:studio   # Open Drizzle Studio for production
 - **URLs name a team by its short code** (`teams.code`: 7 characters from `23456789abcdefghjkmnpqrstuvwxyz`, random, unique), never its id: `/dashboard/team/<code>/…`, `/family/messages/with/<code>/<staffId>`. The route param is `params.teamCode`; loaders turn it into the id with `await teamIdFromCode(params.teamCode)` (`team-access.server.ts`, 404 if unknown) and then check access as before. Build every team link with `teamPath(teamOrCode, "games/…")` (`utils/team-path.ts`), which throws if given a UUID; loaders return the team's `code` wherever a component builds a link, and server-side links (push, email) look the code up. Other ids appear in URLs as full UUIDs.
 - Migration 0020 rebuilt all 49 user tables. Its SQL is generated: `node scripts/id-migration/build-sql.ts` rewrites drizzle's output (`scripts/id-migration/0020_generated_by_drizzle.sql`) so every id and reference maps through `_id_map`, keeping the old order. `scripts/id-migration/verify.ts old.db new.db` checks a run; `copy-db.ts` copies a libSQL database to a local file for rehearsing.
 
-The application uses Drizzle ORM with 8 main tables:
-
-### Core Entities
+### Tables, by feature
 1. **users** - Authentication and user profiles
    - Fields: id, email, password (bcrypt hashed), role, teamName, gameFormat, region, timestamps
    - Roles: coach, admin, assistant-coach
@@ -157,12 +158,12 @@ The application uses Drizzle ORM with 8 main tables:
 13. **practices** - One row per practice; a weekly series is rows sharing `seriesId`.
 14. **rsvps** - One answer (yes/no/maybe) per player per event, where `eventType` is `game` or `practice`. Nothing is answered by default: `respondedBy` is whoever tapped (a parent, or staff answering for the family). On the family schedule (`FamilyRsvps` in `family._index.tsx`) an event whose kids all have an answer folds to one line with Change, naming who answered when it wasn't the viewer; answering folds it again (with several kids, Change waits for Done). `RsvpButtons` keeps one fetcher per player and event (`rsvpFetcherKey`), so the folded line shows an answer still on its way.
 15. **conversations / messages / conversationReads** - A `team` chat per team (all coaches and parents), plus one-to-one `direct` threads: one staff member (`staffUserId`) and one family. Only those two can read a direct thread. Other staff can't, the team owner included, and nothing is shared between staff (no shared inbox). `getConversationAccess` is the single gate; every lookup or insert of a direct thread passes the staff member (`getOrCreateDirectConversation`, `getOrCreateFamilyConversation`). Families start a thread with any staff member from their Messages list (`/family/messages/with/:teamCode/:staffId` makes it on first open). When a staff member leaves, they lose the thread and the parent keeps it read-only (`canPost`). Unread = message ids above `lastReadMessageId` (UUIDv7s sort by time; null = nothing read).
+15a. **conversations.familyEmail / needsReply** - The family side of a `direct` thread is a parent account, a family email, or both. Families not on the app get email-only threads (no `parentUserId`), one per staff member who wrote to them; `claimFamilyConversation` hands them all to their account when they prove the email (invite or magic link, via `linkFamily`). An announcement to every family is posted once in the team chat; replies to it (email replies too, matched by headers or a "Re:" subject) go in the public thread under it, while auto-replies and fresh emails stay private. An announcement to some families puts a copy in each one's thread with the sender, so only the sender sees those replies in the tracker. Only the sender sends reminders. Inbound email goes to the thread it answers; otherwise to the staff member it was addressed to, then whoever last wrote to that family, then the owner. Sorting an email from "Emails to sort" files it into the sorter's thread. A coach's top-level message in a direct thread is emailed to the family only when the coach ticks "Send by email" (`EmailToggle`; it starts ticked for families without push, per `familyDelivery` in `messages.server.ts`). Thread replies are never emailed. `needsReply` is set when the family writes and cleared when the thread's staff member replies or marks it done. `messages.senderId` is null for an email reply from a family with no account (`source = 'email'`, `senderEmail`/`senderName` set).
+15b. **messages.parentId / messageReactions** - Tap a message to react (fixed set in `utils/reactions.ts`) or reply. Replies form a one-level thread under the root (`parentId` = root id; replying to a reply re-parents to the root), opened with `?thread=<id>` on the conversation page so pushes can deep-link. Replies notify only people in the thread (root author and repliers) and count as unread only for them; reactions notify the message's author.
 15c. **Group chats (`conversations.kind = 'group'`, `name`, `createdBy`; `conversationMembers`)** - Anyone on the team, staff or parent, starts one from New message (the coach Messages index card, `/family/messages/new`): a searchable picker of staff and families (`PeoplePicker.tsx`, `pickerOptions`/`startConversation` in `utils/groups.server.ts`). One family (as staff) or one staff member (as a parent) still opens the private `direct` thread; anything else, or any pick with a name, is a group, and picking the same people again reopens the same unnamed group. Only members can read a group: no other staff, the team owner included, so a parents-only group is invisible to coaches. A member counts only while still on the team (`activeGroupMemberIds`, `conversationReaderIds`, which every push now goes through). A family not on the app is an email-only member row (`userId` null); `claimFamilyConversation` turns it into their account when they join, and they see the history. Groups are never emailed and have no Needs reply. The organizer (`groupManagerId`: the creator while still in it, otherwise the longest-standing member) renames it and adds or removes people; anyone can leave (`handleGroupAction`, `GroupPanel.tsx`). Realtime channel is `dm:<id>`, like direct threads. Pickers and member lists never send a family's email to a parent: families are keyed by an HMAC of the email.
 15d. **Channels (`conversations.kind = 'channel'`)** (2026-11-27) - Named, lasting conversations, unlike throwaway group chats. Only staff make them (`/dashboard/team/:teamCode/messages/channels/new`, the # button on Messages) and manage them (`ChannelPanel.tsx`, `channel*` intents in `handleChannelAction`, `utils/channels.server.ts`); rules and labels are pure in `utils/channels.ts` (unit tested). `audience`: `everyone` (all staff and the team's parents, like the team chat), `staff`, `families` (all staff plus families picked in `conversationMembers`, email-only rows for families not on the app, claimed on join like groups) or `private` (only `conversationMembers`, staff included: other staff and the owner can't see it, and the maker is always added). Changing the audience keeps the member rows. `topic` is one line on what it's for; `staffOnlyPosts` lets families react and reply in threads but not start messages (`canPost` vs `canReply` from `getConversationAccess`, both checked in the thread actions); `archivedAt` makes it read only, drops it from lists and unread counts (staff find it under Archived on the Messages index). `channelIdsFor(teamId, userId, side)` lists what someone can read (separate queries, no OR). Lists show a Channels section (team chat, then channels by name) above Direct messages (`ConversationList sections`). Realtime: private channels use `dm:<id>`, the rest `team:<id>:conversation:<id>`, and parents' tokens list each channel they can read. Never emailed, no Needs reply, announcements never land in one; pushes are the `chat` kind, titled `#name · sender`.
-15a. **messages.parentId / messageReactions** - Tap a message to react (fixed set in `utils/reactions.ts`) or reply. Replies form a one-level thread under the root (`parentId` = root id; replying to a reply re-parents to the root), opened with `?thread=<id>` on the conversation page so pushes can deep-link. Replies notify only people in the thread (root author and repliers) and count as unread only for them; reactions notify the message's author.
-15c. **conversationReadMarks (read receipts)** - Telegram style. Your own messages show ✓ once sent and ✓✓ once someone else has read them. Tapping a message shows "Read today at 11:15 AM" in a direct thread (your own messages only), or "Seen by N" with each person and time in a group or the team chat (any message, for everyone in it). `conversationReads` holds each person's latest marker; `markRead` returns whether it moved and logs each move in `conversationReadMarks`, so a message's read time is the first mark at or past it (reads from before the table existed show "Read" with no time). `getReadReceipts` (`utils/read-receipts.server.ts`) sends one summary per conversation and the browser derives each message's readers (`utils/read-receipts.ts`). Only current participants count (direct: its staff member and parent; group: members with an account; team chat: staff and guardians), since old read rows can outlive access. Thread replies show no receipts (opening a conversation marks its replies read too). Loading a thread marks it read, so `MessageThread` doesn't reload on realtime events while the tab is hidden; it catches up when it's visible again. `markConversationRead` publishes a `read` event in direct threads and groups only when the marker moved (never in the team chat, where polling covers it).
+15e. **conversationReadMarks (read receipts)** - Telegram style. Your own messages show ✓ once sent and ✓✓ once someone else has read them. Tapping a message shows "Read today at 11:15 AM" in a direct thread (your own messages only), or "Seen by N" with each person and time in a group or the team chat (any message, for everyone in it). `conversationReads` holds each person's latest marker; `markRead` returns whether it moved and logs each move in `conversationReadMarks`, so a message's read time is the first mark at or past it (reads from before the table existed show "Read" with no time). `getReadReceipts` (`utils/read-receipts.server.ts`) sends one summary per conversation and the browser derives each message's readers (`utils/read-receipts.ts`). Only current participants count (direct: its staff member and parent; group: members with an account; team chat: staff and guardians), since old read rows can outlive access. Thread replies show no receipts (opening a conversation marks its replies read too). Loading a thread marks it read, so `MessageThread` doesn't reload on realtime events while the tab is hidden; it catches up when it's visible again. `markConversationRead` publishes a `read` event in direct threads and groups only when the marker moved (never in the team chat, where polling covers it).
 16. **pushSubscriptions** - Web Push endpoints, one per browser. Which kinds of push a person gets is per account, in `users.notifyPrefs` (JSON overrides). Categories live in `utils/notify.ts`; `sendPush(userIds, kind, payload)` drops anyone who turned that kind off. `team` (announcements, schedule changes, RSVP reminders) is locked on; `chat`, `replies`, `reactions` and coach-only `dropouts`, `venmo`, `payments`, `paymentsRecorded` and `familiesJoined` can be switched off. A category with `email` (the three staff payment ones and `familiesJoined`) can also come by email, switched separately and stored as `email:<kind>` in the same JSON; `alertStaff` (`utils/staff-alerts.server.ts`) sends both to the team's staff (`getCoachUserIds`). Outside production staff alert emails go only to the staff member who acted, or nowhere.
-15b. **conversations.familyEmail / needsReply** - The family side of a `direct` thread is a parent account, a family email, or both. Families not on the app get email-only threads (no `parentUserId`), one per staff member who wrote to them; `claimFamilyConversation` hands them all to their account when they prove the email (invite or magic link, via `linkFamily`). An announcement to every family is posted once in the team chat; replies to it (email replies too, matched by headers or a "Re:" subject) go in the public thread under it, while auto-replies and fresh emails stay private. An announcement to some families puts a copy in each one's thread with the sender, so only the sender sees those replies in the tracker. Only the sender sends reminders. Inbound email goes to the thread it answers; otherwise to the staff member it was addressed to, then whoever last wrote to that family, then the owner. Sorting an email from "Emails to sort" files it into the sorter's thread. A coach's top-level message in a direct thread is emailed to the family only when the coach ticks "Send by email" (`EmailToggle`; it starts ticked for families without push, per `familyDelivery` in `messages.server.ts`). Thread replies are never emailed. `needsReply` is set when the family writes and cleared when the thread's staff member replies or marks it done. `messages.senderId` is null for an email reply from a family with no account (`source = 'email'`, `senderEmail`/`senderName` set).
 17. **loginLinks** - Email sign-in links for families (`/user/magic-link`). Keyed by email, not user: any email on a player's contacts (or already linked to a player) can ask for one, and using it creates a parent account if needed and links every player whose contacts list that email. Hashed token, single use, 20 minutes. Opening the link shows a button and only the POST signs in, so mail scanners can't burn it. Needs Resend in production; there's no fallback. The same email has a 6-digit code (`codeHash`, hashed with the email) for the Home Screen app, since links in Mail always open in the browser: `/user/magic-link?step=code`. Five wrong codes burn the link. Either way, parents land on `/family?install=1`, which opens the Add to Home Screen sheet on phones not already in the installed app.
 
 ### Announcements and email replies
@@ -425,15 +426,17 @@ Flow:
 - Always use `getUser(request)` for protected routes
 
 ### 2. Database Queries
-Always filter by `coachId` for ownership checks:
+Turn the URL's team code into an id and check access before any query, then filter by that team id. Access comes from owning the team or an active `team_members` row (see 11b), never from `players.coachId`:
 ```typescript
-const players = await db.query.players.findMany({
-  where: and(
-    eq(players.teamId, parseInt(params.teamId!)),
-    eq(players.coachId, user.id) // Ownership check
-  ),
+const user = await getUser(request);
+const teamId = await teamIdFromCode(params.teamCode); // 404 if unknown
+await requireTeamAccess(teamId, user.id);             // staff only
+const playerId = parseId(params.playerId);            // null if not a UUID
+const roster = await db.query.players.findMany({
+  where: eq(players.teamId, teamId),
 });
 ```
+Parent pages check access through `utils/family.server.ts` instead, and lists of families or kids go through the guest filters (see 11e).
 
 Common patterns:
 - Use `eq()`, `and()`, `or()` from `drizzle-orm`
@@ -535,13 +538,12 @@ For testing authenticated features:
 
 ### Unit tests
 - `npm test` runs `node --test 'app/**/*.test.ts'` with Node's own type stripping, no installs needed. A GitHub Action (`.github/workflows/test.yml`) runs it on every pull request and on pushes to `preview` and `main`.
-- They cover ids (`utils/ids.test.ts`: UUIDv7 order, parsing, team codes), the calendar writer (`utils/ical.test.ts`), jobs, tournaments and arrival times (`utils/jobs.test.ts`, `utils/tournaments.test.ts`, `utils/arrival.test.ts`, `utils/event-changes.test.ts`) and the money rules: `utils/money.test.ts` (cents parsing, rounding, splits that always add up), `utils/ledger.test.ts` (double entry, overdraft, reversals, statements, plus randomized invariant checks) and `utils/shares.test.ts` (shares of an expense, late joiners at the locked price, families, invoice payment order). Run one file with `node --test app/utils/ledger.test.ts`.
+- Tests sit next to the pure module they cover, as `app/utils/<module>.test.ts`; the money rules (`money`, `ledger`, `shares`) include randomized invariant checks. Two are guards rather than unit tests: `colors.test.ts` (no hex or stock Tailwind colors in code) and `guests-guard.test.ts` (new readers of `guardians` must be reviewed for guests). Run one file with `node --test app/utils/ledger.test.ts`.
 - A tested module must be pure: no `~/` imports, no npm imports, no enums or other non-erasable TypeScript, and it imports its siblings with the `.ts` extension (`allowImportingTsExtensions` is on).
 - Everything else is still tested by hand with the test account.
 
-### Playwright Browser Testing (when using MCP)
-When using Playwright for browser testing:
-1. **Always close the browser** after completing tasks using `mcp__playwright__browser_close`
+### Checking pages in the browser
+1. **Close the tabs you opened** when you're done
 2. **Responsive layout testing**: Test mobile (375px), tablet (768px), desktop (1440px) viewports
 3. **Layout validation checklist**:
    - Check for text overflow or truncation
@@ -555,23 +557,14 @@ When using Playwright for browser testing:
 
 1. **Route not found**: Check route configuration in `/app/routes.ts` and ensure route file exists
 2. **TypeScript errors**: Run `react-router typegen` to generate route types
-3. **Env variable not accessible on client**: Client-side vars must be prefixed with `VITE_`
-4. **SSR hydration mismatch**: Check for browser-only code in components (use `useEffect` for client-only code)
-5. **Authentication errors**: Ensure `SESSION_SECRET` is set in environment
-6. **Database errors**: Run `npm run db:push` to sync schema changes
-7. **UploadThing errors**: Ensure `UPLOADTHING_TOKEN` is set in environment
-8. **Type errors after route changes**: Run `npm run typecheck` to regenerate types
+3. **SSR hydration mismatch**: Check for browser-only code in components (use `useEffect` for client-only code)
+4. **Authentication errors**: Ensure `SESSION_SECRET` is set in environment
+5. **UploadThing errors**: Ensure `UPLOADTHING_TOKEN` is set in environment
+6. **Type errors after route changes**: Run `npm run typecheck` to regenerate types
 
 ## Deployment
 
-### Docker Support
-Multi-stage Dockerfile included for containerized deployment:
-```bash
-docker build -t ayso-game-day .
-docker run -p 3000:3000 ayso-game-day
-```
-
-Compatible platforms: AWS ECS, Google Cloud Run, Azure Container Apps, Digital Ocean, Fly.io, Railway
+Vercel (project `ayso-game-day`, region `pdx1` in `vercel.json`). Pushes to `main` deploy production and every other branch gets a preview deploy; both use the production database (see "Vercel config and env vars" below). There's no Docker setup.
 
 ### Build Output
 ```
@@ -590,7 +583,7 @@ build/
 
 ### Database schema changes
 1. Edit `/app/db/schema.ts`
-2. Run `npm run db:push` to apply changes
+2. Follow "Migrations and production data" below: `npm run db:generate`, apply the SQL to `data/dev.db` with `sqlite3`, then `npm run db:prod:migrate` for additive changes
 3. Update seed script if needed (`/app/db/seed.ts`)
 
 ### Adding a new formation template
