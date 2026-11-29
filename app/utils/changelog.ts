@@ -12,6 +12,18 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    date: "2026-11-29",
+    title: "Get paid with Zelle",
+    summary: "Families can pay with Zelle as well as Venmo, and the team can list as many Venmo and Zelle accounts as it uses.",
+    changes: [
+      { kind: "new", text: "Coaches: under How families pay on Finances, add a Zelle email or phone, a Venmo username, or several of each. Remove any you stop using." },
+      { kind: "new", text: "Families see every way to pay on their Finances and their pay link. For Zelle, they get the account, the amount and the memo to copy into their bank's app." },
+      { kind: "new", text: "Forward your bank's \"You received money with Zelle\" emails, like you do Venmo's, and each payment shows up under Payments to confirm, ready to record. Each account's page walks through the Gmail filter. It's built for Wells Fargo; other banks' emails may work too, marked to check." },
+      { kind: "improved", text: "A payment whose note doesn't say who it's from is now matched to a family when the payer's name is a parent's, for Venmo and Zelle alike. You still check it before you record it." },
+      { kind: "improved", text: "Zelle is a payment method when you record a payment by hand, or when a family says they sent one." },
+    ],
+  },
+  {
     date: "2026-11-28",
     title: "Invoices say what could come back",
     summary: "When an expense is refundable, each family's invoice shows how much of their share could be refunded.",

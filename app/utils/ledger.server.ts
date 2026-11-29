@@ -4,12 +4,13 @@
 
 import { guestStatus } from "~/utils/guests";
 import crypto from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   db,
   guardians,
   ledgerClaims,
-  ledgerVenmoPayments,
+  ledgerReceivedPayments,
+  paymentAccounts,
   ledgerEntries,
   ledgerFunds,
   ledgerItems,
@@ -45,6 +46,7 @@ import { formatCents, sumCents, type Cents } from "~/utils/money";
 import { getTeamStaff } from "~/utils/team-access.server";
 import { todayISO } from "~/utils/dates";
 import { parseIds } from "~/utils/ids";
+import type { PayAccount } from "~/utils/payment-accounts";
 
 // The schema repeats the enums in ledger.ts; this fails to compile if they drift apart
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -268,12 +270,12 @@ export async function reverseTxn(teamId: string, txnId: string, by: string, clie
     fundId: txn.fundId,
     reversesId: txn.id,
   });
-  // A Venmo payment recorded from its email goes back to Payments to confirm
-  if (txn.clientKey.startsWith("venmo:")) {
+  // A Venmo or Zelle payment recorded from its email goes back to Payments to confirm
+  if (txn.kind === "payment") {
     await db
-      .update(ledgerVenmoPayments)
+      .update(ledgerReceivedPayments)
       .set({ status: "pending", txnId: null, resolvedBy: null, resolvedAt: null })
-      .where(and(eq(ledgerVenmoPayments.teamId, teamId), eq(ledgerVenmoPayments.txnId, txn.id)));
+      .where(and(eq(ledgerReceivedPayments.teamId, teamId), eq(ledgerReceivedPayments.txnId, txn.id)));
   }
   return result;
 }
@@ -295,14 +297,20 @@ export async function ensureDefaultFund(teamId: string) {
   return db.select().from(ledgerFunds).where(eq(ledgerFunds.teamId, teamId)).orderBy(asc(ledgerFunds.id));
 }
 
-export function cleanVenmoHandle(input: string) {
-  const handle = input.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?venmo\.com\/(u\/)?/i, "").replace(/\/.*$/, "");
-  if (!handle) return null;
-  if (!/^[A-Za-z0-9_-]{2,40}$/.test(handle)) throw new LedgerError("That doesn't look like a Venmo username");
-  return handle;
+// Each team's Venmo and Zelle accounts, as families see them
+export async function payAccountsByTeam(teamIds: string[]): Promise<Map<string, PayAccount[]>> {
+  const byTeam = new Map<string, PayAccount[]>(teamIds.map((id) => [id, []]));
+  if (teamIds.length === 0) return byTeam;
+  const rows = await db
+    .select({ id: paymentAccounts.id, teamId: paymentAccounts.teamId, provider: paymentAccounts.provider, handle: paymentAccounts.handle, name: paymentAccounts.name })
+    .from(paymentAccounts)
+    .where(and(inArray(paymentAccounts.teamId, teamIds), isNull(paymentAccounts.removedAt)))
+    .orderBy(asc(paymentAccounts.id));
+  for (const { teamId, ...account } of rows) byTeam.get(teamId)?.push(account);
+  return byTeam;
 }
 
-// A short code for the Venmo note, so staff can match a payment to a family
+// A short code for the Venmo or Zelle note, so staff can match a payment to a family
 // without kids' names in a feed that may be public. Same family, same team,
 // same code, and nothing to store.
 export function familyRefCode(teamId: string, userId: string) {
@@ -516,7 +524,7 @@ export type FamilyHistoryRow = {
 export type FamilyTeamMoney = {
   teamId: string;
   teamName: string;
-  venmoHandle: string | null;
+  payAccounts: PayAccount[]; // Where to send money: Venmo and Zelle, in the order staff added them
   refCode: string;
   kids: { playerId: string; name: string; statement: Statement }[];
   items: Pick<LedgerItem, "id" | "name" | "details" | "dueDate" | "refundable" | "refundableCents" | "totalCents" | "category">[];
@@ -560,7 +568,7 @@ export async function getFamilyMoney(userId: string, kids: { playerId: string; n
   const itemById = new Map(items.map((i) => [i.id, i]));
 
   const teamIds = [...new Set(kids.map((k) => k.teamId))];
-  const teamRows = await db.select({ id: teams.id, venmoHandle: teams.venmoHandle }).from(teams).where(inArray(teams.id, teamIds));
+  const accounts = await payAccountsByTeam(teamIds);
   const visibleFunds = await db
     .select({ id: ledgerFunds.id, teamId: ledgerFunds.teamId, name: ledgerFunds.name })
     .from(ledgerFunds)
@@ -614,7 +622,7 @@ export async function getFamilyMoney(userId: string, kids: { playerId: string; n
     return {
       teamId,
       teamName: teamKids[0].teamName,
-      venmoHandle: teamRows.find((t) => t.id === teamId)?.venmoHandle ?? null,
+      payAccounts: accounts.get(teamId) ?? [],
       refCode: familyRefCode(teamId, userId),
       kids: kidMoney,
       items: teamItems.map((i) => ({ id: i.id, name: i.name, details: i.details, dueDate: i.dueDate, refundable: i.refundable, refundableCents: i.refundableCents, totalCents: i.totalCents, category: i.category })),
