@@ -24,6 +24,7 @@ Drafted 2026-11-29. This covers how each kind of person first arrives at BenchTa
    - **A public team calendar**: the team's games and events, read only, with no RSVPs or coach notes. A new public surface, not built yet.
    - **Live scores** once they exist, and **live streams** later.
    Whether fans ever sign in, how often they're mailed and how they unsubscribe are settled when the first of these is built.
+   **Decided 2026-11-30: fans wait for their first feature.** Phase 2 doesn't store them. Every query that treats any non-emergency contact as family (invoices, payment matching, invites, threads) would have to learn to skip a `fan` value, and a fan with nothing to receive isn't worth that risk yet. The first fan feature adds the value along with a guard test like `guests-guard.test.ts`.
 
 ---
 
@@ -83,7 +84,7 @@ Coaches choose the kind of team when they start one. Adult teams work end to end
      - Under both: "You can change this later in Settings."
   3. **Team details:** name, format, season. Youth teams also see age group, plus league region and team number under "League details (optional)". Adult teams see division (optional) instead.
 - **New team** (`/dashboard/teams/new`) asks the same team kind question with the same cards.
-- **Add player and Edit player, on an adult team:** name, the player's email, phone, jersey number and positions. The email is stored as the player's `self` contact. There is no family section. Emergency contacts stay optional, under "Emergency contact", and so do fans (Decision 7).
+- **Add player and Edit player, on an adult team:** name, the player's email, phone, jersey number and positions. The email is stored as the player's `self` contact. There is no family section. Emergency contacts stay optional, under "Emergency contact". Fans come later (Decision 7).
 - **Families becomes Players** on adult teams: the same list, one row per player, with invite and resend.
 - **Roster import** (AI and MCP) asks for the team kind and maps a single email column to `self` on adult teams.
 - **Settings** shows the team kind and a Change link (Phase 3).
@@ -105,13 +106,15 @@ Coaches choose the kind of team when they start one. Adult teams work end to end
 **Words, built once for both kinds**
 
 - **Done 2026-11-30:** `utils/team-words.ts` (`teamWords(kind)`, `teamKindOf`), its tests, the ratchet in `team-words-guard.test.ts` and the voice-guide line. Jobs' "Mia & Leo's family" now comes from it.
-- Add a pure helper, `utils/team-words.ts`, that takes the kind and returns the words: "family" or "player", "families" or "players", the household name ("Ava & Leo's family" or "Ava"), "your kids" or "you". Unit test it.
 - Move UI, push, email and placeholder text onto it, feature by feature. On adult teams, invoice and receipt `{family}` resolve to the player's name.
 - Grep-guard it the way `guests-guard.test.ts` does, so new hard-coded "famil" strings in shared components get flagged.
 - Add a line to the voice guide in `docs/design-system/README.md`: on adult teams say "players", never "athletes" or "members".
 
 **Data**
 
+- **Done 2026-11-30 (migration 0036):** `teams.kind`, and the access rule. `contactGrantsAccess(kind, relationship)` in `utils/team-access-rules.ts` (pure, tested) says it; `grantsAccess()` (guardian rows) and `linkingContact()` (contacts) in `utils/access-filters.server.ts` say it in SQL. `currentGuardian()` now applies it as well as the guest rule, so every reader already filtering for guests picks it up; `getKids`, `endedGuestTeams`, `teamFamilyCutoffs`, the Families list and RSVP on-the-app marks add it on their joins. Linking (`playersForEmail`, `teamsForEmail`, the magic link's contact name, the invite page's contact name) uses `linkingContact()`. The guard test now asks new readers about the kind too. Checked on a copy of prod by switching a team to adult and back.
+  - Still open for step 2: `groupFamilies` (billing) still unions players through every parent account, so a parent row left on an adult team could merge two players' invoices. Contact-based recipient lists (announcements, invoice and receipt emails, `/todo` and `/pay`) still read every non-emergency contact; Phase 3 covers them for switching.
+  - Unchanged on youth teams, on purpose: an emergency contact's email still links, as it always has.
 - `teams.kind`: `youth` | `adult`, not null, default `youth`.
 - No new guardian column. A kind-aware filter sits next to `currentGuardian()` in `guests.server.ts` (or a sibling `access-filters.server.ts`): it joins the account's email to the player's contacts and applies Decision 3. Every place that already filters guardians for guests picks it up, and `guests-guard.test.ts` keeps new readers honest. Linking (`playersForEmail` and the contact-email matches in `parent-invites.server.ts` and `magic-link.server.ts`) filters contacts by kind the same way.
 - Signup and `createUser` pass the team kind through.

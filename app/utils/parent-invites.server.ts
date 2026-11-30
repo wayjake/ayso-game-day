@@ -1,4 +1,5 @@
 import { currentPlayer } from "~/utils/guests.server";
+import { grantsAccess, linkingContact } from "~/utils/access-filters.server";
 import { familyCutoff, guestInviteExpiry } from "~/utils/guests";
 import crypto from "node:crypto";
 import { db, contacts, guardians, parentInvites, players, teamInvites, teams, users } from "~/db";
@@ -26,14 +27,15 @@ export function parentInviteUrl(request: Request, shareCode: string) {
 
 const isExpired = (invite: { expiresAt: string }) => new Date(invite.expiresAt).getTime() < Date.now();
 
-// Players on the team with a contact at this email (archived guests left out,
-// so their families can't be linked or invited again until they're brought back)
+// Players on the team with a contact at this email that can link an account
+// (archived guests left out, so their families can't be linked or invited again
+// until they're brought back; on an adult team only the player's own email)
 async function playersForEmail(teamId: string, email: string) {
   return db
     .selectDistinct({ id: players.id, name: players.name, guestUntil: players.guestUntil })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), sql`lower(trim(${contacts.email})) = ${email}`, currentPlayer()))
+    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), sql`lower(trim(${contacts.email})) = ${email}`, currentPlayer(), linkingContact()))
     .orderBy(players.name);
 }
 
@@ -71,14 +73,14 @@ export async function listFamilies(request: Request | null, teamId: string): Pro
     })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), currentPlayer()))
+    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), currentPlayer(), linkingContact()))
     .orderBy(players.name);
 
   const links = await db
     .select({ playerId: guardians.playerId, userId: guardians.userId, email: users.email })
     .from(guardians)
     .innerJoin(users, eq(guardians.userId, users.id))
-    .where(eq(guardians.teamId, teamId));
+    .where(and(eq(guardians.teamId, teamId), grantsAccess()));
 
   const invites = await db
     .select()
@@ -427,7 +429,7 @@ export async function getParentInviteByCode(shareCode: string) {
   const [contact] = await db
     .select({ name: contacts.name })
     .from(contacts)
-    .where(and(eq(contacts.teamId, invite.teamId), sql`lower(trim(${contacts.email})) = ${invite.email}`))
+    .where(and(eq(contacts.teamId, invite.teamId), sql`lower(trim(${contacts.email})) = ${invite.email}`, linkingContact()))
     .limit(1);
 
   return {

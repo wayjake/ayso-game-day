@@ -2,6 +2,7 @@ import { db, contacts, guardians, players } from "~/db";
 import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { todayISO } from "~/utils/dates";
 import { cutoffsByTeam, familyCutoff, noticeFits } from "~/utils/guests";
+import { grantsAccess } from "~/utils/access-filters.server";
 
 // The database side of guest players (rules in guests.ts). A player is current
 // unless they're a guest whose last day has passed. Anything that decides who
@@ -17,8 +18,12 @@ export const currentPlayer = (today = todayISO()) => onTeamOn(today);
 
 const currentPlayerIds = (today: string) => db.select({ id: players.id }).from(players).where(currentPlayer(today));
 
-/** Guardian rows for players who aren't archived guests (use in a query on `guardians`) */
-export const currentGuardian = (today = todayISO()) => inArray(guardians.playerId, currentPlayerIds(today));
+/**
+ * Guardian rows that let someone in today (use in a query on `guardians`): the
+ * player isn't an archived guest, and the row counts for the team's kind
+ * (grantsAccess: on an adult team only the player's own account does).
+ */
+export const currentGuardian = (today = todayISO()) => and(inArray(guardians.playerId, currentPlayerIds(today)), grantsAccess())!;
 
 /** Contacts of players who aren't archived guests, plus contacts with no player */
 export const currentContact = (today = todayISO()) =>
@@ -33,7 +38,7 @@ export async function teamFamilyCutoffs(teamId: string, today = todayISO()) {
     .select({ userId: guardians.userId, guestUntil: players.guestUntil })
     .from(guardians)
     .innerJoin(players, eq(guardians.playerId, players.id))
-    .where(and(eq(guardians.teamId, teamId), currentPlayer(today)));
+    .where(and(eq(guardians.teamId, teamId), currentPlayer(today), grantsAccess()));
   const byUser = new Map<string, (string | null)[]>();
   for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r.guestUntil]);
   return new Map([...byUser].map(([userId, list]) => [userId, familyCutoff(list)]));

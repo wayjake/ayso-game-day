@@ -41,6 +41,10 @@ export const teams = sqliteTable('teams', {
   name: text('name').notNull(),
   coachId: text('coach_id').notNull().references(() => users.id),
   format: text('format', { enum: ['7v7', '9v9', '11v11'] }).notNull(),
+  // Youth: kids play and their families get the app. Adult: each player gets
+  // the app through their own `self` contact. Decides who a guardian row lets
+  // in (utils/access-filters.server.ts) and the words (utils/team-words.ts).
+  kind: text('kind', { enum: ['youth', 'adult'] }).notNull().default('youth'),
   ageGroup: text('age_group'), // e.g., U12, U14
   season: text('season'), // e.g., Fall 2024
   region: text('region'),
