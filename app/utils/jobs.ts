@@ -1,6 +1,8 @@
 // Jobs on events (snacks, setting up the goals): the words and the form rules,
 // shared by the server and the pages. Pure, unit tested.
 
+import { teamWords } from "./team-words.ts";
+
 export const JOB_TIMINGS = ["before", "during", "after"] as const;
 export type JobTiming = (typeof JOB_TIMINGS)[number];
 export const JOB_MODES = ["volunteer", "assigned"] as const;
@@ -39,11 +41,9 @@ export function timingPhrase(timing: JobTiming | null, eventType: "game" | "prac
 export const TIMING_LABELS: Record<JobTiming, string> = { before: "Before", during: "During", after: "After" };
 
 // "Dev's family", "Mia & Leo's family", "Ava, Mia & Leo's family"
+// Youth wording for now; adult teams name the player (team-words.ts)
 export function familyLabel(firstNames: string[]) {
-  const names = [...new Set(firstNames.filter(Boolean))];
-  if (names.length === 0) return "A family";
-  const joined = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
-  return `${joined}${joined.endsWith("s") ? "'" : "'s"} family`;
+  return teamWords("youth").householdName(firstNames);
 }
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;

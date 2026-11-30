@@ -20,6 +20,7 @@ BenchTalk sounds like a good volunteer coach: warm, organized and brief. Never c
 
 - Write short declarative sentences. A fragment is fine when it lands: "Calm on the sideline." "Send it once. Know who saw it." "Everyone knows where to be." "Free to coach."
 - Address the coach as "you". Say "families", "kids" and "coaches". Do not say "users", "athletes", "members" or "guardians".
+- On adult teams, where each player gets the app themselves, say "players" and "you" instead of "families" and "your kids". Never "athletes" or "members". Code takes these words from `teamWords(kind)` in `app/utils/team-words.ts`.
 - Sentence case everywhere, including buttons, tabs and headings. No exclamation marks. No emoji in the interface.
 - Buttons start with a verb and run two or three words: "Schedule game", "Add contacts", "Turn on notifications", "Start free".
 - An empty state says what is missing and offers the next step: "No upcoming games" with a "Schedule game" button.

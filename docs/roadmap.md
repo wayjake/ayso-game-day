@@ -104,6 +104,7 @@ Coaches choose the kind of team when they start one. Adult teams work end to end
 
 **Words, built once for both kinds**
 
+- **Done 2026-11-30:** `utils/team-words.ts` (`teamWords(kind)`, `teamKindOf`), its tests, the ratchet in `team-words-guard.test.ts` and the voice-guide line. Jobs' "Mia & Leo's family" now comes from it.
 - Add a pure helper, `utils/team-words.ts`, that takes the kind and returns the words: "family" or "player", "families" or "players", the household name ("Ava & Leo's family" or "Ava"), "your kids" or "you". Unit test it.
 - Move UI, push, email and placeholder text onto it, feature by feature. On adult teams, invoice and receipt `{family}` resolve to the player's name.
 - Grep-guard it the way `guests-guard.test.ts` does, so new hard-coded "famil" strings in shared components get flagged.
