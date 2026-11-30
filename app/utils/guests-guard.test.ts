@@ -31,7 +31,7 @@ const REVIEWED: Record<string, string> = {
   "utils/inbound-email.server.ts": "finds the account behind an email for staff's records",
   "utils/billing.server.ts": "Finances keeps past guests so they can be billed; invoice pushes leave them out",
   "utils/ledger.server.ts": "Finances keeps past guests",
-  "utils/venmo-payments.server.ts": "matching a payment to a family, past guests included",
+  "utils/payment-accounts.server.ts": "matching a Venmo or Zelle payment to a family, past guests included",
   "routes/team.messages.thread.tsx": "kids' names on a thread, for staff",
   "routes/team.rsvps.tsx": "on-the-app marks for players already limited to that day",
 };

@@ -45,7 +45,8 @@ export const teams = sqliteTable('teams', {
   season: text('season'), // e.g., Fall 2024
   region: text('region'),
   teamNumber: text('team_number'), // AYSO team # printed on game cards
-  // Where families send money (personal Venmo, without the @). See the Money page.
+  // Legacy: the team's one Venmo account, from before paymentAccounts. Copied
+  // there by migration 0033 and no longer read; kept while main still reads it.
   venmoHandle: text('venmo_handle'),
   // The team's own invoice email (placeholders like {family}); null = the default. See utils/invoice-email.ts.
   invoiceEmailSubject: text('invoice_email_subject'),
@@ -58,8 +59,7 @@ export const teams = sqliteTable('teams', {
   // arriveMinutes null) change with it; events with their own value don't.
   gameArriveMinutes: integer('game_arrive_minutes'),
   practiceArriveMinutes: integer('practice_arrive_minutes'),
-  // Secret part of the address the coach forwards Venmo's "paid you" emails to
-  // (venmo-<token>@<sending domain>). Made on first visit to Finances → Venmo.
+  // Legacy, like venmoHandle: now paymentAccounts.emailToken.
   venmoEmailToken: text('venmo_email_token').unique(),
   // Archived (a past season): left out of the team switcher, the /dashboard
   // redirect and the main teams list, for everyone on staff. Still opens and
@@ -622,7 +622,7 @@ export const inboundEmails = sqliteTable('inbound_emails', {
   isAutoReply: integer('is_auto_reply', { mode: 'boolean' }).notNull().default(false),
   // matched: in a family thread. unmatched: needs a coach to assign it. dismissed: ignored.
   status: text('status', { enum: ['matched', 'unmatched', 'dismissed'] }).notNull().default('unmatched'),
-  matchedBy: text('matched_by'), // headers | sender | coach | venmo | gmail-forwarding
+  matchedBy: text('matched_by'), // headers | sender | coach | venmo | zelle | gmail-forwarding
   teamId: text('team_id').references(() => teams.id),
   ownerUserId: text('owner_user_id').references(() => users.id), // Coach whose address it was sent to
   conversationId: text('conversation_id').references(() => conversations.id),
@@ -994,7 +994,7 @@ export const ledgerTxns = sqliteTable('ledger_txns', {
   memo: text('memo'), // Shown to the families on it
   // Of a payout, the part that was a service or card fee (shown, and part of the cost)
   feeCents: integer('fee_cents'),
-  method: text('method', { enum: ['venmo', 'card', 'cash', 'check', 'other'] }), // Money that moved outside the app
+  method: text('method', { enum: ['venmo', 'zelle', 'card', 'cash', 'check', 'other'] }), // Money that moved outside the app
   // Who the money came from. A payer's name is shown only to that payer and staff,
   // since two households can share a kid.
   payerUserId: text('payer_user_id').references(() => users.id),
@@ -1038,7 +1038,7 @@ export const ledgerClaims = sqliteTable('ledger_claims', {
   userId: text('user_id').notNull().references(() => users.id), // The parent
   playerIds: text('player_ids').notNull(), // JSON array: the kids it's for
   cents: integer('cents').notNull(),
-  method: text('method', { enum: ['venmo', 'card', 'cash', 'check', 'other'] }).notNull(),
+  method: text('method', { enum: ['venmo', 'zelle', 'card', 'cash', 'check', 'other'] }).notNull(),
   note: text('note'),
   status: text('status', { enum: ['pending', 'confirmed', 'dismissed'] }).notNull().default('pending'),
   txnId: text('txn_id').references(() => ledgerTxns.id),
@@ -1051,23 +1051,44 @@ export const ledgerClaims = sqliteTable('ledger_claims', {
   uniqueIndex('ledger_claims_client_key_idx').on(t.teamId, t.clientKey),
 ]);
 
-// A Venmo "paid you" email the coach's inbox forwarded to the team's Venmo
-// address. Nothing is recorded until staff tap Record it, which posts the
-// payment (clientKey `venmo:<venmoTxnId>`, so it can only post once).
-export const ledgerVenmoPayments = sqliteTable('ledger_venmo_payments', {
+// Where families send money: any number of Venmo and Zelle accounts per team
+// (none is fine). Each has its own forwarding address, <provider>-<token>@<sending
+// domain>, for the "paid you" / "sent you" emails (utils/payment-emails.ts).
+// Removing one keeps the row, so its payments still read right and a forward
+// still set up for it is quietly dropped instead of reaching "Emails to sort".
+export const paymentAccounts = sqliteTable('payment_accounts', {
   id: text('id').primaryKey().$defaultFn(() => newId()),
   teamId: text('team_id').notNull().references(() => teams.id),
+  provider: text('provider', { enum: ['venmo', 'zelle'] }).notNull(),
+  handle: text('handle').notNull(), // Venmo username without the @; a Zelle email or phone
+  name: text('name'), // Whose account, as Zelle shows it to the sender (optional)
+  emailToken: text('email_token').unique(), // Made on first visit to its setup page
+  createdBy: text('created_by').references(() => users.id),
+  removedAt: text('removed_at'),
+  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (t) => [index('payment_accounts_team_idx').on(t.teamId)]);
+
+// A "paid you" email (Venmo) or "sent you" email (Zelle, from the bank) that
+// the coach's inbox forwarded to one of the team's payment accounts. Nothing
+// is recorded until staff tap Record it, which posts the payment (clientKey
+// `<provider>:<providerTxnId>`, so it can only post once). The table is still
+// named for Venmo, which came first.
+export const ledgerReceivedPayments = sqliteTable('ledger_venmo_payments', {
+  id: text('id').primaryKey().$defaultFn(() => newId()),
+  teamId: text('team_id').notNull().references(() => teams.id),
+  provider: text('provider', { enum: ['venmo', 'zelle'] }).notNull().default('venmo'),
+  accountId: text('account_id').references(() => paymentAccounts.id), // Null before 0033
   inboundEmailId: text('inbound_email_id').references(() => inboundEmails.id),
-  venmoTxnId: text('venmo_txn_id').notNull(), // Venmo's Transaction ID
-  payerName: text('payer_name').notNull(), // As Venmo shows it
+  providerTxnId: text('venmo_txn_id').notNull(), // Venmo's Transaction ID, the bank's Zelle confirmation
+  payerName: text('payer_name').notNull(), // As Venmo or the bank shows it
   cents: integer('cents').notNull(),
-  note: text('note'),
-  sentTo: text('sent_to'), // The Venmo handle it went to, without the @
+  note: text('note'), // Venmo's note, Zelle's memo
+  sentTo: text('sent_to'), // The Venmo handle it went to, without the @ (Venmo only)
   paidOn: text('paid_on'), // YYYY-MM-DD, from the email
   // Who it's for, as matched from the note (invoice number or ref code), or picked by staff
   familyKey: text('family_key'), // "players:<id>,<id>" or "staff:<id>"
-  matchedBy: text('matched_by'), // invoice | ref | payer | null
-  verified: integer('verified', { mode: 'boolean' }).notNull().default(false), // From venmo@venmo.com and DMARC passed
+  matchedBy: text('matched_by'), // invoice | ref | payer | name | null
+  verified: integer('verified', { mode: 'boolean' }).notNull().default(false), // From Venmo or the bank, and DMARC passed
   status: text('status', { enum: ['pending', 'recorded', 'dismissed'] }).notNull().default('pending'),
   txnId: text('txn_id').references(() => ledgerTxns.id),
   resolvedBy: text('resolved_by').references(() => users.id),
@@ -1075,7 +1096,7 @@ export const ledgerVenmoPayments = sqliteTable('ledger_venmo_payments', {
   createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (t) => [
   index('ledger_venmo_payments_team_status_idx').on(t.teamId, t.status),
-  uniqueIndex('ledger_venmo_payments_txn_idx').on(t.teamId, t.venmoTxnId),
+  uniqueIndex('ledger_venmo_payments_txn_idx').on(t.teamId, t.providerTxnId),
 ]);
 
 // Each time a payment's receipt was emailed to the family: automatically when a
@@ -1092,7 +1113,8 @@ export const ledgerReceipts = sqliteTable('ledger_receipts', {
 
 export type LedgerReceipt = typeof ledgerReceipts.$inferSelect;
 export type LedgerItem = typeof ledgerItems.$inferSelect;
-export type LedgerVenmoPayment = typeof ledgerVenmoPayments.$inferSelect;
+export type LedgerReceivedPayment = typeof ledgerReceivedPayments.$inferSelect;
+export type PaymentAccount = typeof paymentAccounts.$inferSelect;
 export type LedgerFund = typeof ledgerFunds.$inferSelect;
 export type LedgerTxn = typeof ledgerTxns.$inferSelect;
 export type LedgerClaim = typeof ledgerClaims.$inferSelect;
