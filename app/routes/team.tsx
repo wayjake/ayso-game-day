@@ -14,6 +14,7 @@ import { countTasksToConfirm } from "~/utils/tasks.server";
 import { countPaymentsToConfirm } from "~/utils/payment-accounts.server";
 import { AddressBook, Archive, CalendarBlank, ChatsCircle, Coins, Gear, House, ImagesSquare, ListChecks, UsersThree } from "@phosphor-icons/react";
 import { teamPath } from "~/utils/team-path";
+import { teamWords } from "~/utils/team-words";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -59,7 +60,7 @@ export default function TeamLayout({ loaderData }: Route.ComponentProps) {
     { label: "Overview", to: base, end: true, icon: House, badge: 0 },
     { label: "Schedule", to: `${base}/games`, end: false, icon: CalendarBlank, badge: 0, tour: "tab-schedule" },
     { label: "Roster", to: `${base}/roster`, end: false, icon: UsersThree, badge: 0 },
-    { label: "Families", to: `${base}/families`, end: false, icon: AddressBook, badge: 0 },
+    { label: teamWords(team.kind).Families, to: `${base}/families`, end: false, icon: AddressBook, badge: 0 },
     { label: "Tasks", to: `${base}/tasks`, end: false, icon: ListChecks, badge: tasksToConfirm, badgeText: "to confirm" },
     { label: "Finances", to: `${base}/finances`, end: false, icon: Coins, badge: paymentsToConfirm, badgeText: "payments to confirm" },
     // Announcements live under Messages, so keep the tab lit there too

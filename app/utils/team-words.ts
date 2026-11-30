@@ -78,6 +78,15 @@ const adult: TeamWords = {
   householdName: (playerNames) => andNames(playerNames.map(firstName)) || "A player",
 };
 
+/**
+ * What the family app calls one player on someone's own list: their first name
+ * on a youth team ("Ava"), "You" on an adult team, where the player is the
+ * person signed in.
+ */
+export function playerLabel(kind: TeamKind | null | undefined, playerName: string) {
+  return kind === "adult" ? "You" : firstName(playerName);
+}
+
 export function teamWords(kind: TeamKind | null | undefined): TeamWords {
   return kind === "adult" ? adult : youth;
 }
