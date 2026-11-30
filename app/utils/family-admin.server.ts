@@ -211,16 +211,6 @@ export type Household = {
 
 const kidsKey = (f: { kids: { id: string }[] }) => f.kids.map((k) => k.id).sort().join(",");
 
-// Groups email-keyed families into households: the emails whose kids match exactly
-export function groupHouseholds<F extends { kids: { id: string }[] }>(families: F[]): F[][] {
-  const groups = new Map<string, F[]>();
-  for (const f of families) {
-    const key = kidsKey(f);
-    groups.set(key, [...(groups.get(key) ?? []), f]);
-  }
-  return [...groups.values()];
-}
-
 export async function getHousehold(teamId: string, rawEmail: string, coachId: string): Promise<Household | null> {
   const email = normalizeEmail(rawEmail);
   const families = await listFamilies(null, teamId);

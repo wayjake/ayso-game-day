@@ -1,5 +1,6 @@
 import { normalizeEmail } from "~/utils/invites.server";
-import { deleteFamily, getFamilyContacts, groupHouseholds, saveFamily } from "~/utils/family-admin.server";
+import { deleteFamily, getFamilyContacts, saveFamily } from "~/utils/family-admin.server";
+import { groupHouseholds } from "~/utils/households";
 import { inviteFamily, listFamilies, type Family } from "~/utils/parent-invites.server";
 import type { FamilyHousehold, HouseholdActionResult } from "~/utils/family-household";
 import { getStaffRoles } from "~/utils/team-access.server";

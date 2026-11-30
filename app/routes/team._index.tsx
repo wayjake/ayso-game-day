@@ -13,6 +13,7 @@ import { countRsvps, type RsvpCounts } from "~/utils/schedule";
 import { listCoachConversations } from "~/utils/messages.server";
 import { countUnmatched } from "~/utils/inbound-email.server";
 import { listFamilies } from "~/utils/parent-invites.server";
+import { householdsOnApp } from "~/utils/households";
 import { getAnnouncementTracker, listAnnouncements } from "~/utils/announcements.server";
 import { teamPath } from "~/utils/team-path";
 import {
@@ -133,12 +134,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   ).filter((a) => a !== null);
 
   const withEmail = new Set(families.flatMap((f) => f.kids.map((k) => k.id)));
+  const { households, notOnApp } = householdsOnApp(families);
   const todo = {
     needsReply,
     waiting,
     unmatched,
-    notJoined: families.filter((f) => f.status !== "joined").length,
-    familyCount: families.length,
+    notJoined: notOnApp.length,
+    familyCount: households.length,
     missingEmail: roster.filter((p) => !withEmail.has(p.id)).length,
   };
 

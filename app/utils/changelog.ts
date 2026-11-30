@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "One parent on the app is enough",
+    summary: "A family counts as on the app once any of its parents is.",
+    changes: [
+      { kind: "fixed", text: "Coaches: the team chat's \"families on the app\" count, its Not on the app list and the team overview counted each parent's email as its own family, so a second parent who hadn't joined showed the whole family as missing. They now count each family once, and a family is on the app when any parent is, like on the Families page." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "A front door for everyone",
     summary: "Start free now asks who you are, so coaches, families, players and clubs each land in the right place.",
     changes: [
