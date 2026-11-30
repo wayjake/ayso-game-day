@@ -8,7 +8,7 @@ import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import * as schema from "../db/schema";
 import { MAX_TASK_DETAILS, MAX_TASK_TITLE, cleanLink } from "./tasks";
 
-const { contacts, players, taskAssignments, tasks } = schema;
+const { contacts, players, taskAssignments, tasks, teams } = schema;
 
 export type TasksDb = LibSQLDatabase<typeof schema>;
 
@@ -41,6 +41,9 @@ export async function ensureAssignments(db: TasksDb, teamId: string, today = tod
 export async function siblingIds(db: TasksDb, teamId: string, playerIds: string[]) {
   const ids = new Set(playerIds);
   if (playerIds.length === 0) return ids;
+  // On an adult team each player is their own family (roadmap Phase 2)
+  const [team] = await db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  if (team?.kind === "adult") return ids;
   const emails = await db
     .selectDistinct({ email: sql<string>`lower(trim(${contacts.email}))` })
     .from(contacts)

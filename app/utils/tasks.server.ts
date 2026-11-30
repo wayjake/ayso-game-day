@@ -1,3 +1,4 @@
+import { linkingContact } from "~/utils/access-filters.server";
 import crypto from "node:crypto";
 import { currentPlayer } from "~/utils/guests.server";
 import { db, contacts, players, taskAssignments, tasks, teams, users, type Task } from "~/db";
@@ -310,7 +311,7 @@ async function kidsForEmail(teamId: string, email: string) {
     .selectDistinct({ playerId: players.id, name: players.name, teamId: players.teamId })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), currentPlayer(), sql`lower(trim(${contacts.email})) = ${email.trim().toLowerCase()}`))
+    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), currentPlayer(), linkingContact(), sql`lower(trim(${contacts.email})) = ${email.trim().toLowerCase()}`))
     .orderBy(players.name);
 }
 

@@ -439,18 +439,25 @@ function familyName(names: string[]) {
   return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
 }
 
-// Players grouped by shared contact emails and parent accounts; each staff member is their own
+// Players grouped by shared contact emails and parent accounts; each staff
+// member is their own. On an adult team each player is their own family too
+// (roadmap Phase 2), so a shared emergency contact or a parent account left
+// over from a youth season never merges two players' invoices.
 export async function teamFamilies(reader: Reader, teamId: string): Promise<Family[]> {
   const roster = await reader.select({ id: players.id, name: players.name }).from(players).where(eq(players.teamId, teamId)).orderBy(asc(players.name));
+  const [team] = await reader.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  const adult = team?.kind === "adult";
   const emails = await reader
     .select({ playerId: contacts.playerId, email: sql<string>`lower(trim(${contacts.email}))` })
     .from(contacts)
     .where(and(eq(contacts.teamId, teamId), isNotNull(contacts.playerId)));
   const parents = await reader.select({ playerId: guardians.playerId, userId: guardians.userId }).from(guardians).where(eq(guardians.teamId, teamId));
-  const links = [
-    ...emails.filter((e) => e.email).map((e) => ({ playerId: e.playerId!, key: `email:${e.email}` })),
-    ...parents.map((p) => ({ playerId: p.playerId, key: `user:${p.userId}` })),
-  ];
+  const links = adult
+    ? []
+    : [
+        ...emails.filter((e) => e.email).map((e) => ({ playerId: e.playerId!, key: `email:${e.email}` })),
+        ...parents.map((p) => ({ playerId: p.playerId, key: `user:${p.userId}` })),
+      ];
   const nameOf = new Map(roster.map((p) => [p.id, p.name]));
   const groups = groupFamilies(roster.map((p) => p.id), links);
   const staff = await getTeamStaff(teamId);

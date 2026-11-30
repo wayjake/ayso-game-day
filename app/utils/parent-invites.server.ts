@@ -73,7 +73,7 @@ export async function listFamilies(request: Request | null, teamId: string): Pro
     })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), currentPlayer(), linkingContact()))
+    .where(and(eq(contacts.teamId, teamId), eq(players.teamId, teamId), currentPlayer(), linkingContact(), sql`trim(${contacts.email}) <> ''`))
     .orderBy(players.name);
 
   const links = await db
