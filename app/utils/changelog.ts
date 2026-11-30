@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-29",
+    title: "Guest players from Families",
+    summary: "Mark a player as a guest, with their last day, right where you add or edit their family.",
+    changes: [
+      { kind: "improved", text: "Coaches: Add family and Edit family now list each picked player with \"is a guest\" and a last day, the same choice as on the player's own page. Save and invite sets it first, so the invite stops working after the last day." },
+    ],
+  },
+  {
+    date: "2026-11-29",
     title: "Get paid with Zelle",
     summary: "Families can pay with Zelle as well as Venmo, and the team can list as many Venmo and Zelle accounts as it uses.",
     changes: [
