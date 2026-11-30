@@ -5,7 +5,10 @@ import { Form, Link, data, redirect, useNavigation } from "react-router";
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess, teamIdFromCode } from "~/utils/team-access.server";
 import { db, players } from "~/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { FamilyGuestFields, readGuestFields } from "~/components/GuestFields";
+import { defaultGuestUntil, parseGuestForm } from "~/utils/guests";
+import { todayISO } from "~/utils/dates";
 import {
   deleteFamily,
   getHousehold,
@@ -35,21 +38,22 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const email = search.get("email");
 
   const roster = await db
-    .select({ id: players.id, name: players.name })
+    .select({ id: players.id, name: players.name, guestUntil: players.guestUntil })
     .from(players)
     .where(and(eq(players.teamId, teamId), currentPlayer()))
     .orderBy(players.name);
 
   const isOwner = role === "owner";
+  const suggestedGuestUntil = defaultGuestUntil(todayISO());
   if (!email) {
     // Coming from a player with no family yet: start with them checked
     const preselect = parseId(search.get("playerId"));
-    return data({ team, roster, isOwner, household: null, preselect: preselect ? [preselect] : [] });
+    return data({ team, roster, isOwner, suggestedGuestUntil, household: null, preselect: preselect ? [preselect] : [] });
   }
 
   const household = await getHousehold(teamId, email, team.coachId);
   if (!household) throw redirect(teamPath(team, "families"));
-  return data({ team, roster, isOwner, household, preselect: [] as string[] });
+  return data({ team, roster, isOwner, suggestedGuestUntil, household, preselect: [] as string[] });
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -82,12 +86,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   const firstEmail = input.find((g) => g.originalEmail)?.originalEmail;
   const before = firstEmail ? await getHousehold(teamId, firstEmail, team.coachId) : null;
 
-  const result = await saveHousehold({
-    teamId,
-    guardians: input,
-    playerIds: parseIds(formData.getAll("playerId")),
-  });
+  const playerIds = parseIds(formData.getAll("playerId"));
+  const guests = await readGuests(formData, teamId, playerIds);
+  if ("error" in guests) return data({ error: guests.error }, { status: 400 });
+
+  const result = await saveHousehold({ teamId, guardians: input, playerIds });
   if (!result.ok) return data({ error: result.error }, { status: 400 });
+  // Before any invite below, which takes its expiry from the last day
+  for (const g of guests.changes) await db.update(players).set({ guestUntil: g.guestUntil }).where(eq(players.id, g.id));
 
   // Only the owner gives or takes away staff roles
   const notes: string[] = [];
@@ -156,6 +162,26 @@ export async function action({ request, params }: Route.ActionArgs) {
   return redirect(back);
 }
 
+// The guest choices for the players picked for this family (FamilyGuestFields),
+// checked like the player form's, and only the ones that change
+async function readGuests(formData: FormData, teamId: string, playerIds: string[]) {
+  const picked = new Set(playerIds);
+  const shown = parseIds(formData.getAll("guestShown")).filter((id) => picked.has(id));
+  if (shown.length === 0) return { changes: [] };
+  const current = await db
+    .select({ id: players.id, name: players.name, guestUntil: players.guestUntil })
+    .from(players)
+    .where(and(eq(players.teamId, teamId), inArray(players.id, shown)));
+  const today = todayISO();
+  const changes: { id: string; guestUntil: string | null }[] = [];
+  for (const p of current) {
+    const parsed = parseGuestForm(readGuestFields(formData, p.id), today, p.guestUntil);
+    if ("error" in parsed) return { error: `${p.name}: ${parsed.error}` };
+    if (parsed.guestUntil !== p.guestUntil) changes.push({ id: p.id, guestUntil: parsed.guestUntil });
+  }
+  return { changes };
+}
+
 export function meta({ data }: Route.MetaArgs) {
   return [{ title: `${data?.household ? "Edit family" : "Add family"} - BenchTalk` }];
 }
@@ -177,7 +203,7 @@ export default function EditFamily(props: Route.ComponentProps) {
 }
 
 function EditFamilyForm({ loaderData, actionData }: Route.ComponentProps) {
-  const { team, roster, isOwner, household, preselect } = loaderData;
+  const { team, roster, isOwner, household, preselect, suggestedGuestUntil } = loaderData;
   const back = teamPath(team, "families");
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
@@ -185,7 +211,14 @@ function EditFamilyForm({ loaderData, actionData }: Route.ComponentProps) {
   const [rows, setRows] = useState<Row[]>(() =>
     household ? household.guardians.map((g) => ({ key: g.email, original: g, removed: false })) : [blankRow()]
   );
-  const selected = new Set(household?.playerIds ?? preselect);
+  const [picked, setPicked] = useState(() => new Set(household?.playerIds ?? preselect));
+  const togglePlayer = (id: string, on: boolean) =>
+    setPicked((all) => {
+      const next = new Set(all);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   const live = rows.filter((r) => !r.removed);
   const saving = busy ? String(navigation.formData?.get("_action") ?? "") : null;
   // Someone here still needs an invite, including a parent whose coach
@@ -237,7 +270,7 @@ function EditFamilyForm({ loaderData, actionData }: Route.ComponentProps) {
               <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                 {roster.map((p) => (
                   <label key={p.id} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-surface-2">
-                    <input type="checkbox" name="playerId" value={p.id} defaultChecked={selected.has(p.id)} className="h-4 w-4 shrink-0 accent-primary" />
+                    <input type="checkbox" name="playerId" value={p.id} checked={picked.has(p.id)} onChange={(e) => togglePlayer(p.id, e.target.checked)} className="shrink-0" />
                     {p.name}
                   </label>
                 ))}
@@ -261,6 +294,8 @@ function EditFamilyForm({ loaderData, actionData }: Route.ComponentProps) {
                 </p>
               )}
             </fieldset>
+
+            <FamilyGuestFields players={roster.filter((p) => picked.has(p.id))} suggested={suggestedGuestUntil} />
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4 sm:px-6">
