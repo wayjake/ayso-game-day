@@ -13,11 +13,13 @@ Drafted 2026-11-29. This covers how each kind of person first arrives at BenchTa
 
 ## Decisions to lock
 
-1. **How an adult player is stored.** **Decide.** Recommended: an adult player is a player whose own email is a `self` contact, and whose own account holds the `guardians` row. "No contacts" is what the coach sees, not what's stored. Everything keyed on contact email keeps working unchanged: invites, magic links, threads, invoices, payment matching, guests. What the team kind changes is what Add player asks for, which guardian rows grant access, and the words on screen. Alternative: give the player a `userId` column and build a second path through every feature. That costs far more and gains nothing.
-2. **Team kind is per team, not per account.** **Decide.** Recommended: `teams.kind` set to `youth` or `adult`, not null, default `youth`. One person can be a parent on one team, a player on another and a coach on a third, so all wording is picked per team. URLs stay as they are (`/family/...`).
-3. **Access comes from the contact, read each time, so switching loses nothing.** **Decide.** Recommended: whether a guardian row grants access is worked out on every read, from the team's kind and the player's contacts. On an adult team, a row counts only if the account's email is the player's `self` contact. On a youth team, it counts unless it is. Nothing about access is stored on the row, so editing a contact's relationship, or switching the team's kind, takes effect at once and can't drift. Switching never deletes players, contacts, guardian rows, conversations or ledger entries. The only thing it writes is which contact is a player's `self` email, and switching back brings everything back.
-4. **Where club leads go before the CRM exists.** **Decide.** Recommended: the main app writes each lead to a small outbox table, emails Jake, and once the CRM exists forwards it there and deletes the row. The main app only ever holds a write-only key to the CRM's intake, and the CRM never reads the app's database.
-5. **What a family or player who arrives cold sees.** **Decide.** Recommended: "Your coach adds you", plus the magic-link form ("Enter the email your coach has"), plus a way to start a team instead. Self-serve joining with a team link comes in Phase 4.
+1. **How an adult player is stored.** **Decided 2026-11-30:** an adult player is a player whose own email is a `self` contact, and whose own account holds the `guardians` row. "No contacts" is what the coach sees, not what's stored. Everything keyed on contact email keeps working unchanged: invites, magic links, threads, invoices, payment matching, guests. What the team kind changes is what Add player asks for, which guardian rows grant access, and the words on screen. Alternative: give the player a `userId` column and build a second path through every feature. That costs far more and gains nothing.
+2. **Team kind is per team, not per account.** **Decided 2026-11-30:** `teams.kind` set to `youth` or `adult`, not null, default `youth`. One person can be a parent on one team, a player on another and a coach on a third, so all wording is picked per team. URLs stay as they are (`/family/...`).
+3. **Access comes from the contact, read each time, so switching loses nothing.** **Decided 2026-11-30:** whether a guardian row grants access is worked out on every read, from the team's kind and the player's contacts. On an adult team, a row counts only if the account's email is the player's `self` contact. On a youth team, it counts unless it is. Nothing about access is stored on the row, so editing a contact's relationship, or switching the team's kind, takes effect at once and can't drift. Switching never deletes players, contacts, guardian rows, conversations or ledger entries. The only thing it writes is which contact is a player's `self` email, and switching back brings everything back.
+4. **Where club leads go before the CRM exists.** **Decided 2026-11-30:** the main app writes each lead to a small outbox table, emails Jake, and once the CRM exists forwards it there and deletes the row. The main app only ever holds a write-only key to the CRM's intake, and the CRM never reads the app's database.
+5. **What a family or player who arrives cold sees.** **Decided 2026-11-30:** "Your coach adds you", plus the magic-link form ("Enter the email your coach has"), plus a way to start a team instead. Self-serve joining with a team link comes in Phase 4.
+6. **Coaches can be players on their own team.** **Decided 2026-11-30:** on an adult team, the owner or any staff member can also be a player, through a `self` contact with their own email, like anyone else. They RSVP, show up in lineups, owe shares and get invoices as a player, and keep their staff access. Staff access and player access stay separate: coaching never comes from a contact, and being a player never grants staff access.
+7. **Adult teams have no parent contacts.** **Decided 2026-11-30:** an adult player has their own `self` email, optional emergency contacts, and optional **fans**: people the player adds who get email or text updates about their games and other appearances. Fans never sign in, never get access to the team, and never get invoices, tasks or messages. Add player, Edit player and the contacts pages don't offer "parent" on adult teams. Text updates need SMS, which BenchTalk doesn't send yet, so fans start with email only. Fans need their own design before Phase 2 builds them (what's sent, how often, how to unsubscribe).
 
 ---
 
@@ -54,7 +56,7 @@ Give each kind of person a door. Also fix the dead end for families who arrive c
 
 - `leadOutbox` table in the main app: `id`, `payload` (JSON of the fields above plus `source`, `submittedAt`, `userAgent`), `forwardedAt`, `attempts`. It's append only, and a row is deleted once the CRM confirms receipt.
 - Each submit emails Jake (Resend) the lead's name, organization and size.
-- Once the CRM exists, the main app does `POST <CRM_URL>/api/intake/leads` with `Authorization: Bearer <CRM_INTAKE_KEY>`. That key can create leads and nothing else. The body is the payload as is, and the outbox `id` is the idempotency key. A failed forward stays in the outbox and is retried on the next submit or a schedule.
+- Once the CRM exists, the main app does `POST <CRM_URL>/api/intake/leads` with `Authorization: Bearer <CRM_INTAKE_KEY>`. That key can create leads and nothing else. The body is the payload as is, and the outbox `id` is the idempotency key. A failed forward stays in the outbox and is retried on the next submit (decided 2026-11-30: no scheduled retry for now).
 - New env vars, added to Vercel when the CRM ships, not before: `CRM_URL`, `CRM_INTAKE_KEY`.
 
 **Touches:** `home.tsx` (nav, CTAs), new `start.tsx` and `clubs.tsx`, an intro on `user.magic-link.tsx`, `routes.ts`, `schema.ts` (`leadOutbox`), and an email in `email.server.ts`.
@@ -77,7 +79,7 @@ Coaches choose the kind of team when they start one. Adult teams work end to end
      - Under both: "You can change this later in Settings."
   3. **Team details:** name, format, season. Youth teams also see age group, plus league region and team number under "League details (optional)". Adult teams see division (optional) instead.
 - **New team** (`/dashboard/teams/new`) asks the same team kind question with the same cards.
-- **Add player and Edit player, on an adult team:** name, the player's email, phone, jersey number and positions. The email is stored as the player's `self` contact. There is no family section. Emergency contacts stay optional, under "Emergency contact".
+- **Add player and Edit player, on an adult team:** name, the player's email, phone, jersey number and positions. The email is stored as the player's `self` contact. There is no family section. Emergency contacts stay optional, under "Emergency contact", and so do fans (Decision 7).
 - **Families becomes Players** on adult teams: the same list, one row per player, with invite and resend.
 - **Roster import** (AI and MCP) asks for the team kind and maps a single email column to `self` on adult teams.
 - **Settings** shows the team kind and a Change link (Phase 3).
@@ -140,6 +142,7 @@ Access already follows the kind (Phase 2, Decision 3), so switching is mostly th
 - The switch screen lists every player.
   - Players with a `self` contact are ready.
   - For each of the rest, the coach enters the player's own email or picks one of their contacts with "This is the player's email". The picked contact becomes `self`.
+  - If the picked email belongs to a parent who already has an account, the screen warns: "Maria Lopez signs in with this email. After the switch, this team shows them as the player, not as a parent." (Decided 2026-11-30: warn, don't block.)
   - A player can be left without an email. They stay on the roster and just don't get the app.
 - Before confirming, the screen says what will happen, with counts: "14 parents will lose access to this team. Their messages stay, read only. 3 players have no email yet."
 - On confirm:
@@ -156,11 +159,13 @@ Access already follows the kind (Phase 2, Decision 3), so switching is mostly th
   - Players lose access to the team. Their threads go read only for them.
   - Their `self` contacts stay, so switching back restores them.
   - Pending player invites are revoked.
+  - Emergency contacts stay emergency contacts (decided 2026-11-30). They never become parents by themselves; the coach adds parents with "Add parents", now or later.
+  - Fans stay on the player but get nothing while the team is youth, and start again if it switches back.
 
 **Either direction**
 
 - Ledger, invoices, payment accounts, RSVPs, jobs, tasks, the feed and the schedule don't change. Past invoices keep the names they were sent to, and future ones go to the new contacts.
-- A family's `/todo/:token` and `/pay/:token` links are signed by email, so old ones keep showing that email's players. Decide whether to refuse them on a kind change (recommended: refuse when the email no longer grants access).
+- A family's `/todo/:token` and `/pay/:token` links are signed by email, so old ones keep showing that email's players. **Decided 2026-11-30:** both check, on every request, that the email still grants access to the team, and refuse when it doesn't. The signature stays as it is; nothing extra is stored.
 - Only the owner can switch. Staff see the current kind.
 
 **Touches:** `team.settings.tsx` (new switch flow, perhaps its own route), `messages.server.ts` (`canPost` for threads whose family lost access), `parent-invites.server.ts` (revoking), the `/todo` and `/pay` token checks.
@@ -186,12 +191,15 @@ A new coach knows what to do next, and players or families can join from one sha
 
 **Team join link**
 
+- Today's invites are one per family email per team (one per player on an adult team, where a family is the player alone). This adds one public link per team on top of them.
 - One shareable link per team (`/join/team/<joinCode>`), made and reset by staff from Families (Players on adult teams). It is not the URL team code, which every family already sees.
-- **Adult team:** a player opens it, enters name and email, and gets a magic link to confirm the email. The coach chooses per team whether new players are added straight to the roster or wait for approval (default: wait). This is the usual way an adult team fills up: the captain drops the link in the group chat.
+- **It can expire** (decided 2026-11-30): when staff make or reset it they pick "Never", or a date after which it stops working ("This link has expired. Ask your coach for a new one."). Resetting it kills the old link straight away.
+- **Every request waits for staff approval** (decided 2026-11-30), on both kinds of team. Nobody is added to the roster, and no account gets access, until a staff member approves. There is no auto-approve setting.
+- **Adult team:** a player opens it, enters name and email, and gets a magic link to confirm the email. Once staff approve, they're added to the roster with that email as their `self` contact. This is the usual way an adult team fills up: the captain drops the link in the group chat.
 - **Youth team:** a parent opens it, enters their name, email and kids' names, and confirms the email. The request waits for staff, who match each kid to the roster or add them. A youth join link never adds kids by itself, because a stranger could claim a kid.
 - Requests show up on Families with a count in the tab, and push staff on the `familiesJoined` kind.
 
-**Data:** `teams.joinCode` (unique, rotatable, nullable = off), `teams.joinApproval` (`auto` | `staff`, adult only), and a `joinRequests` table (team, email, name, kids' names as JSON, status, decidedBy, decidedAt).
+**Data:** `teams.joinCode` (unique, rotatable, nullable = off), `teams.joinCodeExpiresAt` (nullable = never), and a `joinRequests` table (team, email, name, kids' names as JSON, status, decidedBy, decidedAt).
 **Touches:** `team._index.tsx`, `team.families.tsx`, new `join.team.tsx`, `magic-link.server.ts`, `parent-invites.server.ts` (`linkFamily`), and `notify.ts` wording.
 **Migration:** additive.
 **Depends on:** Phase 2 (both kinds). The checklist can ship earlier on its own.

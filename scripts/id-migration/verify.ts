@@ -1,6 +1,6 @@
 // Checks a run of 0020_uuid_ids.sql: compares a copy taken before (old) with
-// the migrated database (new), which must still have _id_map (run the SQL
-// without its last statement). Read-only on both.
+// the migrated database (new), which must still have _id_map (apply 0020
+// only: 0021 drops it). Read-only on both.
 //
 //   node scripts/id-migration/verify.ts old.db new.db
 //
@@ -9,11 +9,15 @@
 // - every id is a lowercase UUID (teams also get a valid code);
 // - every reference column holds the new id of the row it pointed at before
 //   (foreign keys, plus the id columns without one);
+// - the ids inside ledger_claims.player_ids and ledger_invoices.family_key
+//   are the new ids of the same players (or staff member), none dropped, in
+//   the old order for claims and sorted by compareIds for family keys;
 // - sorting by the new id gives the old id order;
 // - PRAGMA foreign_key_check is clean.
 
 // @ts-expect-error The installed @types/node (20) predates node:sqlite; run these with Node 22.5+.
 import { DatabaseSync } from "node:sqlite";
+import { compareIds } from "../../app/utils/ids.ts";
 
 const [oldPath, newPath] = process.argv.slice(2);
 if (!oldPath || !newPath) throw new Error("usage: verify.ts old.db new.db");
@@ -82,6 +86,93 @@ for (const t of tables) {
     ) WHERE prev IS NOT NULL AND prev >= "new"`).n;
   if (outOfOrder) problems.push(`${t}: ${outOfOrder} ids out of the old order`);
 }
+
+// Ids inside a value: the kids in ledger_claims.player_ids (a JSON array, in
+// the order picked, which matters: credit over what's owed goes to the first)
+// and ledger_invoices.family_key ("players:<id>,<id>" sorted by compareIds, as
+// teamFamilies makes it, or "staff:<user id>"). Worked out here in JS from
+// _id_map rather than with the rewrite's own SQL, so a kid the rewrite dropped
+// or reordered shows up.
+const idMap = (tbl: string) =>
+  new Map(all<{ old: number; new: string }>(`SELECT "old", "new" FROM main."_id_map" WHERE "tbl" = '${tbl}'`).map((r) => [Number(r.old), r.new]));
+const playerMap = idMap("players");
+const userMap = idMap("users");
+const pairsOf = (t: string, col: string) =>
+  all<{ id: number; before: unknown; after: unknown }>(
+    `SELECT src."id" AS id, src."${col}" AS before, n."${col}" AS after
+     FROM o."${t}" src JOIN main."_id_map" m ON m."tbl" = '${t}' AND m."old" = src."id" JOIN main."${t}" n ON n."id" = m."new"
+     ORDER BY src."id"`,
+  );
+const oldInt = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : null);
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+const sameSet = (a: string[], b: string[]) => sameList([...a].sort(compareIds), [...b].sort(compareIds));
+function embedded(t: string, col: string, check: (before: unknown, after: unknown) => string | null) {
+  if (!tables.includes(t)) return;
+  checkedRefs++;
+  const found = new Map<string, number[]>();
+  for (const row of pairsOf(t, col)) {
+    const issue = check(row.before, row.after);
+    if (issue) found.set(issue, [...(found.get(issue) ?? []), row.id]);
+  }
+  for (const [issue, ids] of found) {
+    problems.push(`${t}.${col}: ${ids.length} rows ${issue} (old ids ${ids.slice(0, 10).join(", ")}${ids.length > 10 ? ", …" : ""})`);
+  }
+}
+
+embedded("ledger_claims", "player_ids", (before, after) => {
+  if (before === null) return after === null ? null : `were NULL and became ${JSON.stringify(after)}`;
+  if (after === null) return "became NULL";
+  let oldIds: unknown, newIds: unknown;
+  try {
+    oldIds = JSON.parse(String(before));
+  } catch {
+    return "had a value that isn't JSON before, so can't be checked";
+  }
+  if (!Array.isArray(oldIds) || oldIds.some((v) => oldInt(v) === null)) return "weren't a JSON array of ids before, so can't be checked";
+  const expected = oldIds.map((v) => playerMap.get(oldInt(v)!));
+  if (expected.some((v) => v === undefined)) return "name a player missing from _id_map (gone before the migration)";
+  try {
+    newIds = JSON.parse(String(after));
+  } catch {
+    return "aren't JSON";
+  }
+  if (!Array.isArray(newIds) || newIds.some((v) => typeof v !== "string")) return "aren't a JSON array of ids";
+  const want = expected as string[];
+  if (sameList(newIds, want)) return null;
+  if (newIds.length !== want.length) return `have ${newIds.length < want.length ? "lost" : "gained"} kids`;
+  if (sameSet(newIds, want)) return "have their kids out of the old order";
+  return "point at the wrong kids";
+});
+
+embedded("ledger_invoices", "family_key", (before, after) => {
+  if (before === null) return after === null ? null : `were NULL and became ${JSON.stringify(after)}`;
+  if (after === null) return "became NULL";
+  const old = String(before);
+  const now = String(after);
+  if (old.startsWith("staff:")) {
+    const user = oldInt(old.slice(6));
+    if (user === null) return "had a staff key without a user id before, so can't be checked";
+    const id = userMap.get(user);
+    if (!id) return "name a user missing from _id_map (gone before the migration)";
+    if (!now.startsWith("staff:")) return "lost their staff: prefix";
+    return now === `staff:${id}` ? null : "point at the wrong staff member";
+  }
+  if (old.startsWith("players:")) {
+    const olds = old.slice(8).split(",").map(oldInt);
+    if (olds.some((v) => v === null)) return "had a players key that isn't a list of ids before, so can't be checked";
+    const mapped = olds.map((v) => playerMap.get(v!));
+    if (mapped.some((v) => v === undefined)) return "name a player missing from _id_map (gone before the migration)";
+    const want = (mapped as string[]).sort(compareIds);
+    if (now === `players:${want.join(",")}`) return null;
+    if (!now.startsWith("players:")) return "lost their players: prefix";
+    const got = now.slice(8).split(",").filter(Boolean);
+    if (got.length < want.length) return "dropped players";
+    if (got.length > want.length) return "gained players";
+    if (sameSet(got, want)) return "aren't sorted the way teamFamilies sorts them (compareIds)";
+    return "point at the wrong players";
+  }
+  return now === old ? null : "changed, though they're neither players: nor staff:";
+});
 
 // Read markers: every message at or below the old marker is at or below the new one, and none above
 for (const [t, col] of [["conversation_reads", "last_read_message_id"], ["conversation_read_marks", "up_to_message_id"]] as const) {
