@@ -218,7 +218,8 @@ export async function notifyFamilies(teamId: string, payload: { title: string; b
 
 // A schedule notice staff chose to send (a change, a cancel, a restore) also
 // goes in the team chat from them, so it's on record where everyone talks.
-// No chat push: notifyFamilies already sent one.
+// No chat push (notifyFamilies already sent one), and it doesn't mark the
+// chat read for them.
 export async function postScheduleNotice(
   teamId: string,
   sender: { id: string; name: string | null; email: string },
@@ -226,5 +227,5 @@ export async function postScheduleNotice(
   body: string
 ) {
   const conversation = await getOrCreateTeamConversation(teamId);
-  await postMessage(conversation, sender, `${title}\n${body}`, { push: false });
+  await postMessage(conversation, sender, `${title}\n${body}`, { notice: true });
 }
