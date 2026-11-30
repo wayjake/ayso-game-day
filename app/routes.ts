@@ -39,6 +39,11 @@ export default [
   ]),
   // Sideline view: full screen, outside the dashboard chrome
   route("dashboard/team/:teamCode/games/:gameId/game-day", "routes/game-day.tsx"),
+  // Get started and the clubs form share the sign-in shell, at top-level URLs
+  layout("routes/user.tsx", { id: "front-door" }, [
+    route("start", "routes/start.tsx"),
+    route("clubs", "routes/clubs.tsx"),
+  ]),
   route("user", "routes/user.tsx", [
     route("signup", "routes/user.signup.tsx"),
     route("login", "routes/user.login.tsx"),

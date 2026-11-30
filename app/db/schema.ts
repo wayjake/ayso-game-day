@@ -1125,3 +1125,17 @@ export type LedgerShare = typeof ledgerShares.$inferSelect;
 export type LedgerItemFile = typeof ledgerItemFiles.$inferSelect;
 export type LedgerInvoice = typeof ledgerInvoices.$inferSelect;
 export type LedgerInvoiceLine = typeof ledgerInvoiceLines.$inferSelect;
+
+// Club and league leads from /clubs, waiting to be forwarded to the CRM
+// (docs/roadmap.md, Phase 1). Append only: a row is deleted once the CRM
+// confirms it has the lead. Until the CRM exists, each lead is also emailed to
+// the app's admins. `ipHash` (HMAC of the sender's IP) only rate-limits the
+// form; the IP itself is never stored.
+export const leadOutbox = sqliteTable('lead_outbox', {
+  id: text('id').primaryKey().$defaultFn(() => newId()),
+  payload: text('payload').notNull(), // JSON: the form's fields plus source, submittedAt, userAgent
+  ipHash: text('ip_hash'),
+  submittedAt: text('submitted_at').notNull(), // ISO, from the app server
+  forwardedAt: text('forwarded_at'),
+  attempts: integer('attempts').notNull().default(0),
+}, (t) => [index('lead_outbox_ip_idx').on(t.ipHash, t.submittedAt)]);
