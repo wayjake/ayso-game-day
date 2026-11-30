@@ -534,6 +534,9 @@ export const conversationReads = sqliteTable('conversation_reads', {
   conversationId: text('conversation_id').notNull().references(() => conversations.id),
   userId: text('user_id').notNull().references(() => users.id),
   lastReadMessageId: text('last_read_message_id'), // Null: nothing read yet,
+  // "Mark unread": the conversation shows as unread for this person until they
+  // open it again. Separate from the marker, so others' read receipts stay put.
+  markedUnread: integer('marked_unread', { mode: 'boolean' }).notNull().default(false),
   updatedAt: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (t) => [
   uniqueIndex('conversation_reads_idx').on(t.conversationId, t.userId),

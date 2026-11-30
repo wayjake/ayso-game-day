@@ -2,7 +2,7 @@ import { db, conversationMembers, conversationReadMarks, conversationReads, type
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { getCoachUserIds, getParentUserIds, getUserNames } from "~/utils/family.server";
 import type { ReadReceipts } from "~/utils/read-receipts";
-import { conversationReaderIds, latestMessageId, markRead } from "~/utils/messages.server";
+import { clearMarkedUnread, conversationReaderIds, latestMessageId, markRead } from "~/utils/messages.server";
 import { publishConversation } from "~/utils/realtime.server";
 
 // Who has read how far in a conversation, for read receipts. Sent once per
@@ -39,6 +39,7 @@ const livesReceipts = (c: Conversation) => c.kind === "direct" || c.kind === "gr
 
 export async function markConversationRead(conversation: Conversation, userId: string) {
   const moved = await markRead(conversation.id, userId, await latestMessageId(conversation.id));
+  await clearMarkedUnread(conversation.id, userId);
   if (moved && livesReceipts(conversation)) await publishConversation(conversation, { kind: "read" });
 }
 

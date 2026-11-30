@@ -113,8 +113,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     listFamilies(null, teamId),
     listAnnouncements(teamId),
   ]);
-  const needsReply = conversations
-    .filter((c) => c.needsReply)
+  // Unread family threads and group chats (the team chat and channels are left out: everyone talks there)
+  const unreadThreads = conversations
+    .filter((c) => c.unread > 0 && (c.kind === "direct" || c.kind === "group"))
     .map((c) => ({ id: c.id, title: c.title, subtitle: c.subtitle, preview: c.lastMessagePreview, at: c.lastMessageAt }));
 
   // Announcements from the last two weeks that asked for something and
@@ -136,7 +137,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const withEmail = new Set(families.flatMap((f) => f.kids.map((k) => k.id)));
   const { households, notOnApp } = householdsOnApp(families);
   const todo = {
-    needsReply,
+    unreadThreads,
     waiting,
     unmatched,
     notJoined: notOnApp.length,
@@ -439,19 +440,19 @@ type Todo = Route.ComponentProps["loaderData"]["todo"];
 // Everything waiting on the coach, each linking to where it gets done
 function NeedsYou({ base, todo, className }: { base: string; todo: Todo; className?: string }) {
   const items: { key: string; icon: React.ReactNode; title: React.ReactNode; detail?: string; to: string }[] = [
-    ...todo.needsReply.slice(0, 4).map((c) => ({
-      key: `reply-${c.id}`,
-      icon: <ChatCircleDots size={18} weight="fill" className="text-warning" />,
-      title: <>Reply to {c.title}</>,
+    ...todo.unreadThreads.slice(0, 4).map((c) => ({
+      key: `unread-${c.id}`,
+      icon: <ChatCircleDots size={18} weight="fill" className="text-primary" />,
+      title: <>New from {c.title}</>,
       detail: c.preview ?? c.subtitle,
       to: `${base}/messages/${c.id}`,
     })),
-    ...(todo.needsReply.length > 4
+    ...(todo.unreadThreads.length > 4
       ? [{
-          key: "reply-more",
-          icon: <ChatCircleDots size={18} className="text-warning" />,
-          title: <>{todo.needsReply.length - 4} more waiting on a reply</>,
-          to: `${base}/messages?filter=needs-reply`,
+          key: "unread-more",
+          icon: <ChatCircleDots size={18} className="text-primary" />,
+          title: <>{todo.unreadThreads.length - 4} more unread</>,
+          to: `${base}/messages?filter=unread`,
         }]
       : []),
     ...todo.waiting.map((a) => ({

@@ -1,0 +1,1 @@
+ALTER TABLE `conversation_reads` ADD `marked_unread` integer DEFAULT false NOT NULL;

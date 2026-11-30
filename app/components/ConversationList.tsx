@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { ChatsCircle, EnvelopeSimple, Hash, LockSimple, UserCircle, UsersThree } from "@phosphor-icons/react";
 import { formatMessageTime } from "~/utils/dates";
-import { Badge, Card, cx } from "~/components/ui";
+import { Card, cx } from "~/components/ui";
 import { navMotion } from "~/utils/nav-motion";
 import { StaffBadge } from "~/components/StaffBadge";
 import type { StaffRole } from "~/utils/team-roles";
@@ -118,9 +118,8 @@ export function ConversationList({
                     </span>
                   )}
                 </span>
-                {(c.lastMessagePreview || c.needsReply) && (
+                {c.lastMessagePreview && (
                   <span className="mt-0.5 flex items-center gap-1.5">
-                    {c.needsReply && <Badge tone="warning">Needs reply</Badge>}
                     {c.lastMessagePreview && <span className="truncate text-xs text-subtle">{c.subtitle}{c.emailOnly ? " · by email" : ""}</span>}
                   </span>
                 )}

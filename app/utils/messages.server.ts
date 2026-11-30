@@ -411,7 +411,49 @@ async function unreadCounts(conversationIds: string[], userId: string) {
       ))`
     ))
     .groupBy(messages.conversationId);
-  return new Map(rows.map((r) => [r.conversationId, Number(r.count)]));
+  const counts = new Map(rows.map((r) => [r.conversationId, Number(r.count)]));
+  // Marked unread with nothing new since still shows as one unread
+  const marked = await db
+    .select({ conversationId: conversationReads.conversationId })
+    .from(conversationReads)
+    .where(and(
+      eq(conversationReads.userId, userId),
+      eq(conversationReads.markedUnread, true),
+      inArray(conversationReads.conversationId, conversationIds)
+    ));
+  for (const m of marked) if (!counts.get(m.conversationId)) counts.set(m.conversationId, 1);
+  return counts;
+}
+
+// How many conversations have something unread for this staff member (the
+// Inbox tab's badge)
+export async function countUnreadConversations(teamId: string, userId: string) {
+  const counts = await unreadCounts(await coachConversationIds(teamId, userId), userId);
+  return [...counts.values()].filter((n) => n > 0).length;
+}
+
+// "Mark unread": shows the conversation as unread for this person until they
+// open it again. Leaves the read marker alone, so the others' read receipts
+// don't go back.
+export async function markUnread(conversationId: string, userId: string) {
+  await db
+    .insert(conversationReads)
+    .values({ conversationId, userId, lastReadMessageId: null, markedUnread: true })
+    .onConflictDoUpdate({
+      target: [conversationReads.conversationId, conversationReads.userId],
+      set: { markedUnread: true, updatedAt: sql`CURRENT_TIMESTAMP` },
+    });
+}
+
+export async function clearMarkedUnread(conversationId: string, userId: string) {
+  await db
+    .update(conversationReads)
+    .set({ markedUnread: false })
+    .where(and(
+      eq(conversationReads.conversationId, conversationId),
+      eq(conversationReads.userId, userId),
+      eq(conversationReads.markedUnread, true)
+    ));
 }
 
 export async function totalUnread(conversationIds: string[], userId: string) {

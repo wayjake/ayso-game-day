@@ -35,7 +35,7 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Messages - BenchTalk" }];
 }
 
-type Filter = "all" | "needs-reply" | "unread" | "email";
+type Filter = "all" | "unread" | "email";
 
 export default function MessagesLayout({ loaderData }: Route.ComponentProps) {
   const { team, conversations, unmatchedCount } = loaderData;
@@ -49,13 +49,12 @@ export default function MessagesLayout({ loaderData }: Route.ComponentProps) {
   const paneOpen = openId !== null || location.pathname.endsWith("/messages/channels/new");
 
   const filterParam = searchParams.get("filter");
-  const filter: Filter = filterParam === "needs-reply" || filterParam === "unread" || filterParam === "email" ? filterParam : "all";
-  const needsReplyCount = conversations.filter((c) => c.needsReply).length;
+  // needs-reply: old links from before unread replaced it
+  const filter: Filter = filterParam === "unread" || filterParam === "needs-reply" ? "unread" : filterParam === "email" ? "email" : "all";
   const unreadCount = conversations.filter((c) => c.unread > 0).length;
 
   const q = query.trim().toLowerCase();
   const shown = conversations.filter((c) => {
-    if (filter === "needs-reply" && !c.needsReply) return false;
     if (filter === "unread" && c.unread === 0 && c.id !== openId) return false;
     if (filter === "email" && !c.emailOnly) return false;
     return !q || `${c.title} ${c.subtitle}`.toLowerCase().includes(q);
@@ -63,8 +62,7 @@ export default function MessagesLayout({ loaderData }: Route.ComponentProps) {
 
   const filters: { value: Filter; label: string; desktopOnly?: boolean }[] = [
     { value: "all", label: "All" },
-    { value: "needs-reply", label: `Needs reply${needsReplyCount ? ` · ${needsReplyCount}` : ""}` },
-    { value: "unread", label: `Unread${unreadCount ? ` · ${unreadCount}` : ""}`, desktopOnly: true },
+    { value: "unread", label: `Unread${unreadCount ? ` · ${unreadCount}` : ""}` },
     { value: "email", label: "Email only", desktopOnly: true },
   ];
   // Keep the filter when moving between threads
@@ -102,7 +100,7 @@ export default function MessagesLayout({ loaderData }: Route.ComponentProps) {
               </span>
             </div>
           </header>
-          <MessagesTabs teamCode={team.code} needsReply={needsReplyCount} className="lg:mb-3" />
+          <MessagesTabs teamCode={team.code} unread={unreadCount} className="lg:mb-3" />
 
           <div className="relative mb-3 hidden lg:block">
             <label htmlFor="conversation-search" className="sr-only">Search conversations</label>
