@@ -9,12 +9,15 @@ import {
   Bell,
   CalendarCheck,
   CalendarPlus,
+  Coins,
   Camera,
   ChatsCircle,
   Check,
   ClipboardText,
   EnvelopeSimple,
+  HandHeart,
   Key,
+  ListChecks,
   Lock,
   MapPin,
   Megaphone,
@@ -31,11 +34,11 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "BenchTalk - Calm on the sideline" },
+    { title: "BenchTalk - Coaching is the fun part" },
     {
       name: "description",
       content:
-        "The schedule, RSVPs and every message with your team's families in one place. Free for volunteer coaches.",
+        "Schedule, RSVPs, family messages and team fees in one place, so your time goes to coaching. Free for volunteer coaches.",
     },
   ];
 }
@@ -82,23 +85,22 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <div>
             <p className="text-sm font-semibold text-coral-ink">For volunteer coaches</p>
             <h1 className="mt-3 font-display text-5xl font-bold leading-[0.95] tracking-tight sm:text-6xl xl:text-7xl">
-              Calm on the sideline.
+              Coaching is the fun part. The admin isn't.
             </h1>
             <p className="mt-5 max-w-xl text-lg text-muted">
-              Your schedule, your RSVPs and every message with your families in one place. Post a practice, see who's
-              coming, and answer a parent from your phone, whether they use the app or only read email.
+              Schedule, RSVPs, family messages and team fees in one place. You get your evenings back.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href={startHref} className={buttonClass({ size: "lg" })}>
                 {isLoggedIn ? "Go to your team" : "Start free"}
                 <ArrowRight size={18} weight="bold" />
               </a>
-              <a href="#messages" className={buttonClass({ variant: "secondary", size: "lg" })}>
-                See messages
+              <a href="#schedule" className={buttonClass({ variant: "secondary", size: "lg" })}>
+                See how it works
               </a>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
-              {["Free to use", "No passwords for families", "Works with families who only use email"].map((item) => (
+              {["Free to use", "No app to download", "Reaches families who only use email"].map((item) => (
                 <li key={item} className="flex items-center gap-1.5">
                   <Check size={16} weight="bold" className="text-ink" />
                   {item}
@@ -116,17 +118,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className={cx(container, "grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16")}>
           <div>
             <p className="text-sm font-semibold text-coral-ink">Why we built it</p>
-            <h2 className="mt-2 font-display text-4xl font-bold tracking-tight sm:text-5xl">Coaching is the easy part</h2>
+            <h2 className="mt-2 font-display text-4xl font-bold tracking-tight sm:text-5xl">Less chasing. More coaching.</h2>
           </div>
-          <div className="space-y-4 text-lg text-muted">
+          <div className="text-lg text-muted lg:self-end">
             <p>
-              The hard part is everything around it. A group text with forty parents. An email nobody answered. "What
-              time is practice?" at nine on a school night, and a field change that half the team never saw.
-            </p>
-            <p>
-              BenchTalk puts the schedule, the RSVPs and every conversation with your families in one calm place. You
-              know who's coming, families know where to be, and nothing a parent asks gets lost. It's built for the
-              volunteers who give their weekends to the game.
+              No more forty-parent group texts, unanswered emails or field changes half the team missed. One place for
+              all of it, built for volunteers who give up their weekends.
             </p>
           </div>
         </div>
@@ -139,18 +136,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <SectionLabel>Schedule and RSVPs</SectionLabel>
             <h2 className="mt-2 font-display text-4xl font-bold tracking-tight sm:text-5xl">Everyone knows where to be</h2>
             <p className="mt-3 max-w-xl text-lg text-muted">
-              Games and practices in one schedule your families can see on their phones, with an answer from every
-              family before you get to the field.
+              Families see every game and practice on their phone. You know who's coming before you get to the field.
             </p>
             <ul className="mt-8 space-y-5">
-              <Point icon={<Repeat size={20} />} title="Set up the season once">
-                Add a game, or a weekly practice for the whole season. Move or cancel one without touching the rest.
+              <Point icon={<Repeat size={20} />} title="Set the season up once">
+                Add a weekly practice for the whole season in one go. Move or cancel one and the rest stay put.
               </Point>
-              <Point icon={<CalendarCheck size={20} />} title="Yes, no or maybe in one tap">
-                Families answer for each kid. You can answer for a family that tells you at the field.
+              <Point icon={<CalendarCheck size={20} />} title="Know your numbers">
+                Families answer yes, no or maybe for each kid in one tap. Nudge only the ones who haven't.
               </Point>
-              <Point icon={<Bell size={20} />} title="Remind only who hasn't answered">
-                One tap nudges the families still missing, and leaves everyone else alone.
+              <Point icon={<Bell size={20} />} title="Changes reach everyone">
+                Move a practice and every family sees the new time next to the old one. Their calendars update too.
               </Point>
             </ul>
           </div>
@@ -163,20 +159,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className={cx(container, "grid items-center gap-12 lg:grid-cols-2 lg:gap-16")}>
           <div>
             <SectionLabel>Messages</SectionLabel>
-            <h2 className="mt-2 font-display text-4xl font-bold tracking-tight sm:text-5xl">Talk to families without the group text</h2>
+            <h2 className="mt-2 font-display text-4xl font-bold tracking-tight sm:text-5xl">Drop the group text</h2>
             <p className="mt-3 max-w-xl text-lg text-muted">
-              A team chat for everyone, and one-to-one messages between a family and any coach or team manager.
-              Every thread says who can see it.
+              A team chat for everyone and a private thread with each family. Every message reaches them, on the app or by email.
             </p>
             <ul className="mt-8 space-y-5">
-              <Point icon={<Lock size={20} />} title="One-to-one means one-to-one">
-                A message between a parent and a coach is theirs alone. Nobody else on the staff can read it, the head coach included.
+              <Point icon={<Lock size={20} />} title="Private means private">
+                A message between a family and a coach stays between them. Not even the head coach can read it.
               </Point>
-              <Point icon={<EnvelopeSimple size={20} />} title="Families on email still get it">
-                Not everyone will join an app. They get your message by email, and their reply lands back in the thread.
+              <Point icon={<EnvelopeSimple size={20} />} title="Reach every family">
+                Families who never join get your message by email. Their replies land back in the thread.
               </Point>
               <Point icon={<ChatsCircle size={20} />} title="Nothing slips">
-                Threads waiting on you are marked "Needs reply" until you answer or mark them done.
+                Anything waiting on you is marked "Needs reply" until it's handled.
               </Point>
             </ul>
           </div>
@@ -191,18 +186,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <SectionLabel>Announcements</SectionLabel>
             <h2 className="mt-2 font-display text-4xl font-bold tracking-tight sm:text-5xl">Send it once. Know who saw it.</h2>
             <p className="mt-3 max-w-xl text-lg text-muted">
-              Picture day, snack schedule, the tournament form. Email every family under your name and see where each
-              one stands.
+              Email every family under your name. See who opened it, who replied and who still hasn't.
             </p>
             <ul className="mt-8 space-y-5">
               <Point icon={<PaperPlaneTilt size={20} />} title="Ask for what you need">
-                Just let them know, ask for a "Got it", or ask for a reply.
+                A heads-up, a "Got it" or a reply. Pick one and BenchTalk tracks it.
               </Point>
-              <Point icon={<ClipboardText size={20} />} title="A tracker for every family">
-                Delivered, opened, replied or bounced, so you know who to follow up with.
+              <Point icon={<ClipboardText size={20} />} title="Follow up with the right families">
+                See who it reached, who opened it and who answered. Remind only the ones still waiting.
               </Point>
               <Point icon={<Megaphone size={20} />} title="In the team chat too">
-                Send it to everyone and it's also posted in the team chat, with replies, even emailed ones, under it. Send it to a few families and it stays private.
+                An announcement to everyone also posts in the team chat. Replies land under it, even ones sent by email.
               </Point>
             </ul>
           </div>
@@ -213,25 +207,34 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* Everything else */}
       <section className="border-t border-line bg-surface py-16 sm:py-24">
         <div className={container}>
-          <h2 className="max-w-2xl font-display text-4xl font-bold tracking-tight sm:text-5xl">Everything else a volunteer coach needs</h2>
+          <h2 className="max-w-2xl font-display text-4xl font-bold tracking-tight sm:text-5xl">Everything else, handled</h2>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Feature icon={<Coins size={22} />} title="Collect fees without chasing">
+              Split a ref fee or tournament across families and send each an invoice. Venmo and Zelle payments are matched to the family for you to confirm.
+            </Feature>
+            <Feature icon={<ListChecks size={22} />} title="Forms, checked off">
+              Give families a to-do, like the code of conduct or the uniform fee. See who's done at a glance.
+            </Feature>
+            <Feature icon={<HandHeart size={22} />} title="Snacks and setup, covered">
+              Families sign up for jobs on each game. You see who's bringing what.
+            </Feature>
             <Feature icon={<Key size={22} />} title="No passwords for families">
-              Parents sign in with a link or a 6-digit code from their email, and see their own kids' teams.
+              Families sign in with a link or code from their email. Nothing to remember or reset.
             </Feature>
-            <Feature icon={<Bell size={22} />} title="Notifications on their phone">
-              Families add BenchTalk to their Home Screen and get a notification for new messages and schedule changes.
+            <Feature icon={<Bell size={22} />} title="On their phone, right away">
+              Families add BenchTalk to their Home Screen. New messages and schedule changes reach them instantly.
             </Feature>
-            <Feature icon={<UsersThree size={22} />} title="Bring your assistant coach">
-              Invite them by email. They see every family thread and can manage the schedule with you.
+            <Feature icon={<UsersThree size={22} />} title="Share the load">
+              Invite your assistant coach or team manager. They help run the team with you.
             </Feature>
             <Feature icon={<ClipboardText size={22} />} title="Lineups and game day">
-              Plan who plays each quarter, keep playing time even, and run subs from a screen made for the sideline.
+              Plan every quarter with even playing time. Run subs from a screen built for the sideline.
             </Feature>
             <Feature icon={<Sparkle size={22} weight="fill" />} title="AI assistant coach" ai>
-              Say who's out today or who should start in goal, and get a lineup that follows fair-play rules.
+              Say who's out today and get a lineup that follows fair-play rules.
             </Feature>
             <Feature icon={<Camera size={22} />} title="Import your roster" ai>
-              Snap a photo of the league roster or upload the file, and the players are added for you.
+              Snap a photo of the league roster. The players are added for you.
             </Feature>
           </div>
         </div>
@@ -242,7 +245,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className={container}>
           <div className="max-w-2xl">
             <h2 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Free to coach. Pay only for AI.</h2>
-            <p className="mt-3 text-lg text-muted">No plans and no subscription. AI is optional and you only pay for what you use.</p>
+            <p className="mt-3 text-lg text-muted">No plans, no subscription. AI is optional, and you pay only for what you use.</p>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -252,17 +255,18 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 <Badge tone="primary">Everyone</Badge>
               </div>
               <div className="mt-4 font-display text-6xl font-bold tracking-tight">Free</div>
-              <p className="mt-1 text-muted">Every schedule, message and game day feature.</p>
+              <p className="mt-1 text-muted">Everything it takes to run the team.</p>
               <ul className="mt-6 grid grid-cols-1 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2">
                 {[
                   "Unlimited teams and families",
                   "Games, practices and RSVPs",
                   "Team chat and family threads",
                   "Email announcements with tracking",
+                  "Team fees, invoices and Venmo or Zelle",
+                  "Family to-dos and job sign-ups",
                   "Notifications for families",
                   "Assistant coach invites",
                   "Lineups and game day mode",
-                  "Printable game cards",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-ink" />
@@ -282,8 +286,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               </div>
               <div className="mt-4 font-display text-4xl font-bold tracking-tight">Pay as you go</div>
               <p className="mt-2 text-muted">
-                Turn AI on when you want it and buy credits as you need them. Each request costs what the AI model costs
-                us through OpenRouter, plus 50%.
+                Buy credits when you want them. Each request costs what the AI model costs us through OpenRouter, plus 50%.
               </p>
               <ul className="mt-6 space-y-2.5 text-sm">
                 {["AI assistant coach (text or voice)", "Roster import from a photo or file", "No subscription or minimum"].map((item) => (
@@ -319,7 +322,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <div>
             <h2 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Ready for the season?</h2>
             <p className="mt-3 max-w-md text-lg text-muted">
-              Add your team and your families' emails, and your first message can go out tonight.
+              Add your team and your families' emails. Your first message can go out tonight.
             </p>
           </div>
           {isLoggedIn ? (
@@ -358,7 +361,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className={cx(container, "flex flex-col gap-6 text-sm sm:flex-row sm:items-center sm:justify-between")}>
           <div>
             <AppMark />
-            <p className="mt-2 text-muted">Schedules, RSVPs and family messages for volunteer coaches.</p>
+            <p className="mt-2 text-muted">Schedules, RSVPs, family messages and team fees for volunteer coaches.</p>
           </div>
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-muted">
             <li><a className="transition hover:text-ink" href="#schedule">Schedule</a></li>
@@ -388,43 +391,39 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 const faqs = [
   {
     question: "Is it really free?",
-    answer:
-      "Yes. The schedule, RSVPs, messages, announcements and game day tools cost nothing. The only paid part is AI, and you only pay if you turn it on.",
+    answer: "Yes. Everything but AI is free, and AI costs nothing unless you turn it on.",
   },
   {
     question: "Do parents have to download an app?",
-    answer:
-      "No. BenchTalk runs in the browser, and families sign in with a link or code from their email. On a phone they can add it to the Home Screen to get notifications.",
+    answer: "No. Families sign in from their email in any browser, and can add it to their Home Screen for notifications.",
   },
   {
     question: "What if a family never signs up?",
-    answer:
-      "They still get your messages and announcements by email. When they reply, it lands in their private thread with you, just like a message from the app.",
+    answer: "They still get your messages and announcements by email. Their replies land in their private thread with you.",
   },
   {
     question: "Who can see my messages?",
-    answer:
-      "The team chat is for the coaches and all families on the app. Direct messages are one-to-one: only that family and that coach or team manager can read them, not the rest of the staff. Every thread says so at the top.",
+    answer: "The team chat is for the staff and every family on the app. A direct message is only for that family and that coach.",
+  },
+  {
+    question: "How do families pay?",
+    answer: "With Venmo or Zelle, straight to you, and BenchTalk keeps track of who's paid. It never touches the money.",
   },
   {
     question: "Can my assistant coach help?",
-    answer:
-      "Yes. Invite them from your team's settings. They're in the team chat and can manage the schedule, roster and games with you. Families can message them directly too, and those messages are private to them.",
+    answer: "Yes. Invite them from your team's settings and they can run the schedule, roster and games with you.",
   },
   {
     question: "Do you still do lineups?",
-    answer:
-      "Yes. Plan each quarter, keep playing time even with the fair-play summary, and run subs from game day mode on your phone.",
+    answer: "Yes. Plan each quarter with even playing time, and run subs from game day mode on your phone.",
   },
   {
     question: "Is this an official AYSO app?",
-    answer:
-      "No. BenchTalk is independent and not affiliated with or endorsed by AYSO or any other league. It's built for volunteer coaches of any youth team.",
+    answer: "No. BenchTalk is independent and isn't affiliated with or endorsed by AYSO or any other league.",
   },
   {
     question: "How do AI credits work?",
-    answer:
-      "You buy credits up front and each AI request uses some. We charge what the AI model costs us through OpenRouter, plus 50% to run the service. No subscription and no minimum.",
+    answer: "You buy credits up front and each AI request uses some. It costs what the model costs us through OpenRouter, plus 50%, with no subscription or minimum.",
   },
 ];
 

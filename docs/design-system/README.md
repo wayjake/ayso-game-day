@@ -26,6 +26,7 @@ BenchTalk sounds like a good volunteer coach: warm, organized and brief. Never c
 - An empty state says what is missing and offers the next step: "No upcoming games" with a "Schedule game" button.
 - Use numerals for anything on the field: "Everyone plays 3 of 4", "Q3", "9v9".
 - When something fails, say what happened and what to do next, in the same calm voice.
+- Marketing pages lead with impact: what the coach gets back first, then the feature that does it ("Collect fees without chasing", not "Invoices"). No block of text runs longer than two sentences. The landing page's headline is "Coaching is the fun part. The admin isn't."; "Calm on the sideline." stays the brand tagline.
 
 ## Words that changed with the name
 
