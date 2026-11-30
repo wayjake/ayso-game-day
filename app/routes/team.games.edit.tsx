@@ -6,7 +6,7 @@ import { db, games } from "~/db";
 import { eq, and, sql } from "drizzle-orm";
 import { GameFormFields, readGameForm } from "~/components/GameFormFields";
 import { gameNotesText, parseGameNotes, serializeGameNotes } from "~/utils/game-notes";
-import { getTeamEvent, notifyFamilies, postScheduleNotice } from "~/utils/schedule.server";
+import { getTeamEvent, noticeFor, notifyFamilies, postScheduleNotice } from "~/utils/schedule.server";
 import { recordChanges, snapshotOf } from "~/utils/event-changes.server";
 import { changeSentence } from "~/utils/event-changes";
 import { getParentUserIds } from "~/utils/family.server";
@@ -91,7 +91,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       body: sentence ?? `${summary} Tap for the details.`,
       tag: `game-${game.id}`,
     }, [parsed.values.gameDate]);
-    await postScheduleNotice(team.id, user, title, sentence ?? summary);
+    await postScheduleNotice(team.id, user, sentence ?? summary, noticeFor("changed", after, { before: was }));
   }
 
   return redirect(`${teamPath(team)}/games`);

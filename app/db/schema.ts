@@ -480,6 +480,9 @@ export const messages = sqliteTable('messages', {
   // body, so replies under it, reactions' and announcements' references and
   // email reply matching (emailMessageId) still work.
   deletedAt: text('deleted_at'),
+  // A schedule notice in the team chat: the event as it was then, shown as a
+  // card (utils/event-notice.ts). Null on every other message.
+  eventNotice: text('event_notice'),
   createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (t) => [
   index('messages_conversation_idx').on(t.conversationId, t.id),

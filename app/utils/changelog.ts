@@ -13,6 +13,15 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "Schedule notices show the event",
+    summary: "A cancelled or changed game or practice in the team chat now comes with a card for the event.",
+    changes: [
+      { kind: "improved", text: "Under each schedule notice in the team chat is a card for the game or practice: crossed out when it's cancelled, marked Back on when it's restored, and for a change, the old time, place or arrival time crossed out next to the new one. Tap it to open the event." },
+      { kind: "improved", text: "Coaches: cancelling or restoring a practice posts just your message in the team chat. The notification title isn't repeated there." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "Schedule notices in the team chat",
     summary: "When you notify families about a changed, cancelled or restored game or practice, it's posted in the team chat too.",
     changes: [

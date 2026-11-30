@@ -21,6 +21,7 @@ import { alertJobGivenBack, getJob, getSignup, jobsByEvent, releaseSpot, takeSpo
 import { FamilyEventJobs } from "~/components/EventJobs";
 import { changeMarksFor } from "~/utils/event-changes.server";
 import type { ChangeMarks } from "~/utils/event-changes";
+import { Now, Was } from "~/components/EventNoticeCard";
 import { getTournaments } from "~/utils/tournaments.server";
 import { tournamentDates } from "~/utils/tournaments";
 import { Alert, Badge, Card, DateTile, EmptyState, HomeAwayBadge, PlayerAvatar, buttonClass, cx } from "~/components/ui";
@@ -563,24 +564,5 @@ function FamilyRsvps({
         </div>
       )}
     </div>
-  );
-}
-
-// A notified change on a card: the old value crossed out, the new one highlighted
-function Was({ children }: { children: React.ReactNode }) {
-  return (
-    <s className="text-subtle decoration-1">
-      <span className="sr-only">was </span>
-      {children}
-    </s>
-  );
-}
-
-function Now({ children }: { children: React.ReactNode }) {
-  return (
-    <mark className="break-words rounded bg-warning-soft px-1 font-semibold text-ink">
-      <span className="sr-only">now </span>
-      {children}
-    </mark>
   );
 }

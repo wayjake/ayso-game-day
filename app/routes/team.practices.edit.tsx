@@ -9,7 +9,7 @@ import { GameDatePicker } from "~/components/GameDateTimePickers";
 import { PracticeDetailFields, readPracticeDetails } from "~/components/PracticeFormFields";
 import { deletePractices } from "~/utils/practices.server";
 import { describePractice } from "~/utils/schedule";
-import { getEvents, notifyFamilies, postScheduleNotice } from "~/utils/schedule.server";
+import { getEvents, getTeamEvent, noticeFor, notifyFamilies, postScheduleNotice } from "~/utils/schedule.server";
 import { getParentUserIds } from "~/utils/family.server";
 import { usersWithPush } from "~/utils/messages.server";
 import { Alert, Badge, Button, Card, Page, PageHeader, buttonClass, cx, hintClass, inputClass, labelClass } from "~/components/ui";
@@ -116,7 +116,12 @@ export async function action({ request, params }: Route.ActionArgs) {
       },
         // A whole series runs on past any guest's last day, so only regular families hear about it
         applyToSeries ? [] : [practiceDate]);
-      await postScheduleNotice(team.id, user, title, sentence ?? summary);
+      await postScheduleNotice(
+        team.id,
+        user,
+        sentence ?? summary,
+        noticeFor("changed", now, { before: was ? snapshotOf(was) : null, laterInSeries: applyToSeries ? affected.length - 1 : 0 })
+      );
     }
     return redirect(scheduleUrl);
   }
@@ -134,7 +139,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     await db.update(practices).set({ status, updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(practices.id, practice.id));
     if (notify) {
       await notifyFamilies(team.id, { title, body, tag: `practice-${practice.id}` }, [practice.practiceDate]);
-      await postScheduleNotice(team.id, user, title, body);
+      const event = await getTeamEvent(team.id, "practice", practice.id);
+      await postScheduleNotice(team.id, user, body, noticeFor(intent === "cancel" ? "cancelled" : "restored", event));
     }
     return redirect(scheduleUrl);
   }

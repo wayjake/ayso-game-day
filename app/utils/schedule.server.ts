@@ -2,6 +2,8 @@ import { currentPlayer, parentsForDates } from "~/utils/guests.server";
 import { db, games, practices, rsvps, players, teams, tournaments } from "~/db";
 import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { RsvpStatus, ScheduleEvent } from "~/utils/schedule";
+import type { EventNotice, EventNoticeKind } from "~/utils/event-notice";
+import type { EventSnapshot } from "~/utils/event-changes";
 import { arriveTime, resolveArrive } from "~/utils/arrival";
 import { getParentUserIds } from "~/utils/family.server";
 import { sendPush } from "~/utils/push.server";
@@ -217,15 +219,35 @@ export async function notifyFamilies(teamId: string, payload: { title: string; b
 }
 
 // A schedule notice staff chose to send (a change, a cancel, a restore) also
-// goes in the team chat from them, so it's on record where everyone talks.
-// No chat push (notifyFamilies already sent one), and it doesn't mark the
-// chat read for them.
+// goes in the team chat from them, so it's on record where everyone talks:
+// the message alone (the push title isn't repeated), with a card for the event
+// when there is one. No chat push (notifyFamilies already sent one), and it
+// doesn't mark the chat read for them.
 export async function postScheduleNotice(
   teamId: string,
   sender: { id: string; name: string | null; email: string },
-  title: string,
-  body: string
+  body: string,
+  eventNotice: EventNotice | null
 ) {
   const conversation = await getOrCreateTeamConversation(teamId);
-  await postMessage(conversation, sender, `${title}\n${body}`, { notice: true });
+  await postMessage(conversation, sender, body, { notice: true, eventNotice });
+}
+
+/** The event card for a notice: what families see about it, as it is now */
+export function noticeFor(
+  kind: EventNoticeKind,
+  event: ScheduleEvent | null | undefined,
+  { before = null, laterInSeries = 0 }: { before?: EventSnapshot | null; laterInSeries?: number } = {}
+): EventNotice | null {
+  if (!event) return null;
+  return {
+    kind,
+    eventType: event.type,
+    eventId: event.id,
+    title: event.type === "game" ? event.title : null,
+    homeAway: event.type === "game" ? event.homeAway : null,
+    before: kind === "changed" ? before : null,
+    after: { date: event.date, start: event.time, end: event.endTime, location: event.location, arriveBy: event.arriveBy },
+    laterInSeries,
+  };
 }
