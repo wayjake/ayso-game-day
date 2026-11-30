@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { data } from "react-router";
 import { getUser } from "~/utils/auth.server";
 import { AppMark } from "~/components/AppMark";
-import { Badge, Card, buttonClass, cx, inputClass, labelClass } from "~/components/ui";
+import { Badge, Card, DateTile, buttonClass, cx, inputClass, labelClass } from "~/components/ui";
 import {
   ArrowRight,
   Bell,
@@ -41,6 +41,8 @@ export function meta({}: Route.MetaArgs) {
 }
 
 const container = "mx-auto w-full max-w-7xl px-safe";
+// A marketing mock-up: the raised card from the design guide (Card), not an app card
+const mockCard = "rounded-2xl bg-surface shadow-raised";
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { isLoggedIn } = loaderData;
@@ -98,7 +100,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
               {["Free to use", "No passwords for families", "Works with families who only use email"].map((item) => (
                 <li key={item} className="flex items-center gap-1.5">
-                  <Check size={16} weight="bold" className="text-coral-ink" />
+                  <Check size={16} weight="bold" className="text-ink" />
                   {item}
                 </li>
               ))}
@@ -211,7 +213,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* Everything else */}
       <section className="border-t border-line bg-surface py-16 sm:py-24">
         <div className={container}>
-          <h2 className="max-w-2xl font-display text-4xl font-bold tracking-tight">Everything else a volunteer coach needs</h2>
+          <h2 className="max-w-2xl font-display text-4xl font-bold tracking-tight sm:text-5xl">Everything else a volunteer coach needs</h2>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Feature icon={<Key size={22} />} title="No passwords for families">
               Parents sign in with a link or a 6-digit code from their email, and see their own kids' teams.
@@ -244,7 +246,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <div className="flex flex-col rounded-2xl bg-surface p-6 shadow-raised ring-2 ring-primary sm:p-8">
+            <div className="flex flex-col rounded-2xl bg-surface p-6 ring-2 ring-primary sm:p-8">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-lg font-semibold">Coaching</h3>
                 <Badge tone="primary">Everyone</Badge>
@@ -263,17 +265,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   "Printable game cards",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-primary" />
+                    <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-ink" />
                     {item}
                   </li>
                 ))}
               </ul>
               <a href={startHref} className={buttonClass({ size: "lg", className: "mt-8 self-start" })}>
-                {isLoggedIn ? "Go to your team" : "Create free account"}
+                {isLoggedIn ? "Go to your team" : "Start free"}
               </a>
             </div>
 
-            <div className="flex flex-col rounded-2xl bg-canvas p-6 ring-1 ring-line sm:p-8">
+            <div className="flex flex-col rounded-2xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-lg font-semibold">AI features</h3>
                 <Badge>Optional</Badge>
@@ -286,7 +288,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <ul className="mt-6 space-y-2.5 text-sm">
                 {["AI assistant coach (text or voice)", "Roster import from a photo or file", "No subscription or minimum"].map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <Sparkle size={16} weight="fill" className="mt-0.5 shrink-0 text-primary" />
+                    <Sparkle size={16} className="mt-0.5 shrink-0 text-ink" />
                     {item}
                   </li>
                 ))}
@@ -315,7 +317,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section id="cta" className="border-t border-line py-16 sm:py-20">
         <div className={cx(container, "grid items-center gap-10 md:grid-cols-2")}>
           <div>
-            <h2 className="font-display text-4xl font-bold tracking-tight">Ready for the season?</h2>
+            <h2 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Ready for the season?</h2>
             <p className="mt-3 max-w-md text-lg text-muted">
               Add your team and your families' emails, and your first message can go out tonight.
             </p>
@@ -345,7 +347,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   </select>
                 </div>
               </div>
-              <button type="submit" className={buttonClass({ size: "lg", className: "w-full" })}>Create free account</button>
+              <button type="submit" className={buttonClass({ size: "lg", className: "w-full" })}>Start free</button>
             </form>
           )}
         </div>
@@ -454,7 +456,7 @@ function Feature({ icon, title, ai = false, children }: { icon: ReactNode; title
         )}
       </div>
       <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-      <p className="mt-1.5 text-sm text-muted">{children}</p>
+      <p className="mt-1.5 text-muted">{children}</p>
     </Card>
   );
 }
@@ -462,27 +464,19 @@ function Feature({ icon, title, ai = false, children }: { icon: ReactNode; title
 // ---------------------------------------------------------------------------
 // Static previews of the app's screens, with sample data
 
-function DateBlock({ month, day }: { month: string; day: string }) {
-  return (
-    <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-surface-2 py-1 ring-1 ring-line">
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{month}</span>
-      <span className="font-display text-xl font-bold leading-none tabular">{day}</span>
-    </div>
-  );
-}
-
-function Bubble({ from, mine = false, children }: { from: string; mine?: boolean; children: ReactNode }) {
+function Bubble({ from, mine = false, meta, children }: { from: string; mine?: boolean; meta?: string; children: ReactNode }) {
   return (
     <div className={cx("flex flex-col", mine ? "items-end" : "items-start")}>
       <span className="mb-1 px-1 text-xs font-semibold text-muted">{from}</span>
       <p
         className={cx(
-          "max-w-[85%] rounded-2xl px-4 py-2.5 text-[15px] leading-snug",
-          mine ? "bg-primary text-white" : "bg-surface text-ink ring-1 ring-line"
+          "max-w-[75%] rounded-2xl px-4 py-2.5 text-base",
+          mine ? "bg-primary text-on-primary" : "bg-surface text-ink ring-1 ring-line/70"
         )}
       >
         {children}
       </p>
+      {meta && <span className="mt-1 px-1 text-xs text-muted">{meta}</span>}
     </div>
   );
 }
@@ -492,10 +486,9 @@ function HeroPreview() {
   return (
     <div className="relative mx-auto w-full max-w-md lg:max-w-none" role="img" aria-label="A practice with RSVP counts, and a private message thread between a family and their coach">
       <div aria-hidden className="absolute -right-3 -bottom-3 left-8 top-10 rotate-2 rounded-2xl bg-coral sm:-right-5 sm:-bottom-5" />
-      <div aria-hidden className="absolute -top-4 -left-4 size-16 rounded-full bg-coral-soft" />
-      <Card className="relative overflow-hidden shadow-overlay">
+      <div className={cx(mockCard, "relative overflow-hidden")}>
         <div className="flex items-center gap-3 border-b border-line p-4 sm:p-5">
-          <DateBlock month="Thu" day="14" />
+          <DateTile iso="2027-03-11" kind="practice" />
           <div className="min-w-0 flex-1">
             <div className="font-semibold">Practice</div>
             <div className="flex items-center gap-1 truncate text-sm text-muted">
@@ -516,29 +509,29 @@ function HeroPreview() {
         <div className="bg-canvas p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <div className="font-semibold">Patel family</div>
-              <div className="text-xs text-muted">Sofia · private: only you and this family</div>
+              <div className="font-semibold">Priya Patel</div>
+              <div className="text-xs text-muted">Sofia's family · private: only you and this family</div>
             </div>
             <Lock size={16} className="text-muted" aria-hidden />
           </div>
           <div className="space-y-3">
             <Bubble from="Priya Patel">Sofia has a dentist appointment Thursday. Is it OK if she gets there at 5:30?</Bubble>
-            <Bubble from="Coach Jake" mine>No problem. We scrimmage from 5:30, so she won't miss the fun part.</Bubble>
+            <Bubble from="Coach Jake" mine meta="Push sent">No problem. We scrimmage from 5:30, so she won't miss the fun part.</Bubble>
           </div>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }
 
 function SchedulePreview({ className }: { className?: string }) {
   const events = [
-    { month: "Tue", day: "12", title: "Practice", detail: "5:00 PM · Field 3", yes: 12, waiting: 0 },
-    { month: "Thu", day: "14", title: "Practice", detail: "5:00 PM · Field 3", yes: 11, waiting: 2, moved: true },
-    { month: "Sat", day: "16", title: "vs Rockets", detail: "9:00 AM · Field 4B", yes: 9, waiting: 4 },
+    { iso: "2027-03-09", kind: "practice" as const, title: "Practice", detail: "Tue 5:00 PM · Field 3", yes: 12, waiting: 0 },
+    { iso: "2027-03-11", kind: "practice" as const, title: "Practice", detail: "Thu 5:00 PM · Field 3", yes: 11, waiting: 2, moved: true },
+    { iso: "2027-03-13", kind: "game" as const, title: "vs Rockets", detail: "Sat 9:00 AM · Field 4B", yes: 9, waiting: 4 },
   ];
   return (
-    <Card className={cx("mx-auto w-full max-w-md p-5 shadow-overlay sm:p-6", className)} role="img" aria-label="Example schedule with RSVP counts">
+    <div className={cx(mockCard, "mx-auto w-full max-w-md p-5 sm:p-6", className)} role="img" aria-label="Example schedule with RSVP counts">
       <div className="flex items-center justify-between">
         <h3 className="text-base font-semibold">This week</h3>
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
@@ -548,54 +541,57 @@ function SchedulePreview({ className }: { className?: string }) {
       </div>
       <ul className="mt-4 divide-y divide-line">
         {events.map((e) => (
-          <li key={e.day} className="flex items-center gap-3 py-3">
-            <DateBlock month={e.month} day={e.day} />
+          <li key={e.iso} className="flex items-center gap-3 py-3">
+            <DateTile iso={e.iso} kind={e.kind} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{e.title}</div>
               <div className="truncate text-sm text-muted">{e.detail}</div>
-              {e.moved && <div className="mt-1 text-xs font-semibold text-primary">Moved to Field 3 · families notified</div>}
+              {e.moved && <Badge tone="primary" className="mt-1">Moved · families told</Badge>}
             </div>
             <div className="flex flex-col items-end gap-1">
               <Badge tone="success"><Check size={12} weight="bold" />{e.yes} yes</Badge>
-              {e.waiting > 0 && <span className="text-xs font-semibold text-warning">Remind {e.waiting}</span>}
+              {e.waiting > 0 && <Badge tone="warning">{e.waiting} waiting</Badge>}
             </div>
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }
 
 function InboxPreview() {
   const rows = [
-    { name: "Team chat", detail: "Coaches and all families on the app", last: "Coach Jake: Bring a white shirt Saturday.", icon: <UsersThree size={18} /> },
-    { name: "Chen family", detail: "Lily · private", last: "Can Lily ride with the Riveras?", needsReply: true },
-    { name: "Okafor family", detail: "Liam · by email, not on the app yet", last: "Thanks, we'll be there at 8:30.", email: true },
-    { name: "Patel family", detail: "Sofia · private", last: "You: No problem. We scrimmage from 5:30." },
+    { name: "Team chat", detail: "Coaches and all families on the app", last: "Coach Jake: Bring a white shirt Saturday.", time: "9:14 AM", icon: <UsersThree size={20} /> },
+    { name: "Wei Chen", detail: "Lily's family · private", last: "Can Lily ride with the Riveras?", time: "8:52 AM", needsReply: true },
+    { name: "Ada Okafor", detail: "Liam's family · by email, not on the app yet", last: "Thanks, we'll be there at 8:30.", time: "Mon", icon: <EnvelopeSimple size={20} /> },
+    { name: "Priya Patel", detail: "Sofia's family · private", last: "You: No problem. We scrimmage from 5:30.", time: "Sun" },
   ];
   return (
-    <Card className="mx-auto w-full max-w-md overflow-hidden shadow-overlay" role="img" aria-label="Example message list with a team chat and family threads">
+    <div className={cx(mockCard, "mx-auto w-full max-w-md overflow-hidden")} role="img" aria-label="Example message list with a team chat and family threads">
       <div className="border-b border-line px-5 py-4">
         <h3 className="text-base font-semibold">Messages</h3>
       </div>
       <ul className="divide-y divide-line">
         {rows.map((r) => (
           <li key={r.name} className="flex items-start gap-3 px-5 py-3.5">
-            <span className={cx("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", r.icon ? "bg-primary-soft text-primary" : "bg-coral-soft text-coral-ink")}>
-              {r.icon ?? (r.email ? <EnvelopeSimple size={18} /> : <span className="text-sm font-semibold">{r.name[0]}</span>)}
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+              {r.icon ?? <span className="text-sm font-semibold">{r.name[0]}</span>}
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-semibold">{r.name}</span>
-                {r.needsReply && <Badge tone="warning">Needs reply</Badge>}
+                <span className="shrink-0 text-xs text-muted">{r.time}</span>
               </div>
               <div className="truncate text-xs text-muted">{r.detail}</div>
-              <div className="mt-1 truncate text-sm">{r.last}</div>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-sm text-muted">{r.last}</span>
+                {r.needsReply && <Badge tone="warning">Needs reply</Badge>}
+              </div>
             </div>
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }
 
@@ -607,7 +603,7 @@ function AnnouncementPreview({ className }: { className?: string }) {
     { name: "Nguyen family", state: "Bounced", tone: "danger" as const },
   ];
   return (
-    <Card className={cx("mx-auto w-full max-w-md p-5 shadow-overlay sm:p-6", className)} role="img" aria-label="Example announcement tracker">
+    <div className={cx(mockCard, "mx-auto w-full max-w-md p-5 sm:p-6", className)} role="img" aria-label="Example announcement tracker">
       <div className="text-xs font-semibold text-muted">Announcement · ask for "Got it"</div>
       <h3 className="mt-1 text-base font-semibold">Picture day is Saturday at 8:15</h3>
       <div className="mt-4 flex flex-wrap gap-1.5">
@@ -615,12 +611,12 @@ function AnnouncementPreview({ className }: { className?: string }) {
           <span
             key={label}
             className={cx(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ring-1",
-              i === 0 ? "bg-ink text-white ring-ink" : "bg-surface text-ink ring-line-strong"
+              "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ring-1",
+              i === 0 ? "bg-ink text-on-primary ring-ink" : "bg-surface text-ink ring-line-strong"
             )}
           >
             {label}
-            <span className={cx("tabular", i === 0 ? "text-white/70" : "text-muted")}>{count}</span>
+            <span className={cx("tabular", i === 0 ? "text-on-primary" : "text-muted")}>{count}</span>
           </span>
         ))}
       </div>
@@ -635,6 +631,6 @@ function AnnouncementPreview({ className }: { className?: string }) {
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }

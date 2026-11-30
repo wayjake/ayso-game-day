@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "A tidier home page",
+    summary: "The home page now looks like the app you sign in to.",
+    changes: [
+      { kind: "improved", text: "The examples on the home page match the app: games in plum and practices in teal, messages and the inbox as they really look, and easier-to-read text." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "Schedule notices show the event",
     summary: "A cancelled or changed game or practice in the team chat now comes with a card for the event.",
     changes: [
