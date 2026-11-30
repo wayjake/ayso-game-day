@@ -205,6 +205,7 @@ export default function FamilyThread({ loaderData }: Route.ComponentProps) {
         meId={me}
         receipts={receipts}
         canDelete={kind === "direct"}
+        eventHref={() => "/family"}
         emptyText={
           group
             ? "No messages yet. Only the people in this group see what's written here."

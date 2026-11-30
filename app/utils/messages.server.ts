@@ -32,6 +32,7 @@ import { teamPath } from "~/utils/team-path";
 import { publishConversation } from "~/utils/realtime.server";
 import { coachFromAddress, familyDeliveryAddress, sendEmail, textToHtml, escapeHtml } from "~/utils/email.server";
 import { emailColors } from "~/utils/email-colors";
+import { parseEventNotice, serializeEventNotice, type EventNotice } from "~/utils/event-notice";
 
 // Three kinds of conversation per team:
 //   team   - every staff member and every linked parent
@@ -859,6 +860,8 @@ export type ThreadMessage = {
   emailedTo: string | null; // A coach message that was also emailed
   fullEmail: string | null; // The whole email when the reply was trimmed
   announcement: { id: string; subject: string; ask: "none" | "ack" | "reply" } | null;
+  /** A schedule notice's event card */
+  eventNotice: EventNotice | null;
   parentId: string | null;
   /** Its sender deleted it: shown as a placeholder, kept only while replies hang under it */
   deleted: boolean;
@@ -913,6 +916,7 @@ async function loadMessages(conversationId: string, viewerId: string, where: Ret
       emailedTo: messages.emailedTo,
       parentId: messages.parentId,
       deletedAt: messages.deletedAt,
+      eventNotice: messages.eventNotice,
       name: users.name,
       email: users.email,
     })
@@ -965,6 +969,7 @@ async function loadMessages(conversationId: string, viewerId: string, where: Ret
       emailedTo: deleted ? null : r.emailedTo,
       fullEmail: !deleted && full && full !== r.body.trim() ? full : null,
       announcement: r.announcementId ? announcementById.get(r.announcementId) ?? null : null,
+      eventNotice: deleted ? null : parseEventNotice(r.eventNotice),
       parentId: r.parentId,
       deleted,
       reactions: deleted ? [] : reactions.get(r.id) ?? [],
@@ -1207,6 +1212,8 @@ export async function postMessage(
      * (they haven't seen what's above it; their own message never counts as unread)
      */
     notice?: boolean;
+    /** A notice's event card (utils/event-notice.ts) */
+    eventNotice?: EventNotice | null;
   } = {}
 ) {
   const text = body.trim().slice(0, MAX_MESSAGE_LENGTH);
@@ -1231,7 +1238,13 @@ export async function postMessage(
 
   const [message] = await db
     .insert(messages)
-    .values({ conversationId: conversation.id, senderId: sender.id, body: text, parentId: rootId })
+    .values({
+      conversationId: conversation.id,
+      senderId: sender.id,
+      body: text,
+      parentId: rootId,
+      eventNotice: options.eventNotice ? serializeEventNotice(options.eventNotice) : null,
+    })
     .returning();
   await db
     .update(conversations)

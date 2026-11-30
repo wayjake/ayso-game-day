@@ -239,6 +239,13 @@
       "when": 1795992259781,
       "tag": "0033_payment_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796066438639,
+      "tag": "0034_message_event_notice",
+      "breakpoints": true
     }
   ]
 }

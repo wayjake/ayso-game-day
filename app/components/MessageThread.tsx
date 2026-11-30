@@ -8,6 +8,8 @@ import { isId } from "~/utils/ids";
 import { Badge, Button, cx } from "~/components/ui";
 import { Sheet, SheetTitle } from "~/components/Sheet";
 import { StaffBadge } from "~/components/StaffBadge";
+import { EventNoticeCard } from "~/components/EventNoticeCard";
+import type { EventNotice } from "~/utils/event-notice";
 import type { StaffRole } from "~/utils/team-roles";
 import { typingLabel, useConversationRealtime, type RealtimeConfig, type Typist, type TypingWhere } from "~/hooks/useConversationRealtime";
 
@@ -43,6 +45,7 @@ export type ThreadMessageView = {
   emailedTo?: string | null;
   fullEmail?: string | null;
   announcement?: { id: string; subject: string; ask: "none" | "ack" | "reply" } | null;
+  eventNotice?: EventNotice | null;
   reactions?: ReactionView[];
   thread?: { count: number; lastAt: string; names: string[] } | null;
   /** Deleted by its sender: a placeholder, still holding the replies under it */
@@ -80,6 +83,7 @@ export function MessageThread({
   postNote = null,
   acks,
   ackHref,
+  eventHref,
   receipts = null,
   canDelete = false,
 }: {
@@ -94,6 +98,8 @@ export function MessageThread({
   acks?: Record<string, AckSummaryView>;
   /** Staff: the announcement's tracker */
   ackHref?: (announcementId: string) => string;
+  /** Where a schedule notice's event card opens */
+  eventHref?: (notice: EventNotice) => string | null;
   /** Shown instead of the composer when nobody can write here any more */
   readOnly?: string | null;
   /** Shown instead of the main composer when you can't start a message but can still reply and react ("Only staff post") */
@@ -187,6 +193,7 @@ export function MessageThread({
             canReply={!readOnly}
             acks={acks}
             ackHref={ackHref}
+            eventHref={eventHref}
             receipts={receipts}
           />
         )}
@@ -231,6 +238,7 @@ export function MessageThread({
           readOnly={readOnly}
           acks={acks}
           ackHref={ackHref}
+          eventHref={eventHref}
         />
       )}
     </div>
@@ -249,10 +257,12 @@ function ThreadPanel({
   readOnly,
   acks,
   ackHref,
+  eventHref,
   canDelete,
 }: {
   acks?: Record<string, AckSummaryView>;
   ackHref?: (announcementId: string) => string;
+  eventHref?: (notice: EventNotice) => string | null;
   canDelete: boolean;
   root: ThreadMessageView;
   replies: ThreadMessageView[];
@@ -314,7 +324,7 @@ function ThreadPanel({
 
       <div ref={scroller} className="flex-1 overflow-y-auto overscroll-contain">
         <div className={cx("mx-auto w-full px-safe pb-4", widthClass)}>
-          <MessageList messages={[root]} meId={meId} showEmailDetails={showEmailDetails} acks={acks} ackHref={ackHref} canDelete={canDelete} />
+          <MessageList messages={[root]} meId={meId} showEmailDetails={showEmailDetails} acks={acks} ackHref={ackHref} eventHref={eventHref} canDelete={canDelete} />
           <div className="my-3 flex items-center gap-3 text-xs font-semibold text-subtle">
             <span className="h-px flex-1 bg-line" />
             {replies.length === 0 ? "No replies yet" : replies.length === 1 ? "1 reply" : `${replies.length} replies`}
@@ -353,9 +363,11 @@ function MessageList({
   after,
   acks,
   ackHref,
+  eventHref,
   receipts = null,
   canDelete = false,
 }: {
+  eventHref?: (notice: EventNotice) => string | null;
   receipts?: ReadReceipts | null;
   /** Offer Delete on your own messages */
   canDelete?: boolean;
@@ -494,6 +506,7 @@ function MessageList({
                     </ackFetcher.Form>
                   )}
                 </div>
+                {m.eventNotice && <EventNoticeCard notice={m.eventNotice} href={eventHref?.(m.eventNotice)} align={mine ? "end" : "start"} />}
                 {acks?.[m.id] && ackHref && <AckLine summary={acks[m.id]} href={ackHref(acks[m.id].announcementId)} />}
 
                 {isSelected && (
