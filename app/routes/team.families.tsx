@@ -1,3 +1,4 @@
+import { linkingContact } from "~/utils/access-filters.server";
 import { currentPlayer } from "~/utils/guests.server";
 import type { Route } from "./+types/team.families";
 import { useState } from "react";
@@ -7,7 +8,7 @@ import { getStaffRoles, removeFromStaff, requireTeamAccess, requireTeamOwner, se
 import { StaffBadge } from "~/components/StaffBadge";
 import { STAFF_ROLES, parseStaffRole, staffRoleLabel } from "~/utils/team-roles";
 import { db, contacts, players } from "~/db";
-import { and, eq, isNotNull, notInArray } from "drizzle-orm";
+import { and, eq, isNotNull, notInArray, sql } from "drizzle-orm";
 import { inviteFamily, listFamilies, type Family } from "~/utils/parent-invites.server";
 import { isEmailConfigured } from "~/utils/email.server";
 import { formatMessageTime, todayISO } from "~/utils/dates";
@@ -21,6 +22,7 @@ import { FamilyContext, familyStatusBadge as statusBadge } from "~/components/Fa
 import { Alert, Badge, Button, Card, EmptyState, Page, PageHeader, buttonClass, cx, inputClass } from "~/components/ui";
 import { AddressBook, ChatCircleDots, Check, Copy, EnvelopeSimple, PaperPlaneTilt, PencilSimple, Plus, X } from "@phosphor-icons/react";
 import { teamPath } from "~/utils/team-path";
+import { teamWords } from "~/utils/team-words";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -43,7 +45,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const withEmail = await db
     .selectDistinct({ id: contacts.playerId })
     .from(contacts)
-    .where(and(eq(contacts.teamId, teamId), isNotNull(contacts.playerId)));
+    // Only contacts that can be invited: an email, and the kind's (an adult player's own)
+    .where(and(eq(contacts.teamId, teamId), isNotNull(contacts.playerId), sql`trim(${contacts.email}) <> ''`, linkingContact()));
   const ids = withEmail.map((r) => r.id!).filter(Boolean);
   const missing = await db
     .select({ id: players.id, name: players.name })
@@ -139,8 +142,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   return data({ outcomes });
 }
 
-export function meta({}: Route.MetaArgs) {
-  return [{ title: "Families - BenchTalk" }];
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: `${loaderData?.team.kind === "adult" ? "Players" : "Families"} - BenchTalk` }];
 }
 
 
@@ -179,26 +182,35 @@ export default function Families({ loaderData, actionData }: Route.ComponentProp
       : null;
   const invitingAll = navigation.state === "submitting" && navigation.formData?.get("_action") === "inviteAll";
   const toInvite = families.filter((f) => needsInvite(f, isOwner)).length;
+  // Adult teams: one row per player, who's invited as themselves, and edited on Edit player
+  const adult = team.kind === "adult";
+  const w = teamWords(team.kind);
+  const editPlayer = (playerId: string) => `${base}/roster/player/${playerId}/edit`;
+  const addHref = adult ? `${base}/roster/new-player` : `${base}/families/edit`;
   const joined = households.filter(householdOnApp).length;
   const outcomes = actionData && "outcomes" in actionData ? actionData.outcomes : [];
 
   return (
     <Page>
       <PageHeader
-        title="Families"
-        description={`${joined} of ${households.length} families are on the app. Parents RSVP their kids to games and practices and get team messages.`}
+        title={w.Families}
+        description={
+          adult
+            ? `${joined} of ${households.length} players are on the app. Players RSVP to games and practices and get team messages.`
+            : `${joined} of ${households.length} families are on the app. Parents RSVP their kids to games and practices and get team messages.`
+        }
         actions={
           <>
-            <Link to={`${base}/families/edit`} className={buttonClass({ variant: "secondary" })}>
+            <Link to={addHref} className={buttonClass({ variant: "secondary" })}>
               <Plus size={18} weight="bold" />
-              Add family
+              Add {w.family}
             </Link>
             {toInvite > 0 && (
               <Form method="post">
                 <input type="hidden" name="_action" value="inviteAll" />
                 <Button type="submit" disabled={invitingAll}>
                   <PaperPlaneTilt size={18} />
-                  {invitingAll ? "Inviting…" : `Invite ${toInvite} ${toInvite === 1 ? "parent" : "parents"}`}
+                  {invitingAll ? "Inviting…" : `Invite ${toInvite} ${adult ? (toInvite === 1 ? "player" : "players") : toInvite === 1 ? "parent" : "parents"}`}
                 </Button>
               </Form>
             )}
@@ -208,7 +220,7 @@ export default function Families({ loaderData, actionData }: Route.ComponentProp
 
       {!emailConfigured && (
         <Alert tone="warning" className="mb-6">
-          Email isn't set up on this server, so invites aren't emailed. Copy each family's link and text it to them.
+          Email isn't set up on this server, so invites aren't emailed. Copy each {w.family}'s link and text it to them.
         </Alert>
       )}
       {actionData && "error" in actionData && <Alert className="mb-6">{actionData.error}</Alert>}
@@ -231,10 +243,10 @@ export default function Families({ loaderData, actionData }: Route.ComponentProp
         <Card>
           <EmptyState
             icon={<AddressBook size={24} />}
-            title="No family emails yet"
-            action={<Link to={`${base}/families/edit`} className={buttonClass()}><Plus size={18} weight="bold" />Add family</Link>}
+            title={adult ? "No player emails yet" : "No family emails yet"}
+            action={<Link to={addHref} className={buttonClass()}><Plus size={18} weight="bold" />Add {w.family}</Link>}
           >
-            Add a parent with an email for each player, then invite them here.
+            {adult ? "Add each player's own email on Edit player, then invite them here." : "Add a parent with an email for each player, then invite them here."}
           </EmptyState>
         </Card>
       ) : (
@@ -256,9 +268,9 @@ export default function Families({ loaderData, actionData }: Route.ComponentProp
                     </Link>
                     {guestTag(parents[0].kids, today)}
                     <Link
-                      to={`${base}/families/edit?email=${encodeURIComponent(parents[0].email)}`}
+                      to={adult && parents[0].kids[0] ? editPlayer(parents[0].kids[0].id) : `${base}/families/edit?email=${encodeURIComponent(parents[0].email)}`}
                       className={buttonClass({ variant: "ghost", size: "sm" })}
-                      aria-label={`Edit ${parents[0].kids.map((k) => k.name).join(" & ")}'s family`}
+                      aria-label={adult ? `Edit ${parents[0].kids[0]?.name ?? "player"}` : `Edit ${parents[0].kids.map((k) => k.name).join(" & ")}'s family`}
                     >
                       <PencilSimple size={16} />
                       Edit
@@ -281,7 +293,7 @@ export default function Families({ loaderData, actionData }: Route.ComponentProp
           <FamilyPanel key={panel.email} panel={panel} teamCode={team.code} me={me} onClose={closePanel} />
         ) : (
           <Card className="sticky top-4 hidden p-6 text-center lg:block">
-            <p className="font-semibold">Pick a family</p>
+            <p className="font-semibold">Pick a {w.family}</p>
             <p className="mt-1 text-sm text-muted">Click a name to see their RSVPs, how they responded to announcements, and your notes.</p>
           </Card>
         )}
@@ -290,12 +302,12 @@ export default function Families({ loaderData, actionData }: Route.ComponentProp
 
       {missing.length > 0 && (
         <Card className="mt-6 p-5">
-          <h2 className="text-base font-semibold">No family email</h2>
-          <p className="mt-1 text-sm text-muted">Add a family with an email to invite them.</p>
+          <h2 className="text-base font-semibold">{adult ? "No email" : "No family email"}</h2>
+          <p className="mt-1 text-sm text-muted">{adult ? "Add their email to invite them." : "Add a family with an email to invite them."}</p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {missing.map((p) => (
               <li key={p.id}>
-                <Link to={`${base}/families/edit?playerId=${p.id}`} className={cx(buttonClass({ variant: "secondary", size: "sm" }))}>
+                <Link to={adult ? editPlayer(p.id) : `${base}/families/edit?playerId=${p.id}`} className={cx(buttonClass({ variant: "secondary", size: "sm" }))}>
                   <Plus size={14} weight="bold" />
                   {p.name}
                 </Link>

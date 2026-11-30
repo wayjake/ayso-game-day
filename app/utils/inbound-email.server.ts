@@ -1,3 +1,4 @@
+import { linkingContact } from "~/utils/access-filters.server";
 import {
   db,
   announcementRecipients,
@@ -197,7 +198,8 @@ async function matchBySender(address: string, subject: string | null, ownerUserI
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
     // Not an archived guest's family: their mail waits in Emails to sort
-    .where(and(sql`lower(trim(${contacts.email})) = ${address}`, eq(players.teamId, contacts.teamId), currentPlayer()));
+    // On an adult team the player's own email only, not their emergency contact
+    .where(and(sql`lower(trim(${contacts.email})) = ${address}`, eq(players.teamId, contacts.teamId), currentPlayer(), linkingContact()));
   let teamIds = teamRows.map((r) => r.teamId);
   if (teamIds.length === 0) return null;
 

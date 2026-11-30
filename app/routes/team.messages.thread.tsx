@@ -1,6 +1,6 @@
 import type { Route } from "./+types/team.messages.thread";
 import { useEffect, useState } from "react";
-import { Link, data, redirect, useFetcher, useLocation, useSearchParams } from "react-router";
+import { Form, Link, data, redirect, useLocation, useSearchParams } from "react-router";
 import { db, guardians, players, users } from "~/db";
 import { and, eq } from "drizzle-orm";
 import { getUser } from "~/utils/auth.server";
@@ -16,7 +16,7 @@ import {
   deleteMessage,
   postMessage,
   toggleReaction,
-  setNeedsReply,
+  markUnread,
 } from "~/utils/messages.server";
 import { familyNotesView, handleNoteAction } from "~/utils/announcements.server";
 import { listFamilies } from "~/utils/parent-invites.server";
@@ -34,7 +34,7 @@ import { channelView, handleChannelAction } from "~/utils/channels.server";
 import { ChannelPanel } from "~/components/ChannelPanel";
 import type { ChannelInfo } from "~/utils/channels";
 import { Button, cx } from "~/components/ui";
-import { ArrowLeft, Check, Info, NotePencil, SidebarSimple, UsersThree } from "@phosphor-icons/react";
+import { ArrowLeft, EnvelopeSimple, Info, NotePencil, SidebarSimple, UsersThree } from "@phosphor-icons/react";
 import { navMotion } from "~/utils/nav-motion";
 import { ackSummaries } from "~/utils/announcements.server";
 import { teamIdFromCode } from "~/utils/team-access.server";
@@ -136,7 +136,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? { channel: conversationChannel(conversation), name: user.name || user.email.split("@")[0] }
       : null,
     conversationId: conversation.id,
-    needsReply: conversation.needsReply,
     familyEmail,
     delivery,
     notes: familyEmail ? await familyNotesView(conversation.teamId, familyEmail) : [],
@@ -164,9 +163,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     return data(grouped, { status: "error" in grouped ? 400 : 200 });
   }
 
-  if (intent === "done" || intent === "undone") {
-    await setNeedsReply(conversation.id, intent === "undone");
-    return data({ ok: true });
+  // Back to the list, since opening the thread would read it again
+  if (intent === "markUnread") {
+    await markUnread(conversation.id, user.id);
+    const filter = new URL(request.url).searchParams.get("filter");
+    return redirect(teamPath(params.teamCode, `messages${filter ? `?filter=${encodeURIComponent(filter)}` : ""}`));
   }
   // An archived channel is read only
   if (!canReply && (intent === "react" || intent === "send")) return data({ error: "This channel is archived" }, { status: 403 });
@@ -196,7 +197,7 @@ export function meta({ data }: Route.MetaArgs) {
 
 export default function CoachThread({ loaderData, params }: Route.ComponentProps) {
   const {
-    me, title, subtitle, kind, messages, thread, realtime, needsReply, familyEmail, delivery, notes, conversationId, context, teamContext, teamId, draft, acks, group,
+    me, title, subtitle, kind, messages, thread, realtime, familyEmail, delivery, notes, conversationId, context, teamContext, teamId, draft, acks, group,
     receipts, channel,
   } = loaderData;
   // The draft is in the box now; drop it from the URL so a reload doesn't bring it back
@@ -211,9 +212,6 @@ export default function CoachThread({ loaderData, params }: Route.ComponentProps
   const [showPeople, setShowPeople] = useState(false);
   const [showDetails, setShowDetails] = useState(true);
   const location = useLocation();
-  const done = useFetcher();
-  const pending = done.formData?.get("_action");
-  const flagged = pending ? pending === "undone" : needsReply;
   const hasDetails = Boolean(context || teamContext || group || channel);
 
   return (
@@ -234,15 +232,16 @@ export default function CoachThread({ loaderData, params }: Route.ComponentProps
               <h1 className="truncate font-semibold leading-tight lg:text-lg">{title}</h1>
               <p className="truncate text-xs text-muted">{subtitle}</p>
             </div>
+            <Form method="post">
+              <input type="hidden" name="_action" value="markUnread" />
+              <Button type="submit" size="sm" variant="ghost" title="Mark unread: keep it in your list as unread until you open it again">
+                <EnvelopeSimple size={16} weight="bold" />
+                <span className="hidden sm:inline">Mark unread</span>
+                <span className="sr-only sm:hidden">Mark unread</span>
+              </Button>
+            </Form>
             {kind === "direct" && (
               <>
-                <done.Form method="post">
-                  <input type="hidden" name="_action" value={flagged ? "done" : "undone"} />
-                  <Button type="submit" size="sm" variant={flagged ? "secondary" : "ghost"} title={flagged ? "Clear from Needs reply" : "Flag as needing a reply"}>
-                    <Check size={16} weight="bold" />
-                    <span className="hidden sm:inline">{flagged ? "Mark done" : "Done"}</span>
-                  </Button>
-                </done.Form>
                 {familyEmail && (
                   // Notes live in the details pane on wide screens
                   <Button

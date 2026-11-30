@@ -37,7 +37,7 @@ A colour does one job. `primary` is never a status, `warning` is never decoratio
 | It means | Chip | Examples |
 | --- | --- | --- |
 | Done or confirmed | `success` on `success-soft` | "12 yes", "Sent", "Paid" |
-| Needs your attention | `warning` on `warning-soft` | "Needs reply", "4 haven't answered", "Overdue" |
+| Needs your attention | `warning` on `warning-soft` | "Reply waiting", "4 haven't answered", "Overdue" |
 | Failed, or taken away | `danger` on `danger-soft` | "Not delivered", "Cancelled", a form error |
 | Settled, nothing to do | `muted` on `surface-2` | "1 maybe", "3 no", "Draft", "Refunded" |
 | The one fact to notice | `primary-ink` on `primary-soft` | "9v9", "Moved", "New time" |

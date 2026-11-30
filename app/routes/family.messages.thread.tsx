@@ -55,7 +55,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const thread = replies ? { root: forFamilies(replies.root), replies: replies.replies.map(forFamilies) } : null;
   // Everything is on screen or summed up under its thread, so all of it counts as read
   await markConversationRead(conversation, user.id);
-  const [team] = await db.select({ name: teams.name }).from(teams).where(eq(teams.id, conversation.teamId)).limit(1);
+  const [team] = await db.select({ name: teams.name, kind: teams.kind }).from(teams).where(eq(teams.id, conversation.teamId)).limit(1);
 
   // A private thread is with one staff member: show who, and their role
   let staff: { name: string; firstName: string; role: StaffRole | null } | null = null;
@@ -73,6 +73,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     receipts: await getReadReceipts(conversation),
     kind: conversation.kind,
     teamName: team?.name ?? "Team",
+    adult: team?.kind === "adult",
     staff,
     group,
     groupTitle: group ? groupTitle(group.name, group.members, user.id) : null,
@@ -137,7 +138,7 @@ export function meta({ data }: Route.MetaArgs) {
 }
 
 export default function FamilyThread({ loaderData }: Route.ComponentProps) {
-  const { me, kind, teamName, staff, canPost, canReply, channel, messages, thread, realtime, acknowledged, group, groupTitle, groupSubtitle, receipts } =
+  const { me, kind, teamName, adult, staff, canPost, canReply, channel, messages, thread, realtime, acknowledged, group, groupTitle, groupSubtitle, receipts } =
     loaderData;
   const direct = kind === "direct" && staff;
   const [showPeople, setShowPeople] = useState(false);
@@ -159,7 +160,7 @@ export default function FamilyThread({ loaderData }: Route.ComponentProps) {
                 ? `${teamName} · ${channel.topic ?? channel.summary}`
                 : direct
                 ? `${teamName} · private: only you and ${staff.firstName}`
-                : `${teamName} · every family and coach can see this`}
+                : `${teamName} · ${adult ? "every player and coach" : "every family and coach"} can see this`}
           </p>
         </div>
         {group && (

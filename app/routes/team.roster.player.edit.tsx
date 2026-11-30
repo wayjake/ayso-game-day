@@ -15,6 +15,9 @@ import { teamPath } from "~/utils/team-path";
 import { GuestFields, readGuestFields } from "~/components/GuestFields";
 import { defaultGuestUntil, guestStatus, parseGuestForm, shortDay } from "~/utils/guests";
 import { addDays, formatGameDate, todayISO } from "~/utils/dates";
+import { AdultPlayerFields } from "~/components/AdultPlayerFields";
+import { parseAdultContacts, readAdultContactsForm, type AdultContactsField } from "~/utils/player-contacts";
+import { emailTakenError, getAdultContacts, saveAdultContacts } from "~/utils/player-contacts.server";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -65,6 +68,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     positions: availablePositions,
     today,
     suggestedGuestUntil: defaultGuestUntil(today),
+    // Adult teams edit the player's own email and emergency contact here
+    adultContacts: team.kind === "adult" ? await getAdultContacts(player.id) : null,
   });
 }
 
@@ -121,6 +126,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const guest = parseGuestForm(readGuestFields(formData), todayISO(), existingPlayer.guestUntil);
   if ("error" in guest) return data({ error: guest.error }, { status: 400 });
+
+  const contactsResult = team.kind === "adult" ? parseAdultContacts(readAdultContactsForm(formData)) : null;
+  if (contactsResult && "error" in contactsResult) return data({ error: contactsResult.error, field: contactsResult.field }, { status: 400 });
+  if (contactsResult) {
+    const taken = await emailTakenError(teamId, contactsResult.values.email, playerId);
+    if (taken) return data({ error: taken, field: "email" as const }, { status: 400 });
+  }
   
   try {
     let profilePicturePath = existingPlayer.profilePicture;
@@ -154,7 +166,9 @@ export async function action({ request, params }: Route.ActionArgs) {
         guestUntil: guest.guestUntil,
       })
       .where(eq(players.id, playerId));
-    
+    // A new email moves sign-in to it at once: access is read from the contact
+    if (contactsResult) await saveAdultContacts(teamId, playerId, name.trim(), contactsResult.values);
+
     return redirect(`${teamPath(params.teamCode)}/roster`);
   } catch (error) {
     console.error("Error updating player:", error);
@@ -173,7 +187,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function EditPlayer({ loaderData, actionData }: Route.ComponentProps) {
-  const { team, player, positions, today, suggestedGuestUntil } = loaderData;
+  const { team, player, positions, today, suggestedGuestUntil, adultContacts } = loaderData;
+  const invalid = (actionData as { field?: AdultContactsField } | undefined)?.field ?? null;
   const status = guestStatus(player.guestUntil, today);
   const error = actionData?.error;
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
@@ -246,6 +261,8 @@ export default function EditPlayer({ loaderData, actionData }: Route.ComponentPr
               no longer sees the team. To bring them back, pick a new last day or untick Guest player, then save and invite the family again.
             </Alert>
           )}
+
+          {adultContacts && <AdultPlayerFields defaults={adultContacts} invalid={invalid} />}
 
           <GuestFields defaultGuestUntil={player.guestUntil} suggested={suggestedGuestUntil} />
           {status === "guest" && (

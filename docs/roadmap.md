@@ -85,6 +85,7 @@ Coaches choose the kind of team when they start one. Adult teams work end to end
   3. **Team details:** name, format, season. Youth teams also see age group, plus league region and team number under "League details (optional)". Adult teams see division (optional) instead.
 - **New team** (`/dashboard/teams/new`) asks the same team kind question with the same cards.
 - **Add player and Edit player, on an adult team:** name, the player's email, phone, jersey number and positions. The email is stored as the player's `self` contact. There is no family section. Emergency contacts stay optional, under "Emergency contact". Fans come later (Decision 7).
+- **Done 2026-11-30 (step 2):** Add player and Edit player on an adult team take the player's email and phone (their `self` contact) and one emergency contact (`AdultPlayerFields`, rules in `utils/player-contacts.ts`, pure and tested; saved by `player-contacts.server.ts`). Two players on a team can't share an email ("Each player needs their own email"), and the emergency contact can't use the player's. Billing's `teamFamilies`, jobs' `teamFamilies` and tasks' `siblingIds` make each adult player their own family, so neither a shared emergency contact nor a parent account left from a youth season merges two players. `/todo` and inbound email match only contacts the kind counts (an adult player's emergency contact isn't them). Checked on a copy of prod with one team switched to adult.
 - **Families becomes Players** on adult teams: the same list, one row per player, with invite and resend.
 - **Roster import** (AI and MCP) asks for the team kind and maps a single email column to `self` on adult teams.
 - **Settings** shows the team kind and a Change link (Phase 3).
@@ -102,6 +103,8 @@ Coaches choose the kind of team when they start one. Adult teams work end to end
 - Tasks lose "once per family" (it means nothing there), and job and invoice wording use the player's name.
 - Guests work as now: `guestUntil` applies to the player's own access.
 - Finances doesn't change. Accounts were always per player.
+
+- **Done 2026-11-30 (step 3):** on adult teams the Families tab and page are **Players** (one row per player, Add player and Edit go to the player's own pages, "Invite 3 players"); the family schedule says "You" where it names a kid (`playerLabel` in `team-words.ts`, `Kid.teamKind` from `getKids`) and "You're on Thursday Old Boys"; To do says "from you"; team chat says "every player and coach"; Settings hides Your family on adult teams (and its actions refuse them). The invite email reads "Alex added you to Thursday Old Boys" and `/join` "Join Thursday Old Boys". `/join` won't link a different signed-in account on an adult team (it would grant nothing): it says to log out and refuses on the server. Still youth words on adult teams, for later sweeps: announcements, Finances and invoices (`{family}`), tasks, jobs pages, guest text, the family panel, pushes. The ratchet in `team-words-guard.test.ts` tracks components.
 
 **Words, built once for both kinds**
 

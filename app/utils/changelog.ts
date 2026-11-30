@@ -13,6 +13,15 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "Unread instead of Needs reply",
+    summary: "A family's message shows as unread until you open it, not as something you have to answer.",
+    changes: [
+      { kind: "improved", text: "Coaches: Messages no longer flags threads \"Needs reply\". New messages are unread until you open them, so a thumbs up doesn't wait on an answer. The Inbox tab and the team overview count unread conversations." },
+      { kind: "new", text: "Coaches: Mark unread, at the top of any conversation, keeps it unread in your list until you open it again. Nobody else sees it, and the family's message still shows as read." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "One parent on the app is enough",
     summary: "A family counts as on the app once any of its parents is.",
     changes: [

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { andNames, possessive, teamKindOf, teamWords } from "./team-words.ts";
+import { playerLabel as _pl } from "./team-words.ts";
 
 test("youth teams talk about families and kids", () => {
   const w = teamWords("youth");
@@ -59,4 +60,10 @@ test("names and possessives", () => {
   assert.equal(andNames([" ", ""]), "");
   assert.equal(possessive("Ava"), "Ava's");
   assert.equal(possessive("Chris"), "Chris'");
+});
+
+test("a player on your own list", () => {
+  assert.equal(_pl("youth", "Ava Smith"), "Ava");
+  assert.equal(_pl(null, "Ava Smith"), "Ava");
+  assert.equal(_pl("adult", "Ava Smith"), "You");
 });

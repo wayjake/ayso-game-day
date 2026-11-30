@@ -13,6 +13,9 @@ import { teamPath } from "~/utils/team-path";
 import { GuestFields, readGuestFields } from "~/components/GuestFields";
 import { defaultGuestUntil, parseGuestForm } from "~/utils/guests";
 import { todayISO } from "~/utils/dates";
+import { AdultPlayerFields } from "~/components/AdultPlayerFields";
+import { parseAdultContacts, readAdultContactsForm, type AdultContactsField } from "~/utils/player-contacts";
+import { emailTakenError, saveAdultContacts } from "~/utils/player-contacts.server";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -84,7 +87,16 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const guest = parseGuestForm(readGuestFields(formData), todayISO());
   if ("error" in guest) return data({ error: guest.error }, { status: 400 });
-  
+
+  // Adult teams: the player's own email and an emergency contact, no family
+  const adult = team.kind === "adult";
+  const contactsResult = adult ? parseAdultContacts(readAdultContactsForm(formData)) : null;
+  if (contactsResult && "error" in contactsResult) return data({ error: contactsResult.error, field: contactsResult.field }, { status: 400 });
+  if (contactsResult) {
+    const taken = await emailTakenError(teamId, contactsResult.values.email);
+    if (taken) return data({ error: taken, field: "email" as const }, { status: 400 });
+  }
+
   try {
     // Create player with UploadThing URL if provided
     const [newPlayer] = await db.insert(players).values({
@@ -96,9 +108,10 @@ export async function action({ request, params }: Route.ActionArgs) {
       profilePicture: profilePictureUrl || null,
       guestUntil: guest.guestUntil,
     }).returning({ id: players.id });
-    
-    // A guest is usually added to invite their family straight away
-    return redirect(guest.guestUntil ? `${teamPath(params.teamCode)}/families/edit?playerId=${newPlayer.id}` : `${teamPath(params.teamCode)}/roster`);
+    if (contactsResult) await saveAdultContacts(teamId, newPlayer.id, name.trim(), contactsResult.values);
+
+    // A youth guest is usually added to invite their family straight away
+    return redirect(guest.guestUntil && !adult ? `${teamPath(params.teamCode)}/families/edit?playerId=${newPlayer.id}` : `${teamPath(params.teamCode)}/roster`);
   } catch (error) {
     console.error("Error creating player:", error);
     return data(
@@ -118,6 +131,8 @@ export function meta({}: Route.MetaArgs) {
 export default function NewPlayer({ loaderData, actionData }: Route.ComponentProps) {
   const { team, positions, suggestedGuestUntil } = loaderData;
   const error = actionData?.error;
+  const invalid = (actionData as { field?: AdultContactsField } | undefined)?.field ?? null;
+  const adult = team.kind === "adult";
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   
@@ -173,6 +188,8 @@ export default function NewPlayer({ loaderData, actionData }: Route.ComponentPro
               />
             </div>
           </div>
+
+          {adult && <AdultPlayerFields invalid={invalid} />}
 
           <GuestFields defaultGuestUntil={null} suggested={suggestedGuestUntil} />
 
@@ -281,7 +298,7 @@ export default function NewPlayer({ loaderData, actionData }: Route.ComponentPro
           <h3 className="text-sm font-semibold">Roster tips</h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm">
             <li>Add every player at the start of the season so game planning is easier.</li>
-            <li>Use notes for things like parent contacts or medical considerations.</li>
+            <li>{adult ? "Use notes for things like injuries or medical considerations." : "Use notes for things like parent contacts or medical considerations."}</li>
             <li>Preferred positions help the rotation engine build fair lineups.</li>
             <li>You can edit a player any time from the roster page.</li>
           </ul>

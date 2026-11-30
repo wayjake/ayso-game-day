@@ -21,9 +21,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   });
 }
 
-// One per team, with the kids' photos from the parent's own links
+// One per youth team, with the kids' photos from the parent's own links. Adult
+// teams have no parents to add: the player is the person signed in.
 async function householdsFor(userId: string, kids: Awaited<ReturnType<typeof requireParent>>["kids"]) {
-  const teams = [...new Map(kids.map((k) => [k.teamId, { teamId: k.teamId, teamName: k.teamName }])).values()];
+  const teams = [...new Map(kids.filter((k) => k.teamKind !== "adult").map((k) => [k.teamId, { teamId: k.teamId, teamName: k.teamName }])).values()];
   const byId = new Map(kids.map((k) => [k.playerId, k]));
   return (await familyHouseholds(userId, teams)).map((h) => ({
     ...h,
@@ -35,7 +36,8 @@ async function householdsFor(userId: string, kids: Awaited<ReturnType<typeof req
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const { user, teamIds } = await requireParent(request);
+  const { user, kids } = await requireParent(request);
+  const teamIds = kids.filter((k) => k.teamKind !== "adult").map((k) => k.teamId);
   const formData = await request.formData();
   // Your family: add, invite or remove a parent or guardian on one of your teams
   const household = String(formData.get("_action") ?? "");

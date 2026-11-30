@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, data, useLocation, useParams } from "react-route
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess } from "~/utils/team-access.server";
 import { listAnnouncements } from "~/utils/announcements.server";
-import { countNeedsReply } from "~/utils/messages.server";
+import { countUnreadConversations } from "~/utils/messages.server";
 import { formatMessageTime } from "~/utils/dates";
 import { MessagesTabs } from "~/components/MessagesTabs";
 import { Badge, Card, EmptyState, buttonClass, cx } from "~/components/ui";
@@ -22,8 +22,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   const teamId = (await teamIdFromCode(params.teamCode));
   const { team } = await requireTeamAccess(teamId, user.id);
-  const [items, needsReply] = await Promise.all([listAnnouncements(teamId), countNeedsReply(teamId, user.id)]);
-  return data({ team: { id: team.id, code: team.code, name: team.name }, items, needsReply });
+  const [items, unread] = await Promise.all([listAnnouncements(teamId), countUnreadConversations(teamId, user.id)]);
+  return data({ team: { id: team.id, code: team.code, name: team.name }, items, unread });
 }
 
 export function meta({}: Route.MetaArgs) {
@@ -33,7 +33,7 @@ export function meta({}: Route.MetaArgs) {
 const askLabel = { none: "Just sharing", ack: "Asked for “Got it”", reply: "Asked for a reply" } as const;
 
 export default function AnnouncementsLayout({ loaderData }: Route.ComponentProps) {
-  const { team, items, needsReply } = loaderData;
+  const { team, items, unread } = loaderData;
   const base = teamPath(team);
   const params = useParams();
   const { pathname } = useLocation();
@@ -59,7 +59,7 @@ export default function AnnouncementsLayout({ loaderData }: Route.ComponentProps
               <span className="max-lg:hidden">Announcement</span>
             </Link>
           </header>
-          <MessagesTabs teamCode={team.code} needsReply={needsReply} className="lg:mb-0" />
+          <MessagesTabs teamCode={team.code} unread={unread} className="lg:mb-0" />
         </div>
 
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">

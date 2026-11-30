@@ -1,3 +1,4 @@
+import { linkingContact } from "~/utils/access-filters.server";
 // Expenses, who shares them, and invoices. The rules are pure in ledger.ts;
 // this file reads and writes the share and invoice tables, and posts through
 // postTxnIn so every ledger write still goes through the same checks.
@@ -439,18 +440,25 @@ function familyName(names: string[]) {
   return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
 }
 
-// Players grouped by shared contact emails and parent accounts; each staff member is their own
+// Players grouped by shared contact emails and parent accounts; each staff
+// member is their own. On an adult team each player is their own family too
+// (roadmap Phase 2), so a shared emergency contact or a parent account left
+// over from a youth season never merges two players' invoices.
 export async function teamFamilies(reader: Reader, teamId: string): Promise<Family[]> {
   const roster = await reader.select({ id: players.id, name: players.name }).from(players).where(eq(players.teamId, teamId)).orderBy(asc(players.name));
+  const [team] = await reader.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  const adult = team?.kind === "adult";
   const emails = await reader
     .select({ playerId: contacts.playerId, email: sql<string>`lower(trim(${contacts.email}))` })
     .from(contacts)
     .where(and(eq(contacts.teamId, teamId), isNotNull(contacts.playerId)));
   const parents = await reader.select({ playerId: guardians.playerId, userId: guardians.userId }).from(guardians).where(eq(guardians.teamId, teamId));
-  const links = [
-    ...emails.filter((e) => e.email).map((e) => ({ playerId: e.playerId!, key: `email:${e.email}` })),
-    ...parents.map((p) => ({ playerId: p.playerId, key: `user:${p.userId}` })),
-  ];
+  const links = adult
+    ? []
+    : [
+        ...emails.filter((e) => e.email).map((e) => ({ playerId: e.playerId!, key: `email:${e.email}` })),
+        ...parents.map((p) => ({ playerId: p.playerId, key: `user:${p.userId}` })),
+      ];
   const nameOf = new Map(roster.map((p) => [p.id, p.name]));
   const groups = groupFamilies(roster.map((p) => p.id), links);
   const staff = await getTeamStaff(teamId);
@@ -743,13 +751,14 @@ export async function invoicePreview(teamId: string): Promise<{ drafts: PreviewD
   return { drafts, totalCents: sumCents(drafts.map((d) => d.totalCents)), nextNumber: Number(last?.n ?? 0) + 1 };
 }
 
-// Parents' and guardians' emails on a family's kids, not emergency contacts
+// Parents' and guardians' emails on a family's kids, not emergency contacts;
+// on an adult team, the player's own email (linkingContact)
 export async function familyEmails(teamId: string, playerIds: string[]) {
   if (playerIds.length === 0) return [];
   const rows = await db
     .selectDistinct({ email: sql<string>`lower(trim(${contacts.email}))` })
     .from(contacts)
-    .where(and(eq(contacts.teamId, teamId), inArray(contacts.playerId, playerIds), sql`coalesce(${contacts.relationship}, '') != 'emergency'`));
+    .where(and(eq(contacts.teamId, teamId), inArray(contacts.playerId, playerIds), sql`coalesce(${contacts.relationship}, '') != 'emergency'`, linkingContact()));
   return rows.map((r) => r.email).filter(Boolean);
 }
 

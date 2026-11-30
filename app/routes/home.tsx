@@ -171,7 +171,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 Families who never join get your message by email. Their replies land back in the thread.
               </Point>
               <Point icon={<ChatsCircle size={20} />} title="Nothing slips">
-                Anything waiting on you is marked "Needs reply" until it's handled.
+                New messages stay unread until you open them. Mark one unread to come back to it later.
               </Point>
             </ul>
           </div>
@@ -562,7 +562,7 @@ function SchedulePreview({ className }: { className?: string }) {
 function InboxPreview() {
   const rows = [
     { name: "Team chat", detail: "Coaches and all families on the app", last: "Coach Jake: Bring a white shirt Saturday.", time: "9:14 AM", icon: <UsersThree size={20} /> },
-    { name: "Wei Chen", detail: "Lily's family · private", last: "Can Lily ride with the Riveras?", time: "8:52 AM", needsReply: true },
+    { name: "Wei Chen", detail: "Lily's family · private", last: "Can Lily ride with the Riveras?", time: "8:52 AM", unread: 1 },
     { name: "Ada Okafor", detail: "Liam's family · by email, not on the app yet", last: "Thanks, we'll be there at 8:30.", time: "Mon", icon: <EnvelopeSimple size={20} /> },
     { name: "Priya Patel", detail: "Sofia's family · private", last: "You: No problem. We scrimmage from 5:30.", time: "Sun" },
   ];
@@ -579,13 +579,18 @@ function InboxPreview() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-semibold">{r.name}</span>
+                <span className={cx("truncate", r.unread ? "font-bold" : "font-semibold")}>{r.name}</span>
                 <span className="shrink-0 text-xs text-muted">{r.time}</span>
               </div>
               <div className="truncate text-xs text-muted">{r.detail}</div>
               <div className="mt-1 flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-sm text-muted">{r.last}</span>
-                {r.needsReply && <Badge tone="warning">Needs reply</Badge>}
+                <span className={cx("min-w-0 flex-1 truncate text-sm", r.unread ? "text-ink" : "text-muted")}>{r.last}</span>
+                {r.unread && (
+                  <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white tabular">
+                    {r.unread}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                )}
               </div>
             </div>
           </li>

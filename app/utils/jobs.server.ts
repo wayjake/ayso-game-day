@@ -21,6 +21,10 @@ export async function teamFamilies(teamIds: string[]) {
   const byPlayer = new Map<string, TeamFamily>();
   if (teamIds.length === 0) return byPlayer;
   const roster = await db.select({ id: players.id, name: players.name, teamId: players.teamId }).from(players).where(inArray(players.teamId, teamIds));
+  // On an adult team each player is their own family (roadmap Phase 2)
+  const kindOf = new Map(
+    (await db.select({ id: teams.id, kind: teams.kind }).from(teams).where(inArray(teams.id, teamIds))).map((t) => [t.id, t.kind]),
+  );
   const emails = await db
     .select({ playerId: contacts.playerId, email: sql<string>`lower(trim(${contacts.email}))` })
     .from(contacts)
@@ -33,10 +37,11 @@ export async function teamFamilies(teamIds: string[]) {
   }
   for (const p of roster) {
     const mine = emailsOf.get(p.id) ?? new Set<string>();
+    const kind = kindOf.get(p.teamId) ?? "youth";
     const kids = roster
-      .filter((o) => o.id === p.id || (o.teamId === p.teamId && [...(emailsOf.get(o.id) ?? [])].some((e) => mine.has(e))))
+      .filter((o) => o.id === p.id || (kind === "youth" && o.teamId === p.teamId && [...(emailsOf.get(o.id) ?? [])].some((e) => mine.has(e))))
       .sort((a, b) => a.name.localeCompare(b.name));
-    byPlayer.set(p.id, { key: kids.map((k) => k.id).sort().join(","), label: familyLabel(kids.map((k) => firstName(k.name))), playerIds: kids.map((k) => k.id) });
+    byPlayer.set(p.id, { key: kids.map((k) => k.id).sort().join(","), label: familyLabel(kids.map((k) => firstName(k.name)), kind), playerIds: kids.map((k) => k.id) });
   }
   return byPlayer;
 }

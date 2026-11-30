@@ -1,3 +1,4 @@
+import { andNames, firstName, playerLabel, type TeamKind } from "~/utils/team-words";
 import { clipEvents, clipTournaments, cutoffsByTeam, shortDay, withinCutoff } from "~/utils/guests";
 import type { Route } from "./+types/family._index";
 import { teamPath } from "~/utils/team-path";
@@ -121,7 +122,7 @@ type LoaderData = Route.ComponentProps["loaderData"];
 
 // Taking an open spot on a volunteer job, or giving back your own. Only your
 // kids' teams, only upcoming events that aren't cancelled.
-async function jobAction(intent: "volunteer" | "giveBack", formData: FormData, userId: string, kids: { playerId: string; teamId: string; guestUntil: string | null }[]) {
+async function jobAction(intent: "volunteer" | "giveBack", formData: FormData, userId: string, kids: { playerId: string; teamId: string; guestUntil: string | null; teamKind: TeamKind }[]) {
   // Only events the family can see: a guest family's stop at the guest's last day
   const upcoming = async (teamId: string, job: { eventType: "game" | "practice"; eventId: string }) => {
     const event = await getTeamEvent(teamId, job.eventType, job.eventId);
@@ -137,7 +138,8 @@ async function jobAction(intent: "volunteer" | "giveBack", formData: FormData, u
     const family = (await teamFamilies([kid.teamId])).get(kid.playerId);
     if (!family) return data({ error: "You can't sign up for that one." }, { status: 400 });
     const ok = await takeSpot(job, { family, playerId: kid.playerId }, userId, "app");
-    return ok ? data({ ok: true }) : data({ error: "Someone just took the last spot, or your family's already on it." }, { status: 409 });
+    const taken = kid.teamKind === "adult" ? "you're already on it" : "your family's already on it";
+    return ok ? data({ ok: true }) : data({ error: `Someone just took the last spot, or ${taken}.` }, { status: 409 });
   }
 
   const found = await getSignup(parseId(formData.get("signupId")));
@@ -159,6 +161,14 @@ function summarizeMoney(teams: FamilyTeamMoney[]) {
   return { owed, pending: teams.reduce((a, t) => a + t.pending.length, 0) };
 }
 
+// "You're linked to Ava & Leo." for kids; "You're on Thursday Old Boys." where
+// the person signed in is the player (adult teams); both when it's some of each
+function welcomeLine(kids: { name: string; teamName: string; teamKind: TeamKind }[]) {
+  const linked = [...new Set(kids.filter((k) => k.teamKind !== "adult").map((k) => firstName(k.name)))];
+  const onTeams = [...new Set(kids.filter((k) => k.teamKind === "adult").map((k) => k.teamName))];
+  return [linked.length ? `You're linked to ${andNames(linked)}.` : "", onTeams.length ? `You're on ${andNames(onTeams)}.` : ""].filter(Boolean).join(" ");
+}
+
 export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
   const { kids, events, answers, today, firstName, suggestPush, openTasks, money, shares, jobs, myPlayerIds, tournaments, changes, guestTeams } = loaderData;
   // A tournament card sits above its first day's events; one already under way, at the top
@@ -173,7 +183,7 @@ export default function FamilySchedule({ loaderData }: Route.ComponentProps) {
     <div className="pt-6 sm:pt-8">
       {params.get("welcome") && (
         <Alert tone="success" className="mb-5">
-          Welcome{firstName ? `, ${firstName}` : ""}! You're linked to {kids.map((k) => k.name.split(" ")[0]).join(" & ")}. Tap Going or Can't go on each event so the coaches can plan.
+          Welcome{firstName ? `, ${firstName}` : ""}! {welcomeLine(kids)} Tap Going or Can't go on each event so the coaches can plan.
         </Alert>
       )}
 
@@ -492,7 +502,7 @@ function FamilyRsvps({
             return (
               <li key={kid.playerId} className="flex min-w-0 items-center gap-2 text-sm">
                 <PlayerAvatar player={kid} size="sm" />
-                <span className="font-semibold">{kid.name.split(" ")[0]}</span>
+                <span className="font-semibold">{playerLabel(kid.teamKind, kid.name)}</span>
                 <Badge tone={tone}>
                   <Icon size={12} weight="bold" aria-hidden />
                   {RSVP_LABELS[answer.status]}
@@ -509,7 +519,7 @@ function FamilyRsvps({
             setChanging(true);
           }}
           aria-expanded={false}
-          aria-label={`Change RSVP for ${kids.map((k) => k.name.split(" ")[0]).join(" & ")}`}
+          aria-label={`Change RSVP for ${andNames(kids.map((k) => playerLabel(k.teamKind, k.name)))}`}
           className={buttonClass({ size: "sm", variant: "secondary" })}
         >
           Change
@@ -526,7 +536,7 @@ function FamilyRsvps({
           <div key={kid.playerId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex min-w-0 items-center gap-2 sm:w-40">
               <PlayerAvatar player={kid} size="sm" />
-              <span className="truncate text-sm font-semibold">{kid.name.split(" ")[0]}</span>
+              <span className="truncate text-sm font-semibold">{playerLabel(kid.teamKind, kid.name)}</span>
               {answer?.by && answer.by !== "You" && <span className="truncate text-xs text-muted">by {answer.by}</span>}
             </div>
             <div className="flex-1">

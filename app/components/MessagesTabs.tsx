@@ -4,7 +4,7 @@ import { teamPath } from "~/utils/team-path";
 
 // Inbox | Announcements switch at the top of the Messages tab. Two equal
 // halves at every width, so the selected pill always fills its side.
-export function MessagesTabs({ teamCode, needsReply = 0, className }: { teamCode: string; needsReply?: number; className?: string }) {
+export function MessagesTabs({ teamCode, unread = 0, className }: { teamCode: string; unread?: number; className?: string }) {
   const base = teamPath(teamCode);
   const tab = ({ isActive }: { isActive: boolean }) =>
     cx(
@@ -15,9 +15,10 @@ export function MessagesTabs({ teamCode, needsReply = 0, className }: { teamCode
     <nav aria-label="Messages" className={cx("mb-6 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 ring-1 ring-line", className)} data-tour="messages-tabs">
       <NavLink to={`${base}/messages`} className={tab}>
         Inbox
-        {needsReply > 0 && (
+        {unread > 0 && (
           <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white tabular">
-            {needsReply}
+            {unread}
+            <span className="sr-only"> unread</span>
           </span>
         )}
       </NavLink>
