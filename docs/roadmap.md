@@ -159,6 +159,8 @@ Access already follows the kind (Phase 2, Decision 3), so switching is mostly th
   - Players lose access to the team. Their threads go read only for them.
   - Their `self` contacts stay, so switching back restores them.
   - Pending player invites are revoked.
+  - Emergency contacts stay emergency contacts (decided 2026-11-30). They never become parents by themselves; the coach adds parents with "Add parents", now or later.
+  - Fans stay on the player but get nothing while the team is youth, and start again if it switches back.
 
 **Either direction**
 
@@ -189,12 +191,15 @@ A new coach knows what to do next, and players or families can join from one sha
 
 **Team join link**
 
+- Today's invites are one per family email per team (one per player on an adult team, where a family is the player alone). This adds one public link per team on top of them.
 - One shareable link per team (`/join/team/<joinCode>`), made and reset by staff from Families (Players on adult teams). It is not the URL team code, which every family already sees.
-- **Adult team:** a player opens it, enters name and email, and gets a magic link to confirm the email. The coach chooses per team whether new players are added straight to the roster or wait for approval (default: wait). This is the usual way an adult team fills up: the captain drops the link in the group chat.
+- **It can expire** (decided 2026-11-30): when staff make or reset it they pick "Never", or a date after which it stops working ("This link has expired. Ask your coach for a new one."). Resetting it kills the old link straight away.
+- **Every request waits for staff approval** (decided 2026-11-30), on both kinds of team. Nobody is added to the roster, and no account gets access, until a staff member approves. There is no auto-approve setting.
+- **Adult team:** a player opens it, enters name and email, and gets a magic link to confirm the email. Once staff approve, they're added to the roster with that email as their `self` contact. This is the usual way an adult team fills up: the captain drops the link in the group chat.
 - **Youth team:** a parent opens it, enters their name, email and kids' names, and confirms the email. The request waits for staff, who match each kid to the roster or add them. A youth join link never adds kids by itself, because a stranger could claim a kid.
 - Requests show up on Families with a count in the tab, and push staff on the `familiesJoined` kind.
 
-**Data:** `teams.joinCode` (unique, rotatable, nullable = off), `teams.joinApproval` (`auto` | `staff`, adult only), and a `joinRequests` table (team, email, name, kids' names as JSON, status, decidedBy, decidedAt).
+**Data:** `teams.joinCode` (unique, rotatable, nullable = off), `teams.joinCodeExpiresAt` (nullable = never), and a `joinRequests` table (team, email, name, kids' names as JSON, status, decidedBy, decidedAt).
 **Touches:** `team._index.tsx`, `team.families.tsx`, new `join.team.tsx`, `magic-link.server.ts`, `parent-invites.server.ts` (`linkFamily`), and `notify.ts` wording.
 **Migration:** additive.
 **Depends on:** Phase 2 (both kinds). The checklist can ship earlier on its own.
