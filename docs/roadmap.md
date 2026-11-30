@@ -104,6 +104,8 @@ Coaches choose the kind of team when they start one. Adult teams work end to end
 - Guests work as now: `guestUntil` applies to the player's own access.
 - Finances doesn't change. Accounts were always per player.
 
+- **Done 2026-11-30 (step 3):** on adult teams the Families tab and page are **Players** (one row per player, Add player and Edit go to the player's own pages, "Invite 3 players"); the family schedule says "You" where it names a kid (`playerLabel` in `team-words.ts`, `Kid.teamKind` from `getKids`) and "You're on Thursday Old Boys"; To do says "from you"; team chat says "every player and coach"; Settings hides Your family on adult teams (and its actions refuse them). The invite email reads "Alex added you to Thursday Old Boys" and `/join` "Join Thursday Old Boys". `/join` won't link a different signed-in account on an adult team (it would grant nothing): it says to log out and refuses on the server. Still youth words on adult teams, for later sweeps: announcements, Finances and invoices (`{family}`), tasks, jobs pages, guest text, the family panel, pushes. The ratchet in `team-words-guard.test.ts` tracks components.
+
 **Words, built once for both kinds**
 
 - **Done 2026-11-30:** `utils/team-words.ts` (`teamWords(kind)`, `teamKindOf`), its tests, the ratchet in `team-words-guard.test.ts` and the voice-guide line. Jobs' "Mia & Leo's family" now comes from it.

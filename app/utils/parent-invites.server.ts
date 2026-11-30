@@ -1,4 +1,5 @@
 import { currentPlayer } from "~/utils/guests.server";
+import type { TeamKind } from "~/utils/team-words";
 import { grantsAccess, linkingContact } from "~/utils/access-filters.server";
 import { familyCutoff, guestInviteExpiry } from "~/utils/guests";
 import crypto from "node:crypto";
@@ -274,7 +275,7 @@ export async function inviteFamily({
   });
 
   const [team] = await db
-    .select({ name: teams.name, ageGroup: teams.ageGroup, format: teams.format, season: teams.season, region: teams.region })
+    .select({ name: teams.name, kind: teams.kind, ageGroup: teams.ageGroup, format: teams.format, season: teams.season, region: teams.region })
     .from(teams)
     .where(eq(teams.id, teamId))
     .limit(1);
@@ -299,7 +300,7 @@ function joinNames(names: string[]) {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-type InviteTeam = { name: string; ageGroup: string | null; format: string | null; season: string | null; region: string | null };
+type InviteTeam = { name: string; kind?: TeamKind | null; ageGroup: string | null; format: string | null; season: string | null; region: string | null };
 
 // The invite is often a family's first contact with BenchTalk, so it says what
 // the app is, which team and coaches it's for, and how to put it on a phone.
@@ -327,6 +328,8 @@ export function parentInviteEmail({
   guestUntil?: string | null;
 }) {
   const kids = joinNames(kidNames);
+  // On an adult team the invite is to the player themselves: "Alex added you to Thursday Old Boys"
+  const adult = team.kind === "adult";
   const lastDay = guestUntil ? formatGameDate(guestUntil, { weekday: "long", month: "long", day: "numeric" }) : null;
   const asGuest = lastDay ? ` You're joining as a guest through ${lastDay}.` : "";
   const expiry = lastDay ? `This link works through ${lastDay}.` : `This link expires in ${INVITE_TTL_DAYS} days.`;
@@ -339,16 +342,17 @@ export function parentInviteEmail({
   ].filter(Boolean) as string[];
   const features = [
     "The game and practice schedule, with times and fields",
-    `RSVP ${kids} to each game and practice in one tap`,
+    adult ? "RSVP to each game and practice in one tap" : `RSVP ${kids} to each game and practice in one tap`,
     "Team chat, announcements and a private thread with the coaches",
     "Team photos and videos",
   ];
   const iphone = ["Open the link in Safari or Chrome", "Tap the Share button (in Chrome it's next to the address bar), then Add to Home Screen", "Open BenchTalk from your Home Screen and turn on notifications"];
   const android = ["Open the link in Chrome", "Tap the menu (three dots), then Install app or Add to Home screen", "Open BenchTalk from your home screen and allow notifications"];
 
-  const subject = `${coachName} invited you to ${team.name} on BenchTalk`;
+  const subject = adult ? `${coachName} added you to ${team.name} on BenchTalk` : `${coachName} invited you to ${team.name} on BenchTalk`;
+  const opening = adult ? `${coachName} added you to ${team.name} on BenchTalk.` : `${coachName} invited you to join ${team.name} on BenchTalk as ${kids}'s family.`;
   const text = [
-    `${coachName} invited you to join ${team.name} on BenchTalk as ${kids}'s family.${asGuest}`,
+    `${opening}${asGuest}`,
     ``,
     `THE TEAM`,
     team.name,
@@ -379,7 +383,11 @@ export function parentInviteEmail({
 
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; color: ${emailColors.ink}; font-size: 15px; line-height: 1.5;">
-      <p style="margin: 0 0 16px;">${escapeHtml(coachName)} invited you to join <strong>${escapeHtml(team.name)}</strong> on BenchTalk as ${escapeHtml(kids)}'s family.${escapeHtml(asGuest)}</p>
+      <p style="margin: 0 0 16px;">${
+        adult
+          ? `${escapeHtml(coachName)} added you to <strong>${escapeHtml(team.name)}</strong> on BenchTalk.`
+          : `${escapeHtml(coachName)} invited you to join <strong>${escapeHtml(team.name)}</strong> on BenchTalk as ${escapeHtml(kids)}'s family.`
+      }${escapeHtml(asGuest)}</p>
 
       <div style="border: 1px solid ${emailColors.line}; border-radius: 12px; padding: 16px 18px;">
         <div style="font-size: 18px; font-weight: 700;">${escapeHtml(team.name)}</div>
@@ -420,7 +428,7 @@ export async function getParentInviteByCode(shareCode: string) {
   if (!invite) return null;
 
   const state: ParentInviteState = invite.status === "pending" && isExpired(invite) ? "expired" : invite.status;
-  const [team] = await db.select({ id: teams.id, name: teams.name }).from(teams).where(eq(teams.id, invite.teamId)).limit(1);
+  const [team] = await db.select({ id: teams.id, name: teams.name, kind: teams.kind }).from(teams).where(eq(teams.id, invite.teamId)).limit(1);
   const [inviter] = await db
     .select({ name: users.name, email: users.email })
     .from(users)
@@ -437,6 +445,7 @@ export async function getParentInviteByCode(shareCode: string) {
     invite,
     state,
     teamName: team?.name ?? "Team",
+    teamKind: team?.kind ?? "youth",
     coachName: inviter?.name || inviter?.email || "Your coach",
     kids,
     suggestedName: contact?.name && contact.name !== invite.email ? contact.name : "",

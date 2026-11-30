@@ -1,3 +1,4 @@
+import type { TeamKind } from "~/utils/team-words";
 import { currentGuardian, currentPlayer } from "~/utils/guests.server";
 import { grantsAccess } from "~/utils/access-filters.server";
 import { redirect } from "react-router";
@@ -22,6 +23,8 @@ export type Kid = {
   teamFormat: string;
   /** A guest player's last day with the team, or null */
   guestUntil: string | null;
+  /** The team's kind: on an adult team this player is the person signed in */
+  teamKind: TeamKind;
 };
 
 export async function getKids(userId: string): Promise<Kid[]> {
@@ -36,6 +39,7 @@ export async function getKids(userId: string): Promise<Kid[]> {
       teamName: teams.name,
       teamFormat: teams.format,
       guestUntil: players.guestUntil,
+      teamKind: teams.kind,
     })
     .from(guardians)
     .innerJoin(players, eq(guardians.playerId, players.id))

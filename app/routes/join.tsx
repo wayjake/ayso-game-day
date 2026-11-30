@@ -30,6 +30,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     state: found.state,
     email: found.invite.email,
     teamName: found.teamName,
+    adult: found.teamKind === "adult",
     coachName: found.coachName,
     kids: found.kids.map((k) => k.name),
     suggestedName: found.suggestedName,
@@ -67,6 +68,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   } else {
     const user = await getUser(request, false);
     if (!user) throw redirect(`/user/login?redirectTo=${encodeURIComponent(`/join/${params.code}`)}`);
+    // On an adult team a player signs in as themselves: only an account with the
+    // invited email gets access (access-filters.server.ts), so don't link another
+    if (found.teamKind === "adult" && user.email.toLowerCase() !== found.invite.email.toLowerCase()) {
+      return data({ error: `This invite is for ${found.invite.email}. Log out, then open the link again to join with that email.` }, { status: 400 });
+    }
     userId = user.id;
   }
 
@@ -119,14 +125,14 @@ export default function Join({ loaderData, actionData, params }: Route.Component
       </>
     );
   } else {
-    const { email, teamName, coachName, kids, suggestedName, currentUser, hasAccount } = loaderData;
+    const { email, teamName, adult, coachName, kids, suggestedName, currentUser, hasAccount } = loaderData;
     const emailMismatch = currentUser && currentUser.email.toLowerCase() !== email.toLowerCase();
 
     body = (
       <div className="space-y-6 p-6 sm:p-8">
         <div>
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">{teamName}</p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Join as {listNames(kids)}'s family</h1>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">{adult ? `Join ${teamName}` : `Join as ${listNames(kids)}'s family`}</h1>
           <p className="mt-2 text-muted">
             <strong className="font-semibold text-ink">{coachName}</strong> added you to the team.
           </p>
@@ -147,15 +153,23 @@ export default function Join({ loaderData, actionData, params }: Route.Component
         {currentUser ? (
           <Form method="post" className="space-y-3">
             <input type="hidden" name="_action" value="accept" />
-            {emailMismatch && (
+            {emailMismatch && adult ? (
               <Alert tone="warning">
-                This invite was sent to {email}. You're signed in as {currentUser.email}, and {listNames(kids)} will be
-                added to that account.
+                This invite is for {email}, and you're signed in as {currentUser.email}. On this team you sign in with your own email, so
+                log out, then open this link again.
+              </Alert>
+            ) : emailMismatch && (
+              <Alert tone="warning">
+                {adult
+                  ? `This invite was sent to ${email}. You're signed in as ${currentUser.email}, so you'll join as that account.`
+                  : `This invite was sent to ${email}. You're signed in as ${currentUser.email}, and ${listNames(kids)} will be added to that account.`}
               </Alert>
             )}
-            <button type="submit" className={primaryButton} disabled={submitting}>
-              {submitting ? "Joining…" : "Join the team"}
-            </button>
+            {!(emailMismatch && adult) && (
+              <button type="submit" className={primaryButton} disabled={submitting}>
+                {submitting ? "Joining…" : "Join the team"}
+              </button>
+            )}
           </Form>
         ) : hasAccount ? (
           <div className="space-y-3">
@@ -176,7 +190,7 @@ export default function Join({ loaderData, actionData, params }: Route.Component
             <div>
               <label htmlFor="name" className={labelClass}>Your name</label>
               <input id="name" name="name" required autoComplete="name" defaultValue={suggestedName} className={inputClass} />
-              <p className={hintClass}>Shown to the coaches and other families in team chat</p>
+              <p className={hintClass}>{adult ? "Shown to the coaches and your teammates in team chat" : "Shown to the coaches and other families in team chat"}</p>
             </div>
             <div>
               <label htmlFor="password" className={labelClass}>Password</label>
