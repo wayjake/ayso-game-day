@@ -1,4 +1,5 @@
 import { currentGuardian, currentPlayer } from "~/utils/guests.server";
+import { grantsAccess } from "~/utils/access-filters.server";
 import { redirect } from "react-router";
 import { db, guardians, players, teams, teamMembers, users } from "~/db";
 import { and, eq, inArray } from "drizzle-orm";
@@ -39,7 +40,7 @@ export async function getKids(userId: string): Promise<Kid[]> {
     .from(guardians)
     .innerJoin(players, eq(guardians.playerId, players.id))
     .innerJoin(teams, eq(players.teamId, teams.id))
-    .where(and(eq(guardians.userId, userId), currentPlayer()))
+    .where(and(eq(guardians.userId, userId), currentPlayer(), grantsAccess()))
     .orderBy(teams.name, players.name);
 }
 
@@ -58,7 +59,9 @@ export async function endedGuestTeams(userId: string) {
     .from(guardians)
     .innerJoin(players, eq(guardians.playerId, players.id))
     .innerJoin(teams, eq(players.teamId, teams.id))
-    .where(eq(guardians.userId, userId));
+    // Only rows that would count but for the guest's last day, so a parent left
+    // off an adult team isn't told their guest time ended
+    .where(and(eq(guardians.userId, userId), grantsAccess()));
   const current = new Set((await getKids(userId)).map((k) => k.teamId));
   const ended = new Map<string, { teamId: string; teamName: string; lastDay: string }>();
   for (const r of rows) {

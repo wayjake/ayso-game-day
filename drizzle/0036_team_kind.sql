@@ -1,0 +1,1 @@
+ALTER TABLE `teams` ADD `kind` text DEFAULT 'youth' NOT NULL;

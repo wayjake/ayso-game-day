@@ -253,6 +253,13 @@
       "when": 1796071373894,
       "tag": "0035_lead_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796076543209,
+      "tag": "0036_team_kind",
+      "breakpoints": true
     }
   ]
 }

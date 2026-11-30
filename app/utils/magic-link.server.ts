@@ -1,4 +1,5 @@
 import { currentGuardian, currentPlayer } from "~/utils/guests.server";
+import { linkingContact } from "~/utils/access-filters.server";
 import crypto from "node:crypto";
 import { redirect } from "react-router";
 import { commitSession, getSession } from "~/sessions.server";
@@ -52,13 +53,14 @@ function magicLinkUrl(request: Request, token: string) {
 const matchesEmail = (column: typeof contacts.email | typeof users.email, email: string) =>
   sql`lower(trim(${column})) = ${email}`;
 
-// Teams with a player whose contacts list this email
+// Teams with a player whose contacts list this email, as a contact that can
+// link an account there (on an adult team, the player's own email)
 async function teamsForEmail(email: string) {
   const rows = await db
     .selectDistinct({ teamId: players.teamId })
     .from(contacts)
     .innerJoin(players, eq(contacts.playerId, players.id))
-    .where(and(matchesEmail(contacts.email, email), eq(contacts.teamId, players.teamId), currentPlayer()));
+    .where(and(matchesEmail(contacts.email, email), eq(contacts.teamId, players.teamId), currentPlayer(), linkingContact()));
   return rows.map((r) => r.teamId);
 }
 
@@ -81,7 +83,7 @@ async function contactName(email: string) {
   const [row] = await db
     .select({ name: contacts.name })
     .from(contacts)
-    .where(and(matchesEmail(contacts.email, email), sql`${contacts.playerId} is not null`))
+    .where(and(matchesEmail(contacts.email, email), sql`${contacts.playerId} is not null`, linkingContact()))
     .limit(1);
   const name = row?.name?.trim();
   return name && name.toLowerCase() !== email ? name : undefined;

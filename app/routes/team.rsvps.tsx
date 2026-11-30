@@ -5,7 +5,8 @@ import { requireTeamAccess } from "~/utils/team-access.server";
 import { getEventRsvps, getTeamEvent, getTeamPlayers, setRsvp } from "~/utils/schedule.server";
 import { getParentUserIdsForPlayers, getUserNames } from "~/utils/family.server";
 import { db, guardians } from "~/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { grantsAccess } from "~/utils/access-filters.server";
 import { sendPush } from "~/utils/push.server";
 import { eventDayPhrase, eventPhrase, isRsvpStatus, RSVP_LABELS, type RsvpStatus, type ScheduleEvent } from "~/utils/schedule";
 import { formatGameDate, formatGameTime, formatTimeRange, todayISO } from "~/utils/dates";
@@ -36,7 +37,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const answers = await getEventRsvps(event.type, event.id);
   const names = await getUserNames([...new Set(answers.map((a) => a.respondedBy))]);
   const linked = new Set(
-    (await db.select({ playerId: guardians.playerId }).from(guardians).where(eq(guardians.teamId, teamId))).map((g) => g.playerId)
+    (await db.select({ playerId: guardians.playerId }).from(guardians).where(and(eq(guardians.teamId, teamId), grantsAccess()))).map((g) => g.playerId)
   );
 
   const families = await teamFamilies([teamId]);
