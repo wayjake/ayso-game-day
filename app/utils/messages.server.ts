@@ -1201,6 +1201,8 @@ export async function postMessage(
     email?: boolean;
     /** Reply in the thread under this message */
     replyTo?: string | null;
+    /** false: post it without the chat push, for a notice that already went out as its own push */
+    push?: boolean;
   } = {}
 ) {
   const text = body.trim().slice(0, MAX_MESSAGE_LENGTH);
@@ -1245,7 +1247,9 @@ export async function postMessage(
   const senderName = sender.name || sender.email.split("@")[0];
   const teamName = team?.name ?? "Team";
 
-  if (rootId) {
+  if (options.push === false) {
+    // The caller already told everyone
+  } else if (rootId) {
     await notifyThreadReply(conversation, rootId, sender.id, senderName, text);
   } else {
     // Everyone who can read it but the sender: a direct thread's other person, a group's members
