@@ -12,6 +12,14 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    date: "2026-11-30",
+    title: "Schedule notices in the team chat",
+    summary: "When you notify families about a changed, cancelled or restored game or practice, it's posted in the team chat too.",
+    changes: [
+      { kind: "improved", text: "Coaches: ticking Notify families on a game or practice change, or when cancelling or restoring a practice, now also posts the notice in the team chat from you. Families without notifications on see it there, and everyone can reply under it." },
+    ],
+  },
+  {
     date: "2026-11-29",
     title: "Guest players from Families",
     summary: "Mark a player as a guest, with their last day, right where you add or edit their family.",
