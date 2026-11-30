@@ -1,3 +1,4 @@
+import { linkingContact } from "~/utils/access-filters.server";
 // Expenses, who shares them, and invoices. The rules are pure in ledger.ts;
 // this file reads and writes the share and invoice tables, and posts through
 // postTxnIn so every ledger write still goes through the same checks.
@@ -750,13 +751,14 @@ export async function invoicePreview(teamId: string): Promise<{ drafts: PreviewD
   return { drafts, totalCents: sumCents(drafts.map((d) => d.totalCents)), nextNumber: Number(last?.n ?? 0) + 1 };
 }
 
-// Parents' and guardians' emails on a family's kids, not emergency contacts
+// Parents' and guardians' emails on a family's kids, not emergency contacts;
+// on an adult team, the player's own email (linkingContact)
 export async function familyEmails(teamId: string, playerIds: string[]) {
   if (playerIds.length === 0) return [];
   const rows = await db
     .selectDistinct({ email: sql<string>`lower(trim(${contacts.email}))` })
     .from(contacts)
-    .where(and(eq(contacts.teamId, teamId), inArray(contacts.playerId, playerIds), sql`coalesce(${contacts.relationship}, '') != 'emergency'`));
+    .where(and(eq(contacts.teamId, teamId), inArray(contacts.playerId, playerIds), sql`coalesce(${contacts.relationship}, '') != 'emergency'`, linkingContact()));
   return rows.map((r) => r.email).filter(Boolean);
 }
 

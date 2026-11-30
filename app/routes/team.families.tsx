@@ -1,3 +1,4 @@
+import { linkingContact } from "~/utils/access-filters.server";
 import { currentPlayer } from "~/utils/guests.server";
 import type { Route } from "./+types/team.families";
 import { useState } from "react";
@@ -7,7 +8,7 @@ import { getStaffRoles, removeFromStaff, requireTeamAccess, requireTeamOwner, se
 import { StaffBadge } from "~/components/StaffBadge";
 import { STAFF_ROLES, parseStaffRole, staffRoleLabel } from "~/utils/team-roles";
 import { db, contacts, players } from "~/db";
-import { and, eq, isNotNull, notInArray } from "drizzle-orm";
+import { and, eq, isNotNull, notInArray, sql } from "drizzle-orm";
 import { inviteFamily, listFamilies, type Family } from "~/utils/parent-invites.server";
 import { isEmailConfigured } from "~/utils/email.server";
 import { formatMessageTime, todayISO } from "~/utils/dates";
@@ -43,7 +44,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const withEmail = await db
     .selectDistinct({ id: contacts.playerId })
     .from(contacts)
-    .where(and(eq(contacts.teamId, teamId), isNotNull(contacts.playerId)));
+    // Only contacts that can be invited: an email, and the kind's (an adult player's own)
+    .where(and(eq(contacts.teamId, teamId), isNotNull(contacts.playerId), sql`trim(${contacts.email}) <> ''`, linkingContact()));
   const ids = withEmail.map((r) => r.id!).filter(Boolean);
   const missing = await db
     .select({ id: players.id, name: players.name })

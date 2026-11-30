@@ -96,7 +96,8 @@ async function contactName(email: string) {
 export async function requestMagicLink(request: Request, rawEmail: string) {
   const email = normalizeEmail(rawEmail);
   const none = { devLink: null, devCode: null };
-  if (!(await isEligible(email))) return none;
+  // A phone-only contact is stored with an empty email; never match it
+  if (!email || !(await isEligible(email))) return none;
 
   const now = Date.now();
   const [recent] = await db

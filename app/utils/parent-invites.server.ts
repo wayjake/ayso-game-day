@@ -31,6 +31,7 @@ const isExpired = (invite: { expiresAt: string }) => new Date(invite.expiresAt).
 // (archived guests left out, so their families can't be linked or invited again
 // until they're brought back; on an adult team only the player's own email)
 async function playersForEmail(teamId: string, email: string) {
+  if (!email.trim()) return []; // Phone-only contacts have an empty email
   return db
     .selectDistinct({ id: players.id, name: players.name, guestUntil: players.guestUntil })
     .from(contacts)
