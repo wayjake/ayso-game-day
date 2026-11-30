@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This project is an AYSO (American Youth Soccer Organization) team management application built with React Router v7, Drizzle ORM, and SQLite/Turso.
 
+Planned work is in `docs/roadmap.md`: onboarding for clubs and leagues, coaches, and families and players, youth and adult teams, and self-serve joining. Its decisions marked **Decide** are still open, so check there before building on one.
+
 ## Technology Stack & Architecture
 
 ### Core Framework
@@ -70,6 +72,7 @@ app/
 ├── routes.ts              # Route configuration
 └── sessions.server.ts     # Session management
 docs/design-system/        # BenchTalk brand guide (start with ABOUT.md)
+docs/roadmap.md            # Onboarding roadmap: phases and open decisions
 drizzle/                   # Migrations and journal
 mcp/                       # Roster import and tasks MCP server (see Key Files)
 scripts/                   # trees.ts (worktree status), id-migration/, launch-images/
