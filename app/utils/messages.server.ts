@@ -1201,6 +1201,12 @@ export async function postMessage(
     email?: boolean;
     /** Reply in the thread under this message */
     replyTo?: string | null;
+    /**
+     * Posted from outside the thread, like a schedule notice that already went
+     * out as its own push: no chat push, and the sender's read marker stays put
+     * (they haven't seen what's above it; their own message never counts as unread)
+     */
+    notice?: boolean;
   } = {}
 ) {
   const text = body.trim().slice(0, MAX_MESSAGE_LENGTH);
@@ -1236,7 +1242,7 @@ export async function postMessage(
       ...(conversation.kind === "direct" ? { needsReply: !senderIsCoach } : {}),
     })
     .where(eq(conversations.id, conversation.id));
-  await markRead(conversation.id, sender.id, message.id);
+  if (!options.notice) await markRead(conversation.id, sender.id, message.id);
   await publishConversation(conversation, { kind: "message", threadId: rootId });
 
   const emailed = emailTo ? await emailCoachMessage(conversation, message, sender, emailTo) : null;
@@ -1245,7 +1251,9 @@ export async function postMessage(
   const senderName = sender.name || sender.email.split("@")[0];
   const teamName = team?.name ?? "Team";
 
-  if (rootId) {
+  if (options.notice) {
+    // The caller already told everyone
+  } else if (rootId) {
     await notifyThreadReply(conversation, rootId, sender.id, senderName, text);
   } else {
     // Everyone who can read it but the sender: a direct thread's other person, a group's members

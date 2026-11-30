@@ -5,6 +5,7 @@ import type { RsvpStatus, ScheduleEvent } from "~/utils/schedule";
 import { arriveTime, resolveArrive } from "~/utils/arrival";
 import { getParentUserIds } from "~/utils/family.server";
 import { sendPush } from "~/utils/push.server";
+import { getOrCreateTeamConversation, postMessage } from "~/utils/messages.server";
 
 // Games and practices as one list, plus RSVPs. Types and pure helpers that
 // components need live in schedule.ts.
@@ -213,4 +214,18 @@ export async function getTeamPlayers(teamId: string, { on }: { on?: string } = {
 export async function notifyFamilies(teamId: string, payload: { title: string; body: string; tag?: string }, dates: string[]) {
   const parents = await parentsForDates(teamId, await getParentUserIds(teamId), dates);
   await sendPush(parents, "team", { ...payload, url: "/family" });
+}
+
+// A schedule notice staff chose to send (a change, a cancel, a restore) also
+// goes in the team chat from them, so it's on record where everyone talks.
+// No chat push (notifyFamilies already sent one), and it doesn't mark the
+// chat read for them.
+export async function postScheduleNotice(
+  teamId: string,
+  sender: { id: string; name: string | null; email: string },
+  title: string,
+  body: string
+) {
+  const conversation = await getOrCreateTeamConversation(teamId);
+  await postMessage(conversation, sender, `${title}\n${body}`, { notice: true });
 }

@@ -9,7 +9,7 @@ import { GameDatePicker } from "~/components/GameDateTimePickers";
 import { PracticeDetailFields, readPracticeDetails } from "~/components/PracticeFormFields";
 import { deletePractices } from "~/utils/practices.server";
 import { describePractice } from "~/utils/schedule";
-import { getEvents, notifyFamilies } from "~/utils/schedule.server";
+import { getEvents, notifyFamilies, postScheduleNotice } from "~/utils/schedule.server";
 import { getParentUserIds } from "~/utils/family.server";
 import { usersWithPush } from "~/utils/messages.server";
 import { Alert, Badge, Button, Card, Page, PageHeader, buttonClass, cx, hintClass, inputClass, labelClass } from "~/components/ui";
@@ -107,13 +107,16 @@ export async function action({ request, params }: Route.ActionArgs) {
       const was = beforeEvents.get(practice.id);
       const now = afterEvents.get(practice.id);
       const sentence = was && now ? changeSentence(snapshotOf(was), snapshotOf(now), "practice", { andLater: Boolean(applyToSeries) }) : null;
+      const title = sentence ? (applyToSeries ? "Practice schedule changed" : "Practice changed") : "Practice updated";
+      const summary = `${describePractice({ practiceDate, ...details.values })}.`;
       await notifyFamilies(team.id, {
-        title: sentence ? (applyToSeries ? "Practice schedule changed" : "Practice changed") : "Practice updated",
-        body: sentence ?? `${describePractice({ practiceDate, ...details.values })}. Tap for the details.`,
+        title,
+        body: sentence ?? `${summary} Tap for the details.`,
         tag: `practice-${practice.id}`,
       },
         // A whole series runs on past any guest's last day, so only regular families hear about it
         applyToSeries ? [] : [practiceDate]);
+      await postScheduleNotice(team.id, user, title, sentence ?? summary);
     }
     return redirect(scheduleUrl);
   }
@@ -129,7 +132,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     const status = intent === "cancel" ? "cancelled" : "scheduled";
     await db.update(practices).set({ status, updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(practices.id, practice.id));
-    if (notify) await notifyFamilies(team.id, { title, body, tag: `practice-${practice.id}` }, [practice.practiceDate]);
+    if (notify) {
+      await notifyFamilies(team.id, { title, body, tag: `practice-${practice.id}` }, [practice.practiceDate]);
+      await postScheduleNotice(team.id, user, title, body);
+    }
     return redirect(scheduleUrl);
   }
 
@@ -259,7 +265,8 @@ function confirmDelete(what: string) {
 
 // Cancelling or restoring: whether to tell families, and exactly what they'll
 // see, before anything happens. The notification is a push to every parent on
-// the app with notifications on (the "team" kind, which they can't turn off).
+// the app with notifications on (the "team" kind, which they can't turn off),
+// and the same title and message posted in the team chat from the coach.
 function StatusSheet({
   restoring,
   summary,
@@ -273,7 +280,7 @@ function StatusSheet({
   busy: boolean;
   onClose: () => void;
 }) {
-  const [notify, setNotify] = useState(reach.withPush > 0);
+  const [notify, setNotify] = useState(reach.parents > 0);
   const [title, setTitle] = useState(restoring ? "Practice is back on" : "Practice cancelled");
   const [body, setBody] = useState(restoring ? `Practice on ${summary} is back on.` : `Practice on ${summary} is cancelled.`);
   const missing = reach.parents - reach.withPush;
@@ -310,15 +317,15 @@ function StatusSheet({
               type="checkbox"
               checked={notify}
               onChange={(e) => setNotify(e.target.checked)}
-              disabled={reach.withPush === 0}
               className="mt-0.5"
             />
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Notify families</span>
               <span className="block text-sm text-muted">
+                Posts it in the team chat
                 {reach.withPush === 0
-                  ? "No parents have notifications on yet, so nobody would get it."
-                  : `A notification to ${reach.withPush} ${reach.withPush === 1 ? "parent" : "parents"} with notifications on.${missing > 0 ? ` ${missing} without them will only see it on the schedule.` : ""}`}
+                  ? ". No parents have notifications on yet."
+                  : ` and sends a notification to ${reach.withPush} ${reach.withPush === 1 ? "parent" : "parents"} with notifications on.${missing > 0 ? ` ${missing} without them will see it in the chat and on the schedule.` : ""}`}
               </span>
             </span>
           </label>

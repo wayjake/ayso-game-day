@@ -1,5 +1,6 @@
 // "Notify families" on the edit-game and edit-practice forms. Off unless
-// ticked, so fixing a typo tells nobody. Ticked, it sends a push, and a
+// ticked, so fixing a typo tells nobody. Ticked, it sends a push, posts the
+// same notice in the team chat from whoever saved it, and a
 // changed date, time, place or arrival time shows on families' schedules with
 // the old one crossed out next to the new one (utils/event-changes.ts).
 
@@ -11,9 +12,10 @@ export function NotifyChangeBox({ reach }: { reach: { parents: number; withPush:
       <span className="min-w-0">
         <span className="block text-sm font-semibold">Notify families about this change</span>
         <span className="block text-sm text-muted">
+          Posts it in the team chat
           {reach.withPush === 0
-            ? "No parents have notifications on yet."
-            : `Sends a notification to ${reach.withPush} ${reach.withPush === 1 ? "parent" : "parents"}.${missing > 0 ? ` ${missing} without notifications on will see it on their schedule.` : ""}`}{" "}
+            ? ". No parents have notifications on yet."
+            : ` and sends a notification to ${reach.withPush} ${reach.withPush === 1 ? "parent" : "parents"}.${missing > 0 ? ` ${missing} without notifications on will see it in the chat and on their schedule.` : ""}`}{" "}
           A new date, time, place or arrival time shows on their schedule with the old one crossed out. Leave it off for small
           fixes.
         </span>

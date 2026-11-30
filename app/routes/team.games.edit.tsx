@@ -6,7 +6,7 @@ import { db, games } from "~/db";
 import { eq, and, sql } from "drizzle-orm";
 import { GameFormFields, readGameForm } from "~/components/GameFormFields";
 import { gameNotesText, parseGameNotes, serializeGameNotes } from "~/utils/game-notes";
-import { getTeamEvent, notifyFamilies } from "~/utils/schedule.server";
+import { getTeamEvent, notifyFamilies, postScheduleNotice } from "~/utils/schedule.server";
 import { recordChanges, snapshotOf } from "~/utils/event-changes.server";
 import { changeSentence } from "~/utils/event-changes";
 import { getParentUserIds } from "~/utils/family.server";
@@ -84,11 +84,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     const now = snapshotOf(after);
     const sentence = changeSentence(was, now, "game");
     if (sentence) await recordChanges(team.id, "game", [{ eventId: game.id, before: was }], user.id);
+    const title = `${sentence ? "Game changed" : "Game updated"}: vs ${parsed.values.opponent}`;
+    const summary = `${formatGameDateTime(after.date, after.time)}${after.location ? ` at ${after.location}` : ""}.`;
     await notifyFamilies(team.id, {
-      title: `${sentence ? "Game changed" : "Game updated"}: vs ${parsed.values.opponent}`,
-      body: sentence ?? `${formatGameDateTime(after.date, after.time)}${after.location ? ` at ${after.location}` : ""}. Tap for the details.`,
+      title,
+      body: sentence ?? `${summary} Tap for the details.`,
       tag: `game-${game.id}`,
     }, [parsed.values.gameDate]);
+    await postScheduleNotice(team.id, user, title, sentence ?? summary);
   }
 
   return redirect(`${teamPath(team)}/games`);
