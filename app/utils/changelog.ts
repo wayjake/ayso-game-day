@@ -13,6 +13,16 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "A front door for everyone",
+    summary: "Start free now asks who you are, so coaches, families, players and clubs each land in the right place.",
+    changes: [
+      { kind: "new", text: "Get started: pick \"I coach or manage a team\", \"I'm a parent or player\" or \"I run a league or club\" and go straight to the right page." },
+      { kind: "new", text: "Parents and players who arrive without an invite now see Join your team: ask your coach for the invite link, or get a sign-in link sent to the email your coach has." },
+      { kind: "new", text: "Leagues and clubs can tell us about themselves on the new For leagues and clubs page, linked from the bottom of the home page." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "A tidier home page",
     summary: "The home page now looks like the app you sign in to.",
     changes: [

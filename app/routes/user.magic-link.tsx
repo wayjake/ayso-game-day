@@ -45,14 +45,29 @@ export default function MagicLink({ actionData }: Route.ComponentProps) {
     return <CodeStep result={result?.step === "code" ? result : null} email={searchParams.get("email") ?? ""} busy={busy} />;
   }
 
+  // Reached from Get started (/start) by a family or player who has no invite yet
+  const joining = searchParams.get("from") === "start";
+
   return (
     <>
       <div className="mb-6">
-        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Sign in with email</h1>
-        <p className="mt-1 text-muted">
-          For parents and guardians. We'll email you a link and a code to see the schedule, RSVP and message the coaches.
-          No password needed.
-        </p>
+        {joining ? (
+          <>
+            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Join your team</h1>
+            <p className="mt-1 text-muted">
+              Your coach adds you to the team. Ask them for your invite link, or enter the email they have for you and
+              we'll send a sign-in link.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Sign in with email</h1>
+            <p className="mt-1 text-muted">
+              For parents and guardians. We'll email you a link and a code to see the schedule, RSVP and message the
+              coaches. No password needed.
+            </p>
+          </>
+        )}
       </div>
 
       {result?.error && <Alert className="mb-4">{result.error}</Alert>}
@@ -93,6 +108,14 @@ export default function MagicLink({ actionData }: Route.ComponentProps) {
           Sign in
         </Link>
       </p>
+      {joining && (
+        <p className="mt-3 text-center text-sm text-muted">
+          Coaching a team?{" "}
+          <Link to="/user/signup" className="font-semibold text-primary hover:underline">
+            Start one free
+          </Link>
+        </p>
+      )}
     </>
   );
 }

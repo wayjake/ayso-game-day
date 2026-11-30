@@ -46,7 +46,7 @@ const mockCard = "rounded-2xl bg-surface shadow-raised";
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { isLoggedIn } = loaderData;
-  const startHref = isLoggedIn ? "/dashboard" : "/user/signup";
+  const startHref = isLoggedIn ? "/dashboard" : "/start";
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
@@ -69,7 +69,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             ) : (
               <>
                 <a className={buttonClass({ variant: "ghost", size: "sm" })} href="/user/login">Sign in</a>
-                <a className={buttonClass({ size: "sm", className: "hidden sm:inline-flex" })} href="/user/signup">Start free</a>
+                <a className={buttonClass({ size: "sm", className: "hidden sm:inline-flex" })} href="/start">Start free</a>
               </>
             )}
           </div>
@@ -364,6 +364,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <li><a className="transition hover:text-ink" href="#schedule">Schedule</a></li>
             <li><a className="transition hover:text-ink" href="#messages">Messages</a></li>
             <li><a className="transition hover:text-ink" href="#pricing">Pricing</a></li>
+            <li><a className="transition hover:text-ink" href="/clubs">For leagues and clubs</a></li>
             <li><a className="transition hover:text-ink" href="/changelog">What's new</a></li>
             <li>
               <a className="transition hover:text-ink" href={isLoggedIn ? "/dashboard" : "/user/login"}>

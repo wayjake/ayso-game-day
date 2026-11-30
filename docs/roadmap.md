@@ -19,7 +19,11 @@ Drafted 2026-11-29. This covers how each kind of person first arrives at BenchTa
 4. **Where club leads go before the CRM exists.** **Decided 2026-11-30:** the main app writes each lead to a small outbox table, emails Jake, and once the CRM exists forwards it there and deletes the row. The main app only ever holds a write-only key to the CRM's intake, and the CRM never reads the app's database.
 5. **What a family or player who arrives cold sees.** **Decided 2026-11-30:** "Your coach adds you", plus the magic-link form ("Enter the email your coach has"), plus a way to start a team instead. Self-serve joining with a team link comes in Phase 4.
 6. **Coaches can be players on their own team.** **Decided 2026-11-30:** on an adult team, the owner or any staff member can also be a player, through a `self` contact with their own email, like anyone else. They RSVP, show up in lineups, owe shares and get invoices as a player, and keep their staff access. Staff access and player access stay separate: coaching never comes from a contact, and being a player never grants staff access.
-7. **Adult teams have no parent contacts.** **Decided 2026-11-30:** an adult player has their own `self` email, optional emergency contacts, and optional **fans**: people the player adds who get email or text updates about their games and other appearances. Fans never sign in, never get access to the team, and never get invoices, tasks or messages. Add player, Edit player and the contacts pages don't offer "parent" on adult teams. Text updates need SMS, which BenchTalk doesn't send yet, so fans start with email only. Fans need their own design before Phase 2 builds them (what's sent, how often, how to unsubscribe).
+7. **Adult teams have no parent contacts.** **Decided 2026-11-30:** an adult player has their own `self` email, optional emergency contacts, and optional **fans**: people the player adds to follow their games and other appearances. Add player, Edit player and the contacts pages don't offer "parent" on adult teams. Fans never get access to the team itself: no roster, RSVPs, chat, threads, invoices or tasks. What fans get (decided 2026-11-30), each built as its own feature:
+   - **Newsletters**: email (and later text) updates from the team. Text needs SMS, which BenchTalk doesn't send yet, so they start as email.
+   - **A public team calendar**: the team's games and events, read only, with no RSVPs or coach notes. A new public surface, not built yet.
+   - **Live scores** once they exist, and **live streams** later.
+   Whether fans ever sign in, how often they're mailed and how they unsubscribe are settled when the first of these is built.
 
 ---
 
@@ -198,6 +202,7 @@ A new coach knows what to do next, and players or families can join from one sha
 - **Adult team:** a player opens it, enters name and email, and gets a magic link to confirm the email. Once staff approve, they're added to the roster with that email as their `self` contact. This is the usual way an adult team fills up: the captain drops the link in the group chat.
 - **Youth team:** a parent opens it, enters their name, email and kids' names, and confirms the email. The request waits for staff, who match each kid to the roster or add them. A youth join link never adds kids by itself, because a stranger could claim a kid.
 - Requests show up on Families with a count in the tab, and push staff on the `familiesJoined` kind.
+- **Any staff member can approve or decline** (decided 2026-11-30), the same as every other staff action today. Finer per-role permissions (custom ACLs) come in a later release.
 
 **Data:** `teams.joinCode` (unique, rotatable, nullable = off), `teams.joinCodeExpiresAt` (nullable = never), and a `joinRequests` table (team, email, name, kids' names as JSON, status, decidedBy, decidedAt).
 **Touches:** `team._index.tsx`, `team.families.tsx`, new `join.team.tsx`, `magic-link.server.ts`, `parent-invites.server.ts` (`linkFamily`), and `notify.ts` wording.
