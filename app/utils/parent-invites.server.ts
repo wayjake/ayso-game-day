@@ -12,6 +12,7 @@ import { alertStaff } from "~/utils/staff-alerts.server";
 import { teamPath } from "~/utils/team-path";
 import { emailColors } from "~/utils/email-colors";
 import { formatGameDate } from "~/utils/dates";
+import { householdsOnApp } from "~/utils/households";
 
 // Parent invites go out per family: one email address per team, covering every
 // player on the team whose contacts list that address (so siblings come along).
@@ -41,7 +42,9 @@ export type FamilyStatus = "joined" | "invited" | "expired" | "not-invited";
 export type Family = {
   email: string;
   parentNames: string[];
-  kids: { id: string; name: string; linked: boolean; guestUntil: string | null }[];
+  // linked: a parent account of this email is linked to the kid. reached: any
+  // parent account on the team is (another parent, maybe with another email).
+  kids: { id: string; name: string; linked: boolean; reached: boolean; guestUntil: string | null }[];
   status: FamilyStatus;
   invitedAt: string | null;
   inviteUrl: string | null;
@@ -100,7 +103,7 @@ export async function listFamilies(request: Request | null, teamId: string): Pro
     }
     if (!family.parentNames.includes(row.contactName)) family.parentNames.push(row.contactName);
     if (!family.kids.some((k) => k.id === row.playerId)) {
-      family.kids.push({ id: row.playerId, name: row.playerName, linked: false, guestUntil: row.guestUntil });
+      family.kids.push({ id: row.playerId, name: row.playerName, linked: false, reached: false, guestUntil: row.guestUntil });
     }
   }
 
@@ -114,6 +117,7 @@ export async function listFamilies(request: Request | null, teamId: string): Pro
 
     for (const kid of family.kids) {
       kid.linked = links.some((l) => l.playerId === kid.id && familyUserIds.has(l.userId));
+      kid.reached = links.some((l) => l.playerId === kid.id);
     }
 
     if (family.kids.some((k) => k.linked)) {
@@ -178,18 +182,16 @@ async function alertFamilyJoined(teamId: string, userId: string, kids: { id: str
     const who = user.name?.trim() || user.email;
     const kidNames = joinNames(kids.map((k) => k.name.trim().split(/\s+/)[0] || k.name));
 
-    // Households as the Families page groups them: emails with the same kids.
-    // The just-linked kids count as joined whatever email the account has,
-    // since the invite may not be marked accepted yet.
+    // Households as the Families page counts them. The just-linked kids count
+    // as joined whatever email the account has, since the invite may not be
+    // marked accepted yet.
     const justLinked = new Set(kids.map((k) => k.id));
-    const households = new Map<string, boolean>();
-    for (const f of await listFamilies(null, teamId)) {
-      const key = f.kids.map((k) => k.id).sort().join(",");
-      const joined = f.status === "joined" || f.kids.some((k) => justLinked.has(k.id));
-      households.set(key, (households.get(key) ?? false) || joined);
-    }
-    const total = households.size;
-    const joined = [...households.values()].filter(Boolean).length;
+    const families = (await listFamilies(null, teamId)).map((f) =>
+      f.kids.some((k) => justLinked.has(k.id)) ? { ...f, status: "joined" as const } : f
+    );
+    const { households, onApp } = householdsOnApp(families);
+    const total = households.length;
+    const joined = onApp.length;
     const progress = total === 0 ? "" : joined >= total ? "Every family is on the app now." : `${joined} of ${total} families are on the app now.`;
 
     await alertStaff(

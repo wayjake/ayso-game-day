@@ -1,5 +1,6 @@
 import { addDays, todayISO } from "~/utils/dates";
 import { listFamilies, type Family, type FamilyStatus } from "~/utils/parent-invites.server";
+import { householdStatus, householdsOnApp } from "~/utils/households";
 import { usersWithPush } from "~/utils/messages.server";
 import { familyAnnouncements, familyLabel, familyNotesView } from "~/utils/announcements.server";
 import { getEvents, getRsvps } from "~/utils/schedule.server";
@@ -91,11 +92,13 @@ export async function getFamilyContext(teamId: string, family: Family, notesEmai
 
 // For the team chat: who it reaches and who it doesn't yet
 export async function getTeamChatContext(teamId: string) {
-  const families = await listFamilies(null, teamId);
+  // Counted by household: one parent on the app is enough for the team chat
+  // to reach the family
+  const { households, onApp, notOnApp } = householdsOnApp(await listFamilies(null, teamId));
   return {
-    total: families.length,
-    joined: families.filter((f) => f.status === "joined").length,
-    notJoined: families.filter((f) => f.status !== "joined").map((f) => ({ email: f.email, label: familyLabel(f), status: f.status })),
+    total: households.length,
+    joined: onApp.length,
+    notJoined: notOnApp.map((h) => ({ email: h[0].email, label: familyLabel(h[0]), status: householdStatus(h) })),
   };
 }
 

@@ -15,7 +15,8 @@ import { familyCutoff, guestLabel } from "~/utils/guests";
 import { handleNoteAction } from "~/utils/announcements.server";
 import { getOrCreateFamilyConversation } from "~/utils/messages.server";
 import { findFamily, getFamilyContext } from "~/utils/family-context.server";
-import { groupHouseholds, sendCoachInvite, staffAccountFor } from "~/utils/family-admin.server";
+import { sendCoachInvite, staffAccountFor } from "~/utils/family-admin.server";
+import { groupHouseholds, householdOnApp } from "~/utils/households";
 import { FamilyContext, familyStatusBadge as statusBadge } from "~/components/FamilyContext";
 import { Alert, Badge, Button, Card, EmptyState, Page, PageHeader, buttonClass, cx, inputClass } from "~/components/ui";
 import { AddressBook, ChatCircleDots, Check, Copy, EnvelopeSimple, PaperPlaneTilt, PencilSimple, Plus, X } from "@phosphor-icons/react";
@@ -178,7 +179,7 @@ export default function Families({ loaderData, actionData }: Route.ComponentProp
       : null;
   const invitingAll = navigation.state === "submitting" && navigation.formData?.get("_action") === "inviteAll";
   const toInvite = families.filter((f) => needsInvite(f, isOwner)).length;
-  const joined = households.filter((h) => h.some((f) => f.status === "joined")).length;
+  const joined = households.filter(householdOnApp).length;
   const outcomes = actionData && "outcomes" in actionData ? actionData.outcomes : [];
 
   return (
