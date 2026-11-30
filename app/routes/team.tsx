@@ -11,7 +11,7 @@ import { navMotion } from "~/utils/nav-motion";
 import { TabTransition, type TransitionTab } from "~/components/TabTransition";
 import { useEffect, useRef, useState } from "react";
 import { countTasksToConfirm } from "~/utils/tasks.server";
-import { countPaymentsToConfirm } from "~/utils/venmo-payments.server";
+import { countPaymentsToConfirm } from "~/utils/payment-accounts.server";
 import { AddressBook, Archive, CalendarBlank, ChatsCircle, Coins, Gear, House, ImagesSquare, ListChecks, UsersThree } from "@phosphor-icons/react";
 import { teamPath } from "~/utils/team-path";
 

@@ -1,15 +1,15 @@
 import type { Route } from "./+types/pay";
-import { useState } from "react";
 import { Link, data } from "react-router";
 import { findPayFamily, payView } from "~/utils/billing.server";
-import { formatCents, plainAmount } from "~/utils/money";
 import { AppMark } from "~/components/AppMark";
 import { Amount, InvoiceCard } from "~/components/money";
 import { Card, buttonClass } from "~/components/ui";
-import { CheckCircle, Copy, LinkBreak } from "@phosphor-icons/react";
+import { CheckCircle, LinkBreak } from "@phosphor-icons/react";
+import { PayOptions } from "~/components/PayOptions";
 
 // A family's invoices without signing in, from the link in their invoice
-// email (or one the coach texted). Read only: paying happens on Venmo, and
+// email (or one the coach texted). Read only: paying happens on Venmo or
+// Zelle, and
 // the coach marks it paid once it arrives.
 
 export function meta({}: Route.MetaArgs) {
@@ -24,20 +24,12 @@ export async function loader({ params }: Route.LoaderArgs) {
   return data({
     found: true as const,
     teamName: found.team.name,
-    venmoHandle: found.team.venmoHandle,
+    payAccounts: found.team.payAccounts,
     kids: found.kids.map((k) => k.name.split(" ")[0]),
     ...view,
-    // The coach matches a payment by invoice number; no kids' names in a Venmo feed
+    // The coach matches a payment by invoice number; no kids' names in a Venmo feed or a bank statement
     note: `${found.team.name} · ${open.length ? `invoice ${open.map((n) => `#${n}`).join(", ")}` : "payment"}`,
   });
-}
-
-function venmoLink(handle: string, cents: number, note: string) {
-  // encodeURIComponent, not URLSearchParams: Venmo shows a "+" for a space literally
-  const query = Object.entries({ txn: "pay", amount: plainAmount(cents), note, audience: "private" })
-    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-    .join("&");
-  return `https://venmo.com/${encodeURIComponent(handle)}?${query}`;
 }
 
 export default function Pay({ loaderData }: Route.ComponentProps) {
@@ -76,18 +68,7 @@ function PayPage({ data: d }: { data: Extract<Route.ComponentProps["loaderData"]
           <>
             <p className="text-sm text-muted">You owe</p>
             <p className="font-display text-4xl font-bold"><Amount cents={d.owed} /></p>
-            {d.venmoHandle ? (
-              <div className="mt-4 space-y-3">
-                <a href={venmoLink(d.venmoHandle, d.owed, d.note)} className={buttonClass({ size: "lg", className: "w-full sm:w-auto" })}>
-                  Pay {formatCents(d.owed)} on Venmo
-                </a>
-                <p className="text-sm text-muted">
-                  Or send it yourself to <CopyText text={`@${d.venmoHandle}`} /> with the note <CopyText text={d.note} />, so the coach knows it's from you.
-                </p>
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-muted">Pay the coach the way they asked, and they'll mark it paid.</p>
-            )}
+            <PayOptions accounts={d.payAccounts} cents={d.owed} note={d.note} fallback="Pay the coach the way they asked, and they'll mark it paid." />
             <p className="mt-3 text-sm text-muted">The coach marks it paid once it arrives, so it can take a day to show here.</p>
           </>
         ) : d.dueBack > 0 ? (
@@ -119,25 +100,5 @@ function PayPage({ data: d }: { data: Extract<Route.ComponentProps["loaderData"]
         On the BenchTalk app? <Link to="/family/finances" className="font-semibold text-primary hover:underline">See it there</Link>
       </p>
     </>
-  );
-}
-
-function CopyText({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        navigator.clipboard?.writeText(text).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-      className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-ink ring-1 ring-line hover:bg-primary-soft"
-      title="Copy"
-    >
-      {text}
-      {copied ? <CheckCircle size={14} weight="fill" className="text-success" /> : <Copy size={14} />}
-    </button>
   );
 }

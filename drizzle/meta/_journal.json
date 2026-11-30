@@ -232,6 +232,13 @@
       "when": 1795897786306,
       "tag": "0032_guest_players",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1795992259781,
+      "tag": "0033_payment_accounts",
+      "breakpoints": true
     }
   ]
 }

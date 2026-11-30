@@ -7,10 +7,11 @@ import { familyInvoices, type InvoiceView } from "~/utils/billing.server";
 import { FormError, newFormKey, readCents, readClientKey, readId, readMethod, readText, runLedgerAction } from "~/utils/ledger-forms.server";
 import { alertStaff } from "~/utils/staff-alerts.server";
 import { METHOD_LABELS, type PaymentMethod } from "~/utils/ledger";
-import { formatCents, plainAmount } from "~/utils/money";
+import { formatCents } from "~/utils/money";
 import { Amount, InvoiceCard, LedgerForm, MethodField, MoneyField, TextField, memberLineText } from "~/components/money";
 import { Badge, Card, buttonClass, cx } from "~/components/ui";
-import { CheckCircle, Copy, HourglassMedium } from "@phosphor-icons/react";
+import { CheckCircle, HourglassMedium } from "@phosphor-icons/react";
+import { PayOptions } from "~/components/PayOptions";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
 
@@ -84,14 +85,6 @@ export default function FamilyMoney({ loaderData }: Route.ComponentProps) {
   );
 }
 
-function venmoLink(handle: string, cents: number, note: string) {
-  // encodeURIComponent, not URLSearchParams: Venmo shows a "+" for a space literally
-  const query = Object.entries({ txn: "pay", amount: plainAmount(cents), note, audience: "private" })
-    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-    .join("&");
-  return `https://venmo.com/${encodeURIComponent(handle)}?${query}`;
-}
-
 function TeamMoney({ money, formKey, showTeam }: { money: FamilyTeamMoney & { invoices: InvoiceView[] }; formKey: string; showTeam: boolean }) {
   const [telling, setTelling] = useState(false);
   const note = `${money.teamName} · ref ${money.refCode}`;
@@ -111,18 +104,12 @@ function TeamMoney({ money, formKey, showTeam }: { money: FamilyTeamMoney & { in
           <>
             <p className="text-sm text-muted">You owe</p>
             <p className="font-display text-4xl font-bold"><Amount cents={money.owed} /></p>
-            {money.venmoHandle ? (
-              <div className="mt-4 space-y-3">
-                <a href={venmoLink(money.venmoHandle, money.owed, note)} className={buttonClass({ size: "lg", className: "w-full sm:w-auto" })}>
-                  Pay {formatCents(money.owed)} on Venmo
-                </a>
-                <p className="text-sm text-muted">
-                  Or send it yourself to <CopyText text={`@${money.venmoHandle}`} /> with the note <CopyText text={note} />, so the coach knows it's from you.
-                </p>
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-muted">Pay the coach the way they asked (cash, check or Venmo), then tell them below.</p>
-            )}
+            <PayOptions
+              accounts={money.payAccounts}
+              cents={money.owed}
+              note={note}
+              fallback="Pay the coach the way they asked (cash, check, Venmo or Zelle), then tell them below."
+            />
           </>
         ) : money.dueBack > 0 ? (
           <>
@@ -148,7 +135,7 @@ function TeamMoney({ money, formKey, showTeam }: { money: FamilyTeamMoney & { in
                 <input type="hidden" name="teamId" value={money.teamId} />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <MoneyField name="cents" id={`claim-${money.teamId}`} label="How much you sent" defaultCents={money.owed - pendingCents || null} />
-                  <MethodField />
+                  <MethodField defaultValue={money.payAccounts[0]?.provider ?? "venmo"} />
                 </div>
                 <TextField name="note" label="Anything the coach should know" placeholder="Sent from my husband's account" />
               </LedgerForm>
@@ -259,25 +246,5 @@ function PendingClaim({ claim }: { claim: { id: string; cents: number; method: P
         <input type="hidden" name="claimId" value={claim.id} />
       </LedgerForm>
     </div>
-  );
-}
-
-function CopyText({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        navigator.clipboard?.writeText(text).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-      className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-ink ring-1 ring-line hover:bg-primary-soft"
-      title="Copy"
-    >
-      {text}
-      {copied ? <CheckCircle size={14} weight="fill" className="text-success" /> : <Copy size={14} />}
-    </button>
   );
 }

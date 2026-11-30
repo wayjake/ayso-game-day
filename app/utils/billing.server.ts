@@ -49,7 +49,7 @@ import {
   type TxnKind,
 } from "~/utils/ledger";
 import { sumCents, type Cents } from "~/utils/money";
-import { memberKey, postTxnIn, type Tx } from "~/utils/ledger.server";
+import { memberKey, payAccountsByTeam, postTxnIn, type Tx } from "~/utils/ledger.server";
 import { getTeamStaff } from "~/utils/team-access.server";
 import { sendPush } from "~/utils/push.server";
 import { coachFromAddress, familyDeliveryAddress, sendEmail } from "~/utils/email.server";
@@ -880,7 +880,7 @@ export async function sendInvoices(teamId: string, by: string, formKey: string, 
 // /pay/<team id>.<player id>.<player id>.<signature>, dot-separated since ids
 // (UUIDs) and the signature (base64url) both have dashes. Nothing is stored, so a link keeps
 // working as long as the kids are on the team. It only shows what they owe;
-// paying happens on Venmo.
+// paying happens on Venmo or Zelle.
 
 function paySignature(teamId: string, ids: string) {
   const secret = process.env.SESSION_SECRET || "dev-secret-change-in-production";
@@ -907,8 +907,9 @@ export async function findPayFamily(token: string) {
   const given = Buffer.from(signature);
   const expected = Buffer.from(paySignature(teamId, ids.join(".")));
   if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
-  const [team] = await db.select({ id: teams.id, name: teams.name, venmoHandle: teams.venmoHandle }).from(teams).where(eq(teams.id, teamId)).limit(1);
-  if (!team) return null;
+  const [row] = await db.select({ id: teams.id, name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  if (!row) return null;
+  const team = { ...row, payAccounts: (await payAccountsByTeam([row.id])).get(row.id) ?? [] };
   const kids = await db
     .select({ id: players.id, name: players.name })
     .from(players)

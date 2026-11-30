@@ -1,13 +1,12 @@
 import type { Route } from "./+types/team.money";
 import { Link, data, useFetcher } from "react-router";
 import { and, eq } from "drizzle-orm";
-import { db, ledgerClaims, teams } from "~/db";
+import { db, ledgerClaims } from "~/db";
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess } from "~/utils/team-access.server";
 import {
   LedgerError,
   activityNames,
-  cleanVenmoHandle,
   describeBook,
   fundBalances,
   getItems,
@@ -20,7 +19,7 @@ import {
   reverseTxn,
   summarizeItems,
 } from "~/utils/ledger.server";
-import { newFormKey, readCents, readClientKey, readDate, readId, readMethod, runLedgerAction } from "~/utils/ledger-forms.server";
+import { FormError, newFormKey, readCents, readClientKey, readDate, readId, readMethod, runLedgerAction } from "~/utils/ledger-forms.server";
 import { CATEGORY_LABELS, METHOD_LABELS, type PaymentMethod } from "~/utils/ledger";
 import { formatCents, sumCents } from "~/utils/money";
 import { todayISO } from "~/utils/dates";
@@ -32,7 +31,16 @@ import { invoicePreview, pendingShareChanges, shareTotals } from "~/utils/billin
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { teamPath } from "~/utils/team-path";
 import { teamFamilies } from "~/utils/billing.server";
-import { dismissVenmoPayment, pendingClaimIdsCoveredByVenmo, pendingVenmoPayments, recordVenmoPayment, venmoAutoStatus } from "~/utils/venmo-payments.server";
+import {
+  addPayAccount,
+  dismissReceivedPayment,
+  payAccountsLastEmail,
+  pendingClaimIdsCoveredByEmails,
+  pendingReceivedPayments,
+  recordReceivedPayment,
+  teamPayAccounts,
+} from "~/utils/payment-accounts.server";
+import { PAY_PROVIDERS, PROVIDER_LABELS, accountLabel, isPayProvider, type PayProvider } from "~/utils/payment-accounts";
 import { familyEmails, familyMembersFromKey } from "~/utils/billing.server";
 import { afterPayment, appOrigin, receiptMessage, receiptsByTxn, sendReceiptNow } from "~/utils/receipts.server";
 
@@ -43,17 +51,18 @@ export function meta() {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   const { team } = await requireTeamAccess((await teamIdFromCode(params.teamCode)), user.id);
-  const [book, items, allClaims, venmoRows, families, venmoAuto] = await Promise.all([
+  const [book, items, allClaims, receivedRows, families, accounts] = await Promise.all([
     loadBook(team.id),
     getItems(team.id),
     pendingClaims(team.id),
-    pendingVenmoPayments(team.id),
+    pendingReceivedPayments(team.id),
     teamFamilies(db, team.id),
-    venmoAutoStatus(team.id),
+    teamPayAccounts(team.id),
   ]);
-  // A family's "I sent a payment" that a Venmo email shows arrived: recording
-  // the Venmo payment confirms it, so it isn't listed twice
-  const covered = await pendingClaimIdsCoveredByVenmo(team.id, venmoRows);
+  // A family's "I sent a payment" that a Venmo or Zelle email shows arrived:
+  // recording that payment confirms it, so it isn't listed twice
+  const covered = await pendingClaimIdsCoveredByEmails(team.id, receivedRows);
+  const lastEmail = await payAccountsLastEmail(accounts);
   const claims = allClaims.filter((c) => !covered.includes(c.id));
   const familyName = new Map(families.map((f) => [f.key, f.name]));
   const members = await getMembers(team.id, book);
@@ -75,7 +84,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return data({
     teamId: team.id,
     teamCode: team.code,
-    venmoHandle: team.venmoHandle,
+    payAccounts: accounts.map((a) => ({ id: a.id, provider: a.provider, handle: a.handle, name: a.name, lastEmailAt: lastEmail[a.id] ?? null })),
     formKey: newFormKey(),
     today: todayISO(),
     cash: held.cash,
@@ -106,8 +115,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     claims: await Promise.all(
       claims.map(async (c) => ({ ...c, forNames: c.playerIds.map((id) => playerName.get(id) ?? "a player"), hasEmail: (await familyEmails(team.id, c.playerIds)).length > 0 }))
     ),
-    venmoPayments: venmoRows.map((v) => ({
+    receivedPayments: receivedRows.map((v) => ({
       id: v.id,
+      provider: v.provider,
       payerName: v.payerName,
       cents: v.cents,
       note: v.note,
@@ -127,7 +137,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         return { key: f.key, name: f.name, staff, hasEmail: !staff && (await familyEmails(team.id, kids)).length > 0 };
       })
     ),
-    venmoAuto,
     toInvoice: await invoicePreview(team.id).then((p) => ({ families: p.drafts.length, totalCents: p.totalCents })),
     activity: activity.map((a) => ({ ...a, receipt: familyPayments.has(a.id) && !a.reversed ? receipts[a.id] ?? { lastAt: null, count: 0 } : null })),
   });
@@ -139,10 +148,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   const formData = await request.formData();
   const intent = formData.get("_action");
 
-  if (intent === "venmo") {
+  if (intent === "addAccount") {
     return runLedgerAction(async () => {
-      const handle = cleanVenmoHandle(String(formData.get("venmoHandle") ?? ""));
-      await db.update(teams).set({ venmoHandle: handle, updatedAt: new Date().toISOString() }).where(eq(teams.id, team.id));
+      const provider = formData.get("provider");
+      if (!isPayProvider(provider)) throw new FormError("Pick Venmo or Zelle");
+      await addPayAccount(team.id, provider, String(formData.get("handle") ?? ""), String(formData.get("name") ?? ""), user.id);
     });
   }
 
@@ -177,11 +187,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     });
   }
 
-  if (intent === "recordVenmo") {
-    // The Venmo flow always emails the family a receipt
+  if (intent === "recordReceived") {
+    // A payment from a forwarded Venmo or Zelle email always emails the family a receipt
     return runLedgerAction(async () => {
-      const posted = await recordVenmoPayment(team.id, readId(formData, "venmoId"), String(formData.get("familyKey") ?? ""), user.id);
-      return receiptMessage(await afterPayment({ teamId: team.id, ...posted, by: user, receipt: true, origin: appOrigin(request), how: "a Venmo payment" }));
+      const { provider, ...posted } = await recordReceivedPayment(team.id, readId(formData, "paymentId"), String(formData.get("familyKey") ?? ""), user.id);
+      return receiptMessage(await afterPayment({ teamId: team.id, ...posted, by: user, receipt: true, origin: appOrigin(request), how: `a ${PROVIDER_LABELS[provider]} payment` }));
     });
   }
 
@@ -189,8 +199,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     return runLedgerAction(() => sendReceiptNow(team.id, readId(formData, "txnId"), user.id, appOrigin(request)));
   }
 
-  if (intent === "dismissVenmo") {
-    return runLedgerAction(() => dismissVenmoPayment(team.id, readId(formData, "venmoId"), user.id));
+  if (intent === "dismissReceived") {
+    return runLedgerAction(() => dismissReceivedPayment(team.id, readId(formData, "paymentId"), user.id));
   }
 
   if (intent === "dismissClaim") {
@@ -210,7 +220,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   return data({ ok: false as const, error: "Unknown action" }, { status: 400 });
 }
 
-// A payment someone recorded by hand that looks like this Venmo one: same
+// A payment someone recorded by hand that looks like this Venmo or Zelle one: same
 // amount, same family, within a few days. Shown as a warning, never decided for them.
 function alreadyRecordedOn(book: Awaited<ReturnType<typeof loadBook>>, v: { familyKey: string | null; cents: number; paidOn: string | null }) {
   if (!v.familyKey) return null;
@@ -222,6 +232,7 @@ function alreadyRecordedOn(book: Awaited<ReturnType<typeof loadBook>>, v: { fami
       t.kind === "payment" &&
       !t.reversed &&
       !t.clientKey.startsWith("venmo:") &&
+      !t.clientKey.startsWith("zelle:") &&
       Math.abs(day(t.occurredOn) - day(paid)) <= 3 * 86400000 &&
       t.lines.some((l) => l.account.type === "cash" && l.cents === v.cents) &&
       t.lines.some((l) => (l.account.type === "player" || l.account.type === "staff") && l.account.id && ids.has(l.account.id))
@@ -230,7 +241,7 @@ function alreadyRecordedOn(book: Awaited<ReturnType<typeof loadBook>>, v: { fami
 }
 
 export default function Money({ loaderData }: Route.ComponentProps) {
-  const { teamCode, venmoHandle, formKey, today, cash, totals, items, people, claims, venmoPayments, families, venmoAuto, activity, toInvoice } = loaderData;
+  const { teamCode, payAccounts, formKey, today, cash, totals, items, people, claims, receivedPayments, families, activity, toInvoice } = loaderData;
   const base = teamPath(teamCode, "finances");
   const newItem = (
     <Link to={`${base}/items/new`} className={buttonClass()}>
@@ -278,14 +289,14 @@ export default function Money({ loaderData }: Route.ComponentProps) {
 
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-8">
-          {claims.length + venmoPayments.length > 0 && (
+          {claims.length + receivedPayments.length > 0 && (
             <section>
               <h2 className="mb-3 flex items-center gap-2 font-semibold">
-                Payments to confirm <Badge tone="warning">{claims.length + venmoPayments.length}</Badge>
+                Payments to confirm <Badge tone="warning">{claims.length + receivedPayments.length}</Badge>
               </h2>
               <ul className="space-y-3">
-                {venmoPayments.map((v) => (
-                  <VenmoPaymentCard key={v.id} payment={v} families={families} formKey={formKey} />
+                {receivedPayments.map((v) => (
+                  <ReceivedPaymentCard key={v.id} payment={v} families={families} formKey={formKey} />
                 ))}
                 {claims.map((c) => (
                   <ClaimCard key={c.id} claim={c} formKey={formKey} today={today} />
@@ -317,7 +328,7 @@ export default function Money({ loaderData }: Route.ComponentProps) {
             {items.length === 0 ? (
               <Card>
                 <EmptyState icon={<Receipt size={24} />} title="No expenses yet" action={newItem}>
-                  Add an expense like ref fees, a tournament or the hotel, and pick who shares it. Track what the team has paid and what each family still owes. Families pay you on Venmo.
+                  Add an expense like ref fees, a tournament or the hotel, and pick who shares it. Track what the team has paid and what each family still owes. Families pay you on Venmo or Zelle.
                 </EmptyState>
               </Card>
             ) : (
@@ -384,7 +395,7 @@ export default function Money({ loaderData }: Route.ComponentProps) {
         </div>
 
         <aside className="space-y-8">
-          <VenmoCard handle={venmoHandle} formKey={formKey} setupPath={`${base}/venmo`} autoLastAt={venmoAuto.lastAt} />
+          <PayAccountsCard accounts={payAccounts} formKey={formKey} base={base} />
 
           <section>
             <h2 className="mb-3 font-semibold">People</h2>
@@ -474,13 +485,14 @@ function ClaimCard({
   );
 }
 
-function VenmoPaymentCard({
+function ReceivedPaymentCard({
   payment,
   families,
   formKey,
 }: {
   payment: {
     id: string;
+    provider: PayProvider;
     payerName: string;
     cents: number;
     note: string | null;
@@ -497,25 +509,31 @@ function VenmoPaymentCard({
   const dismiss = useFetcher();
   const [familyKey, setFamilyKey] = useState(payment.familyKey ?? "");
   const matched = families.find((f) => f.key === payment.familyKey);
+  const label = PROVIDER_LABELS[payment.provider];
+  const noteWord = payment.provider === "zelle" ? "memo" : "note";
   const how =
     payment.matchedBy === "invoice"
-      ? "Matched by the invoice number in the note."
+      ? `Matched by the invoice number in the ${noteWord}.`
       : payment.matchedBy === "ref"
-        ? "Matched by the ref code in the note."
+        ? `Matched by the ref code in the ${noteWord}.`
         : payment.matchedBy === "payer"
           ? `${payment.payerName} paid for them last time.`
-          : null;
+          : payment.matchedBy === "name"
+            ? `A parent in this family is named ${payment.payerName}. Check it's them.`
+            : null;
   return (
     <li>
       <Card className="p-4">
         <p className="text-sm">
-          <span className="font-semibold">{payment.payerName}</span> paid you <Amount cents={payment.cents} className="font-semibold" /> on Venmo
+          <span className="font-semibold">{payment.payerName}</span> paid you <Amount cents={payment.cents} className="font-semibold" /> on {label}
           {payment.paidOn ? ` on ${shortDate(payment.paidOn)}` : ""}.
         </p>
         {payment.note && <p className="mt-1 text-sm text-muted">“{payment.note}”</p>}
         {!payment.verified && (
           <p className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-ink">
-            We couldn't confirm this email really came from Venmo. Check that it's in your Venmo app before you record it.
+            {payment.provider === "zelle"
+              ? "We couldn't confirm this email really came from your bank. Check that the money is in your account before you record it."
+              : "We couldn't confirm this email really came from Venmo. Check that it's in your Venmo app before you record it."}
           </p>
         )}
         {payment.alreadyRecorded && (
@@ -523,8 +541,8 @@ function VenmoPaymentCard({
             A {formatCents(payment.cents)} payment for them was already recorded on {shortDate(payment.alreadyRecorded)}. If that's this one, dismiss it here.
           </p>
         )}
-        <LedgerForm intent="recordVenmo" formKey={`${formKey}-v-${payment.id}`} submitLabel="Record it" className="mt-3">
-          <input type="hidden" name="venmoId" value={payment.id} />
+        <LedgerForm intent="recordReceived" formKey={`${formKey}-v-${payment.id}`} submitLabel="Record it" className="mt-3">
+          <input type="hidden" name="paymentId" value={payment.id} />
           <div>
             <label htmlFor={`venmo-${payment.id}-family`} className={labelClass}>
               Who it's for
@@ -552,15 +570,15 @@ function VenmoPaymentCard({
               </optgroup>
             </select>
             <p className={hintClass}>
-              {matched && familyKey === matched.key && how ? how : matched ? "You picked someone else: it's recorded for them." : "Nothing in the note said who it's from, so pick the family."}
+              {matched && familyKey === matched.key && how ? how : matched ? "You picked someone else: it's recorded for them." : `Nothing in the ${noteWord} said who it's from, so pick the family.`}
               {payment.coversClaim ? " This also confirms the payment they told you about." : ""}
               {receiptNote(families.find((f) => f.key === familyKey))}
             </p>
           </div>
         </LedgerForm>
         <dismiss.Form method="post" className="mt-2 border-t border-line pt-2">
-          <input type="hidden" name="_action" value="dismissVenmo" />
-          <input type="hidden" name="venmoId" value={payment.id} />
+          <input type="hidden" name="_action" value="dismissReceived" />
+          <input type="hidden" name="paymentId" value={payment.id} />
           <button type="submit" className="tap text-sm font-semibold text-muted hover:text-danger" disabled={dismiss.state !== "idle"}>
             Not a team payment: dismiss
           </button>
@@ -579,53 +597,96 @@ function shortDate(iso: string) {
   return new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function VenmoCard({ handle, formKey, setupPath, autoLastAt }: { handle: string | null; formKey: string; setupPath: string; autoLastAt: string | null }) {
-  const [editing, setEditing] = useState(!handle);
+// Where families send money: every Venmo and Zelle account, each opening its
+// setup page (forwarding, edit, remove), and a form to add another
+function PayAccountsCard({
+  accounts,
+  formKey,
+  base,
+}: {
+  accounts: { id: string; provider: PayProvider; handle: string; name: string | null; lastEmailAt: string | null }[];
+  formKey: string;
+  base: string;
+}) {
+  const [adding, setAdding] = useState(accounts.length === 0);
+  const [provider, setProvider] = useState<PayProvider>(accounts.some((a) => a.provider === "venmo") ? "zelle" : "venmo");
   return (
     <section>
-      <h2 className="mb-3 font-semibold">Venmo</h2>
-      <Card className="p-4">
-        {editing ? (
-          <LedgerForm intent="venmo" formKey={formKey} submitLabel="Save" onDone={() => setEditing(false)}>
-            <div>
-              <label htmlFor="venmoHandle" className={labelClass}>Families pay this Venmo account</label>
-              <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted" aria-hidden>@</span>
-                <input
-                  id="venmoHandle"
-                  name="venmoHandle"
-                  defaultValue={handle ?? ""}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder="your-venmo"
-                  className={cx(inputClass, "pl-7")}
-                />
-              </div>
-              <p className={hintClass}>Their Pay button opens Venmo with the amount filled in. Leave empty to hide it.</p>
-            </div>
-          </LedgerForm>
-        ) : (
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <span>
-              Families pay <span className="font-semibold">@{handle}</span>
-            </span>
-            <button type="button" onClick={() => setEditing(true)} className="tap font-semibold text-primary hover:underline">
-              Change
+      <h2 className="mb-3 font-semibold">How families pay</h2>
+      <Card>
+        {accounts.length > 0 && (
+          <ul className="divide-y divide-line">
+            {accounts.map((a) => (
+              <li key={a.id}>
+                <Link to={`${base}/accounts/${a.id}`} className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-surface-2">
+                  <span className="min-w-0">
+                    <span className="block truncate">
+                      <span className="font-semibold">{PROVIDER_LABELS[a.provider]}</span> {accountLabel(a)}
+                    </span>
+                    <span className="block text-muted">
+                      {a.lastEmailAt
+                        ? `Matching payments. Last one ${new Date(a.lastEmailAt.replace(" ", "T") + (a.lastEmailAt.includes("Z") ? "" : "Z")).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`
+                        : "Set up matching payments"}
+                    </span>
+                  </span>
+                  <CaretRight size={16} className="shrink-0 text-muted" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={cx("p-4", accounts.length > 0 && "border-t border-line")}>
+          {adding ? (
+            <LedgerForm intent="addAccount" formKey={`${formKey}-account`} submitLabel="Add it" onDone={() => setAdding(false)}>
+              <fieldset>
+                <legend className={labelClass}>{accounts.length ? "Add another way to pay" : "Where families send money"}</legend>
+                <div className="flex gap-2">
+                  {PAY_PROVIDERS.map((p) => (
+                    <label key={p} className={cx(buttonClass({ variant: provider === p ? "primary" : "secondary", size: "sm" }), "cursor-pointer")}>
+                      <input type="radio" name="provider" value={p} checked={provider === p} onChange={() => setProvider(p)} className="sr-only" />
+                      {PROVIDER_LABELS[p]}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {provider === "venmo" ? (
+                <div>
+                  <label htmlFor="account-handle" className={labelClass}>Venmo username</label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted" aria-hidden>@</span>
+                    <input id="account-handle" key="venmo" name="handle" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="your-venmo" className={cx(inputClass, "pl-7")} required />
+                  </div>
+                  <p className={hintClass}>Their Pay button opens Venmo with the amount filled in.</p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label htmlFor="account-handle" className={labelClass}>Zelle email or phone</label>
+                    <input id="account-handle" key="zelle" name="handle" type="text" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="coach@example.com" className={inputClass} required />
+                  </div>
+                  <div>
+                    <label htmlFor="account-name" className={labelClass}>Name on the account (optional)</label>
+                    <input id="account-name" name="name" type="text" placeholder="Sam Rivera" className={inputClass} />
+                    <p className={hintClass}>Zelle shows families this name before they send, so they know it's you.</p>
+                  </div>
+                </>
+              )}
+            </LedgerForm>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setProvider(accounts.some((a) => a.provider === "venmo") ? "zelle" : "venmo");
+                setAdding(true);
+              }}
+              className="tap flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              <Plus size={16} weight="bold" />
+              Add Venmo or Zelle
             </button>
-          </div>
-        )}
-        {handle && (
-          <Link to={setupPath} className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
-            <span>
-              <span className="block font-semibold text-ink">Match payments automatically</span>
-              <span className="block text-muted">
-                {autoLastAt ? `On. Last Venmo email ${new Date(autoLastAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.` : "Forward Venmo's emails here and each payment is matched to its family."}
-              </span>
-            </span>
-            <CaretRight size={16} className="shrink-0 text-muted" />
-          </Link>
-        )}
+          )}
+          {accounts.length === 0 && <p className="mt-3 text-xs text-muted">With none, families are told to pay you the way you asked.</p>}
+        </div>
       </Card>
     </section>
   );

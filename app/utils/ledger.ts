@@ -10,7 +10,7 @@
 //   staff   (one per staff member) > 0 they owe the team (their own share), < 0 the team owes them (fronted)
 //   item    (one per expense)      < 0 billed to people and not yet paid out to whoever it's for
 //   fund    (team fund, savings)   < 0 money in the fund
-//   cash    (one per team)         > 0 money the team holds (Venmo, cash, checks)
+//   cash    (one per team)         > 0 money the team holds (Venmo, Zelle, cash, checks)
 
 import { allocate, isCents, sumCents, type Cents } from "./money.ts";
 import { compareIds } from "./ids.ts";
@@ -51,9 +51,9 @@ export const CATEGORY_LABELS: Record<ItemCategory, string> = {
   other: "Other",
 };
 
-export const PAYMENT_METHODS = ["venmo", "card", "cash", "check", "other"] as const;
+export const PAYMENT_METHODS = ["venmo", "zelle", "card", "cash", "check", "other"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-export const METHOD_LABELS: Record<PaymentMethod, string> = { venmo: "Venmo", card: "Credit card", cash: "Cash", check: "Check", other: "Other" };
+export const METHOD_LABELS: Record<PaymentMethod, string> = { venmo: "Venmo", zelle: "Zelle", card: "Credit card", cash: "Cash", check: "Check", other: "Other" };
 
 // How staff read each kind in activity and undo messages. "Charge" is kept for
 // a card actually being charged, which the app doesn't do yet.
