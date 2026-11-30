@@ -86,7 +86,10 @@ const SPECIAL: Record<string, Record<string, string>> = {
   conversation_reads: { last_read_message_id: marker("last_read_message_id") },
   conversation_read_marks: { up_to_message_id: `coalesce(${marker("up_to_message_id")}, ${ZERO_ID})` },
   ledger_claims: {
-    player_ids: `(SELECT json_group_array(m."new") FROM json_each(src."player_ids") j JOIN "_id_map" m ON m."tbl" = 'players' AND m."old" = j."value")`,
+    // Kept in the order picked: credit over what's owed goes to the first kid
+    // (paymentLines). json_group_array has no ORDER BY of its own, and without
+    // the ordered subquery SQLite 3.51 handed the kids back sorted by old id.
+    player_ids: `(SELECT json_group_array("new") FROM (SELECT m."new" FROM json_each(src."player_ids") j JOIN "_id_map" m ON m."tbl" = 'players' AND m."old" = j."value" ORDER BY j."key"))`,
   },
   ledger_invoices: {
     // "players:3,7" or "staff:12", as the family was keyed when it was sent
