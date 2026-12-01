@@ -2,10 +2,20 @@
 
 import type { AIExtractionResult, ExtractedPlayer } from './types';
 import type { FileCategory } from './validation';
+import type { TeamKind } from '~/utils/team-words';
 
-const ROSTER_EXTRACTION_SYSTEM_PROMPT = `You are a data extraction assistant for a youth soccer team management app.
+// On an adult team each player signs in with their own email, so the AI also
+// reads it, and only when the roster clearly gives it as the player's own.
+const ADULT_CONTACT_RULES = `
+THIS IS AN ADULT TEAM: the players are adults who use the app themselves.
+- Extract each player's own email address and phone number if present.
+- Only take an email or phone that belongs to the player. If a column is clearly for a parent, guardian, spouse or emergency contact, leave email and phone out for that player.
+- Never guess or invent an email. Leave it out if it's missing or unreadable.
+`;
+
+const promptFor = (kind: TeamKind) => `You are a data extraction assistant for a ${kind === 'adult' ? 'adult' : 'youth'} soccer team management app.
 Your task is to extract player roster information from the provided content.
-
+${kind === 'adult' ? ADULT_CONTACT_RULES : ''}
 EXTRACTION RULES:
 1. Extract player names - look for full names (first and last when available)
 2. Extract jersey numbers if present (typically 1-99)
@@ -27,6 +37,31 @@ COMMON FORMATS TO RECOGNIZE:
 OUTPUT FORMAT:
 Return data using the extract_roster_data tool with an array of player objects.
 Each player should have: name (required), jerseyNumber (optional), preferredPositions (optional array), notes (optional), confidence (required, 0-1).`;
+
+const contactProperties = {
+  email: { type: 'string', description: "The player's own email address, only if given for the player themselves" },
+  phone: { type: 'string', description: "The player's own phone number, only if given for the player themselves" },
+};
+
+const toolFor = (kind: TeamKind) =>
+  kind === 'adult'
+    ? {
+        ...extractionTool,
+        input_schema: {
+          ...extractionTool.input_schema,
+          properties: {
+            ...extractionTool.input_schema.properties,
+            players: {
+              ...extractionTool.input_schema.properties.players,
+              items: {
+                ...extractionTool.input_schema.properties.players.items,
+                properties: { ...extractionTool.input_schema.properties.players.items.properties, ...contactProperties },
+              },
+            },
+          },
+        },
+      }
+    : extractionTool;
 
 const extractionTool = {
   name: 'extract_roster_data',
@@ -154,7 +189,8 @@ function generateTempId(): string {
 export async function extractRosterData(
   fileContent: string | ArrayBuffer,
   fileCategory: FileCategory,
-  mimeType: string
+  mimeType: string,
+  kind: TeamKind = 'youth'
 ): Promise<{ success: true; players: ExtractedPlayer[]; extractionNotes?: string } | { success: false; error: string }> {
   try {
     const Anthropic = (await import('@anthropic-ai/sdk')).default;
@@ -168,14 +204,14 @@ export async function extractRosterData(
     const message = await anthropic.messages.create({
       model: 'claude-sonnet-4-5-20250929',
       max_tokens: 4000,
-      system: ROSTER_EXTRACTION_SYSTEM_PROMPT,
+      system: promptFor(kind),
       messages: [
         {
           role: 'user',
           content: content as any,
         },
       ],
-      tools: [extractionTool as any],
+      tools: [toolFor(kind) as any],
       tool_choice: { type: 'tool', name: 'extract_roster_data' },
     });
 
@@ -192,8 +228,11 @@ export async function extractRosterData(
     const result = (toolUse as any).input as AIExtractionResult;
 
     // Add temp IDs to extracted players
-    const playersWithIds: ExtractedPlayer[] = result.players.map((player) => ({
+    // Youth teams never take contacts from an import (parents are added on
+    // their own pages), whatever the model returned
+    const playersWithIds: ExtractedPlayer[] = result.players.map(({ email, phone, ...player }) => ({
       ...player,
+      ...(kind === 'adult' ? { email: email?.trim() || undefined, phone: phone?.trim() || undefined } : {}),
       tempId: generateTempId(),
     }));
 

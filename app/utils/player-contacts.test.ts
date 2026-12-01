@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseAdultContacts, readAdultContactsForm, readRelationship, relationshipChoices, type AdultContactsForm } from "./player-contacts.ts";
+import { parseAdultContacts, planImportContacts, readAdultContactsForm, readRelationship, relationshipChoices, type AdultContactsForm } from "./player-contacts.ts";
 
 const blank: AdultContactsForm = { email: "", phone: "", emergencyName: "", emergencyPhone: "", emergencyEmail: "" };
 const parse = (f: Partial<AdultContactsForm>) => parseAdultContacts({ ...blank, ...f });
@@ -53,4 +53,61 @@ test("contacts pages: reading the relationship", () => {
   assert.ok("error" in readRelationship("adult", ""));
   assert.deepEqual(readRelationship("adult", "parent", "parent"), { relationship: "parent" });
   assert.ok("error" in readRelationship("youth", "cousin"));
+});
+
+test("import: each new player gets their own email, lowercased", () => {
+  const { contacts, notes } = planImportContacts(
+    [
+      { key: "a", name: "Ana Diaz", email: " Ana@Example.com ", phone: "555-0100" },
+      { key: "b", name: "Ben Ito", email: "" },
+    ],
+    []
+  );
+  assert.deepEqual(contacts.get("a"), { email: "ana@example.com", phone: "555-0100" });
+  assert.deepEqual(contacts.get("b"), { email: null, phone: null });
+  assert.deepEqual(notes, []);
+});
+
+test("import: invalid, shared and taken emails are left off with a note", () => {
+  const { contacts, notes } = planImportContacts(
+    [
+      { key: "a", name: "Ana Diaz", email: "not-an-email" },
+      { key: "b", name: "Ben Ito", email: "same@example.com" },
+      { key: "c", name: "Cy Park", email: "SAME@example.com" },
+      { key: "d", name: "Dee Fox", email: "taken@example.com" },
+    ],
+    [{ playerId: "p1", playerName: "Old Player", email: "taken@example.com" }]
+  );
+  assert.equal(contacts.get("a")!.email, null);
+  assert.equal(contacts.get("b")!.email, "same@example.com");
+  assert.equal(contacts.get("c")!.email, null);
+  assert.equal(contacts.get("d")!.email, null);
+  assert.equal(notes.length, 3);
+  assert.match(notes[0], /Ana Diaz.*isn't a valid email/);
+  assert.match(notes[1], /Cy Park.*also Ben Ito's/);
+  assert.match(notes[2], /Dee Fox.*already Old Player's/);
+});
+
+test("import: an existing player keeps the email they sign in with", () => {
+  const existing = [{ playerId: "p1", playerName: "Ana Diaz", email: "ana@example.com" }];
+  const { contacts, notes } = planImportContacts(
+    [
+      { key: "same", name: "Ana Diaz", email: "ana@example.com", existingPlayerId: "p1" },
+      { key: "other", name: "Ana Diaz", email: "ana.new@example.com", existingPlayerId: "p1" },
+    ],
+    existing
+  );
+  assert.equal(contacts.get("same")!.email, null);
+  assert.equal(contacts.get("other")!.email, null);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /keeps their current email, ana@example.com/);
+});
+
+test("import: an existing player without an email gets one", () => {
+  const { contacts, notes } = planImportContacts(
+    [{ key: "a", name: "Ana Diaz", email: "ana@example.com", existingPlayerId: "p1" }],
+    [{ playerId: "p2", playerName: "Ben Ito", email: "ben@example.com" }]
+  );
+  assert.equal(contacts.get("a")!.email, "ana@example.com");
+  assert.deepEqual(notes, []);
 });

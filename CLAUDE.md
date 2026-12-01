@@ -652,7 +652,7 @@ export async function action({ request }: Route.ActionArgs) {
 | Finances (ledger) | `/app/utils/money.ts` and `ledger.ts` (pure rules, unit tested), `ledger.server.ts` (`postTxn`/`postTxnIn`: every ledger write), `billing.server.ts` (shares and invoices), `ledger-forms.server.ts`, `/app/components/money.tsx`, `/app/routes/team.money*.tsx`, `family.money.tsx` |
 | Venmo and Zelle accounts | `/app/utils/payment-accounts.ts` and `payment-emails.ts` (pure, unit tested), `payment-accounts.server.ts` (accounts, receiving the emails, Record it), `/app/components/PayOptions.tsx`, `/app/routes/team.money.account.tsx` |
 | Tasks | `/app/utils/tasks.core.ts` (rules, shared with the MCP), `tasks.server.ts` (views, draft, `/todo` token), `tasks.ts`, `/app/components/tasks.tsx`, `FamilyTodo.tsx`, `/app/routes/team.tasks*.tsx`, `todo.tsx` |
-| Roster import and tasks MCP | `/mcp/roster-import.ts` (registered in `.mcp.json`, targets prod by default): `list_teams` (shows each team's code and id), `import_roster_csv`, `list_tasks`, `create_task`, `set_task_status`; `team_id` takes a team's id or code. Writes default to `dry_run`; test with `--db=file:<copy of dev.db>` |
+| Roster import and tasks MCP | `/mcp/roster-import.ts` (registered in `.mcp.json`, targets prod by default): `list_teams` (shows each team's code and id), `import_roster_csv` (`kind`: youth makes parent contacts, adult the player's own `self` email), `list_tasks`, `create_task`, `set_task_status`; `team_id` takes a team's id or code. Writes default to `dry_run`; test with `--db=file:<copy of dev.db>` |
 | AI Assistant | `/app/components/AIAssistantCoach.tsx` |
 | AI API Endpoint | `/app/api/ai-lineup/route.ts` |
 | Global Styles | `/app/app.css` |

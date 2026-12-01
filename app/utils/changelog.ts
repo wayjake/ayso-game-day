@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "Import an adult roster with emails",
+    summary: "On an adult team, Import roster brings in each player's own email too.",
+    changes: [
+      { kind: "improved", text: "Coaches of adult teams: Import roster now picks up each player's email and phone along with their name and number, and you can fix the email before importing. Players sign in with it. A player who already has an email keeps it, and any email that's invalid or shared by two players is left off and listed for you when the import finishes." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "Adult teams",
     summary: "Start an adult team, where every player gets the app themselves.",
     changes: [
