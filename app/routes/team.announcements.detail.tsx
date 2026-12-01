@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.announcements.detail";
 import { useEffect, useRef, useState } from "react";
 import { Form, Link, data, useFetcher, useNavigation, useSearchParams } from "react-router";
@@ -131,6 +132,7 @@ function StateBadge({ r, opensTracked }: { r: RecipientView; opensTracked: boole
 }
 
 export default function AnnouncementTracker({ loaderData, actionData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { team, me, announcement, senderName, recipients, stats, panel } = loaderData;
   const base = teamPath(team);
   const [params, setParams] = useSearchParams();
@@ -178,12 +180,12 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
       <PageHeader
         back={{ to: `${base}/announcements`, label: "Announcements", className: "lg:hidden" }}
         title={announcement.subject}
-        description={`Sent by ${senderName} · ${formatMessageDateTime(announcement.createdAt)} · ${stats.total} ${stats.total === 1 ? "family" : "families"}`}
+        description={`Sent by ${senderName} · ${formatMessageDateTime(announcement.createdAt)} · ${stats.total} ${stats.total === 1 ? w.family : w.families}`}
       />
 
       {actionData && "reminded" in actionData && typeof actionData.reminded === "number" && (
         <Alert tone="success" className="mb-4">
-          Reminder sent to {actionData.reminded} {actionData.reminded === 1 ? "family" : "families"}.
+          Reminder sent to {actionData.reminded} {actionData.reminded === 1 ? w.family : w.families}.
         </Alert>
       )}
 
@@ -217,7 +219,7 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
           </Card>
 
           {/* Filters */}
-          <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Filter families" data-tour="tracker-filters">
+          <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label={`Filter ${w.families}`} data-tour="tracker-filters">
             {chips.filter((c) => !c.hidden).map((c) => {
               const next = new URLSearchParams(params);
               next.set("filter", c.value);
@@ -246,7 +248,7 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
           <Card className="divide-y divide-line overflow-hidden">
             {shown.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-muted">
-                {filter === "needs" ? "Nothing needs you right now." : "No families here."}
+                {filter === "needs" ? "Nothing needs you right now." : `No ${w.families} here.`}
               </p>
             ) : (
               shown.map((r) => (
@@ -275,7 +277,7 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
                       {r.lastReply ? `“${r.lastReply.replace(/\s+/g, " ")}”`
                         : r.needsYouReason ? r.needsYouReason
                         : r.state === "bounced" ? r.bounceReason
-                        : r.acknowledgedAt ? `Got it from ${r.acknowledgedBy ?? "this family"} · ${formatMessageTime(r.acknowledgedAt)}`
+                        : r.acknowledgedAt ? `Got it from ${r.acknowledgedBy ?? `this ${w.family}`} · ${formatMessageTime(r.acknowledgedAt)}`
                         : r.sentAt ? `Sent ${formatMessageTime(r.sentAt)}${r.remindedAt ? ` · reminded ${formatMessageTime(r.remindedAt)}` : ""}`
                         : r.error ?? "Sending…"}
                     </p>
@@ -292,7 +294,7 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
               <input type="hidden" name="_action" value="remind" />
               <Button type="submit" variant="secondary" disabled={reminding} className="w-full sm:w-auto">
                 <BellRinging size={18} />
-                {reminding ? "Sending reminders…" : `Remind ${stats.awaiting} ${stats.awaiting === 1 ? "family" : "families"} who haven't responded`}
+                {reminding ? "Sending reminders…" : `Remind ${stats.awaiting} ${stats.awaiting === 1 ? `${w.family} who hasn't` : `${w.families} who haven't`} responded`}
               </Button>
             </Form>
           )}
@@ -341,6 +343,7 @@ function FamilyPanel({
   opensTracked: boolean;
   onClose: () => void;
 }) {
+  const w = useTeamWords();
   const { recipient: r, thread, notes } = panel;
   const reply = useFetcher<{ error?: string; ok?: boolean }>();
   const done = useFetcher();
@@ -415,9 +418,9 @@ function FamilyPanel({
               {r.lastReply ? (
                 <p className="whitespace-pre-wrap break-words rounded-2xl bg-surface-2 px-3 py-2 text-ink">{r.lastReply}</p>
               ) : (
-                <p className="text-muted">No reply from this family yet.</p>
+                <p className="text-muted">No reply from this {w.family} yet.</p>
               )}
-              <p className="text-muted">This went to every family, so replies are in the team chat, under the announcement.</p>
+              <p className="text-muted">This went to every {w.family}, so replies are in the team chat, under the announcement.</p>
               {r.conversationId && r.messageId && (
                 <Link
                   to={teamPath(teamCode, `messages/${r.conversationId}?thread=${r.messageId}`)}
@@ -430,7 +433,7 @@ function FamilyPanel({
             </div>
           ) : !r.mine && (
             <p className="px-4 py-3 text-sm text-muted">
-              What this family writes back goes to {senderName}'s private messages with them, so only {senderName} sees it.
+              What this {w.family} writes back goes to {senderName}'s private messages with them, so only {senderName} sees it.
             </p>
           )}
 
@@ -484,7 +487,7 @@ function FamilyPanel({
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={2000}
-                  placeholder="Reply to this family"
+                  placeholder={`Reply to this ${w.family}`}
                   className={cx(inputClass, "resize-y text-[16px] sm:text-sm")}
                 />
                 <Button type="submit" size="icon" disabled={!draft.trim() || sending || !r.conversationId} aria-label="Send reply">

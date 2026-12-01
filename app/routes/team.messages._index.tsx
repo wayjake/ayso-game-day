@@ -9,6 +9,7 @@ import { archivedChannels } from "~/utils/channels.server";
 import { NewMessageForm } from "~/components/PeoplePicker";
 import { familyLabel } from "~/utils/announcements.server";
 import { teamKindOf, teamWords } from "~/utils/team-words";
+import { teamKindById } from "~/utils/team-access.server";
 import { assignUnmatched, dismissUnmatched, listUnmatched } from "~/utils/inbound-email.server";
 import { formatMessageTime } from "~/utils/dates";
 import { stripQuotedReply } from "~/utils/email-reply";
@@ -61,7 +62,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "assign") {
     const email = String(formData.get("familyEmail") ?? "").toLowerCase();
     const family = (await listFamilies(null, teamId)).find((f) => f.email === email);
-    if (!family) return data({ error: "That family isn't on this team" }, { status: 400 });
+    if (!family) return data({ error: `That ${teamWords(await teamKindById(teamId)).family} isn't on this team` }, { status: 400 });
     const conversation = await assignUnmatched(user, teamId, parseId(formData.get("inboundId")), family.email);
     if (!conversation) return data({ error: "That email is already sorted" }, { status: 404 });
     return redirect(teamPath(params.teamCode, `messages/${conversation.id}`));

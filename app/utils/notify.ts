@@ -8,6 +8,9 @@
 //
 // A category with `email` can also come by email (staff payment and join alerts). Its
 // email choice is stored under "email:<kind>", apart from the push one.
+//
+// Labels belong to a person, who may coach a youth team and an adult team, so
+// they name both ("families and players") instead of using team words.
 
 export type NotifyKind = "team" | "chat" | "replies" | "reactions" | "posts" | "comments" | "dropouts" | "payments" | "venmo" | "paymentsRecorded" | "familiesJoined";
 export type NotifyChannel = "push" | "email";
@@ -40,19 +43,19 @@ export const NOTIFY_CATEGORIES: NotifyCategory[] = [
   { kind: "comments", label: "Comments on your posts", detail: "When someone comments on a photo or video you posted.", default: true },
   {
     kind: "familiesJoined",
-    label: "Families joining the app",
-    detail: "When a family signs up for BenchTalk and is linked to their kids, and how many have joined so far.",
+    label: "Families and players joining the app",
+    detail: "When a family or player signs up for BenchTalk, and how many have joined so far.",
     coachOnly: true,
     default: true,
     email: { default: false },
   },
-  { kind: "dropouts", label: "Players dropping out", detail: "When a family says their player can't make it, or gives back a job.", coachOnly: true, default: true },
-  { kind: "venmo", label: "Venmo and Zelle payments to record", detail: "When a forwarded Venmo or Zelle email shows a family paid.", coachOnly: true, default: true, email: { default: true } },
-  { kind: "payments", label: "Families saying they paid", detail: "When a family taps “I sent a payment”.", coachOnly: true, default: true, email: { default: true } },
+  { kind: "dropouts", label: "Players dropping out", detail: "When a family or player says they can't make it, or gives back a job.", coachOnly: true, default: true },
+  { kind: "venmo", label: "Venmo and Zelle payments to record", detail: "When a forwarded Venmo or Zelle email shows someone paid.", coachOnly: true, default: true, email: { default: true } },
+  { kind: "payments", label: "Families and players saying they paid", detail: "When someone taps “I sent a payment”.", coachOnly: true, default: true, email: { default: true } },
   {
     kind: "paymentsRecorded",
     label: "Payments recorded",
-    detail: "When someone else on staff records a payment, and whether the family got a receipt.",
+    detail: "When someone else on staff records a payment, and whether they got a receipt.",
     coachOnly: true,
     default: true,
     email: { default: false },

@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import { linkingContact } from "~/utils/access-filters.server";
 import { currentPlayer } from "~/utils/guests.server";
 import type { Route } from "./+types/team.families";
@@ -387,6 +388,8 @@ type Panel = NonNullable<Route.ComponentProps["loaderData"]["panel"]>;
 
 // A sheet on phones, a sticky column on desktop
 function FamilyPanel({ panel, teamCode, me, onClose }: { panel: Panel; teamCode: string; me: string; onClose: () => void }) {
+  // An adult player is edited on Edit player; Edit family is for a youth household
+  const adult = useTeamWords().kind === "adult";
   const navigation = useNavigation();
   const messaging = navigation.state !== "idle" && navigation.formData?.get("_action") === "message";
   return (
@@ -423,7 +426,11 @@ function FamilyPanel({ panel, teamCode, me, onClose }: { panel: Panel; teamCode:
                   </Button>
                 </Form>
                 <Link
-                  to={teamPath(teamCode, `families/edit?email=${encodeURIComponent(panel.email)}`)}
+                  to={
+                    adult && panel.kids[0]
+                      ? teamPath(teamCode, `roster/player/${panel.kids[0].id}/edit`)
+                      : teamPath(teamCode, `families/edit?email=${encodeURIComponent(panel.email)}`)
+                  }
                   className={buttonClass({ variant: "secondary", size: "sm" })}
                 >
                   <PencilSimple size={16} />

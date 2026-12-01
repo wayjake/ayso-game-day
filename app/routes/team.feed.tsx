@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.feed";
 import { data } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -27,10 +28,11 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function TeamFeed({ loaderData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { me, team, feed, channels } = loaderData;
   return (
     <Page width="narrow">
-      <PageHeader title="Feed" description="Photos and videos from the team. Only coaches and families on the team can see them." />
+      <PageHeader title="Feed" description={`Photos and videos from the team. Only coaches and ${w.families} on the team can see them.`} />
       <FeedTimeline
         feed={feed}
         scope={{ kind: "team", teamId: team.id }}

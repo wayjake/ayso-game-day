@@ -48,7 +48,6 @@ const ALLOWED: Record<string, number> = {
   "components/RsvpButtons.tsx": 1,
   "components/StaffBadge.tsx": 2,
   "components/TabTransition.tsx": 2,
-  "components/Tour.tsx": 7,
   "components/feed/FeedTimeline.tsx": 2,
   "components/feed/PostDetail.tsx": 1,
   "components/money.tsx": 5,

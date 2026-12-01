@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { TOURS, getTour, hasSeen, type Tour, type ToursSeen } from "~/utils/tours";
+import { getTour, hasSeen, toursFor, type Tour, type ToursSeen } from "~/utils/tours";
+import { useTeamKind } from "~/hooks/useTeamWords";
+import { teamWords, type TeamWords } from "~/utils/team-words";
 import { Badge, Button, cx } from "~/components/ui";
 import { ArrowLeft, ArrowRight, CheckCircle, Play, Question, X } from "@phosphor-icons/react";
 
@@ -38,13 +40,17 @@ export function TourProvider({ teamCode, initialSeen, children }: { teamCode: st
   const [helpOpen, setHelpOpen] = useState(false);
   const location = useLocation();
   const autoStarted = useRef(false);
+  const kind = useTeamKind();
 
-  const start = useCallback((id: string) => {
-    const tour = getTour(id);
-    if (!tour) return;
-    setHelpOpen(false);
-    setActive({ tour, index: 0 });
-  }, []);
+  const start = useCallback(
+    (id: string) => {
+      const tour = getTour(id, kind);
+      if (!tour) return;
+      setHelpOpen(false);
+      setActive({ tour, index: 0 });
+    },
+    [kind]
+  );
 
   const finish = useCallback(async (tour: Tour) => {
     setActive(null);
@@ -57,8 +63,8 @@ export function TourProvider({ teamCode, initialSeen, children }: { teamCode: st
   // announcements tour. Never both at once, and never over the Help sheet.
   useEffect(() => {
     if (teamCode === null || active || helpOpen || autoStarted.current) return;
-    const welcome = getTour("welcome")!;
-    const announcements = getTour("announcements")!;
+    const welcome = getTour("welcome", kind)!;
+    const announcements = getTour("announcements", kind)!;
     // Only start where the tour's first step lives, so it never pulls you off the page you came for
     const startsHere = (tour: Tour) => (tour.steps[0].path?.(teamCode) ?? location.pathname) === location.pathname;
     let next: Tour | null = null;
@@ -68,7 +74,7 @@ export function TourProvider({ teamCode, initialSeen, children }: { teamCode: st
     autoStarted.current = true;
     const timer = setTimeout(() => setActive({ tour: next!, index: 0 }), 600);
     return () => clearTimeout(timer);
-  }, [seen, location.pathname, active, helpOpen, teamCode]);
+  }, [seen, location.pathname, active, helpOpen, teamCode, kind]);
 
   // Allow a later auto-start on another page once this one is finished
   useEffect(() => {
@@ -401,26 +407,26 @@ function TourRunner({
 
 // ---------------------------------------------------------------------------
 
-const FAQ: { q: string; a: string }[] = [
+const faq = (w: TeamWords): { q: string; a: string }[] => [
   {
-    q: "Where do families' email replies go?",
-    a: "An announcement to every family is posted in the team chat, and replies go under it there, where everyone on the app can see them. Everything else lands in the family's private thread with whoever they're answering, which nobody else sees.",
+    q: `Where do ${w.families}' email replies go?`,
+    a: `An announcement to every ${w.family} is posted in the team chat, and replies go under it there, where everyone on the app can see them. Everything else lands in the ${w.family}'s private thread with whoever they're answering, which nobody else sees.`,
   },
   {
     q: "Why does it say “Probably opened”?",
     a: "Email opens are a guess. Apple Mail opens every email automatically, and many apps block the tracking. Replies and “Got it” taps are exact, so ask for one when it matters.",
   },
   {
-    q: "What if a family isn't on the app?",
+    q: `What if a ${w.family} isn't on the app?`,
     a: "They get announcements and your replies by email and can answer by email. When they join, their thread comes with them.",
   },
   {
-    q: "Who can see my notes about a family?",
-    a: "Only coaches on this team. Families never do.",
+    q: `Who can see my notes about a ${w.family}?`,
+    a: `Only coaches on this team. ${w.Families} never do.`,
   },
   {
     q: "What's in “Emails to sort”?",
-    a: "Email that came in from an address we don't recognize, like a work account. Pick the family and it moves into their thread.",
+    a: `Email that came in from an address we don't recognize, like a work account. Pick the ${w.family} and it moves into their thread.`,
   },
 ];
 
@@ -436,6 +442,7 @@ function HelpSheet({
   onReset: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const kind = useTeamKind();
   useEffect(() => {
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -463,7 +470,7 @@ function HelpSheet({
         <div className="flex-1 overflow-y-auto px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Tours</h3>
           <ul className="space-y-2">
-            {TOURS.map((t) => (
+            {toursFor(kind).map((t) => (
               <li key={t.id}>
                 <button
                   type="button"
@@ -492,7 +499,7 @@ function HelpSheet({
 
           <h3 className="mt-6 mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Quick answers</h3>
           <div className="divide-y divide-line rounded-xl ring-1 ring-line">
-            {FAQ.map((f) => (
+            {faq(teamWords(kind)).map((f) => (
               <details key={f.q} className="group px-3 py-2.5">
                 <summary className="cursor-pointer list-none text-sm font-semibold marker:hidden">
                   <span className="flex items-center justify-between gap-2">

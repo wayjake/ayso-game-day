@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.settings";
 import { Form, Link, data, useNavigation } from "react-router";
 import { useState, type ReactNode } from "react";
@@ -118,7 +119,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "arriveDefaults") {
     const game = readTeamArrive(formData.get("gameArriveMinutes"));
     const practice = readTeamArrive(formData.get("practiceArriveMinutes"));
-    if (game === undefined || practice === undefined) return data({ intent, error: "Pick how early families should arrive" }, { status: 400 });
+    if (game === undefined || practice === undefined) return data({ intent, error: "Pick when to arrive" }, { status: 400 });
     await db
       .update(teams)
       .set({ gameArriveMinutes: game, practiceArriveMinutes: practice, updatedAt: sql`CURRENT_TIMESTAMP` })
@@ -182,6 +183,7 @@ export function meta({}: Route.MetaArgs) {
 
 
 export default function TeamSettings({ loaderData, actionData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { team, role, me, staff, pendingInvites, playerCount, emailConfigured } = loaderData;
   const adult = team.kind === "adult";
   const navigation = useNavigation();
@@ -281,7 +283,7 @@ export default function TeamSettings({ loaderData, actionData }: Route.Component
       <Card className="p-5 sm:p-6">
         <CardHeader title="Team staff" count={staff.length} />
         <p className="mt-0.5 text-sm text-muted">
-          Coaches, assistant coaches, and team managers can all plan lineups, manage the roster, edit games, and message families.
+          Coaches, assistant coaches, and team managers can all plan lineups, manage the roster, edit games, and message {w.families}.
           Families see each person's role next to their messages.
         </p>
 
@@ -373,7 +375,7 @@ export default function TeamSettings({ loaderData, actionData }: Route.Component
           <CardHeader title="Add to the team staff" />
           <p className="mt-0.5 text-sm text-muted">
             They'll be able to plan lineups, manage the roster, and edit games on this team. Only you can invite or
-            remove staff. To give a parent who's already on the app a role, use Families. To invite someone to several
+            remove staff. To give a {w.parent} who's already on the app a role, use {w.Families}. To invite someone to several
             of your teams at once, use your <Link to="/dashboard/account#teams" className="font-medium text-primary hover:underline">Account</Link>.
           </p>
           <StaffInviteForm
@@ -456,6 +458,7 @@ function ArrivalDefaults({
   busy: boolean;
   message: ReactNode;
 }) {
+  const w = useTeamWords();
   const select = (id: string, label: string, value: number | null) => (
     <div>
       <label htmlFor={id} className={labelClass}>{label}</label>
@@ -471,7 +474,7 @@ function ArrivalDefaults({
     <Card className="p-5 sm:p-6">
       <CardHeader title="Arrival times" />
       <p className="mt-0.5 text-sm text-muted">
-        How early families should get there. They see "Arrive by" on their schedule, and synced calendars get an Arrive event
+        How early {w.families} should get there. They see "Arrive by" on their schedule, and synced calendars get an Arrive event
         before the game or practice.
       </p>
       <Form method="post" className="mt-5 space-y-4">

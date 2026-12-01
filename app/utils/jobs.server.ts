@@ -6,7 +6,7 @@ import { getCoachUserIds, getParentUserIds, getParentUserIdsForPlayers, getUserN
 import { sendPush } from "~/utils/push.server";
 import { eventDayPhrase, eventPhrase, type ScheduleEvent } from "~/utils/schedule";
 import { teamPath } from "~/utils/team-path";
-import { teamWords } from "~/utils/team-words";
+import { teamKindOf, teamWords } from "~/utils/team-words";
 import { familyLabel, firstName, timingPhrase, type JobFields, type JobHolder, type JobView } from "~/utils/jobs";
 
 // Jobs on events: snacks, setting up and taking down the goals. Each spot is
@@ -57,6 +57,7 @@ export async function jobsByEvent(teamIds: string[], families?: Map<string, Team
   if (jobs.length === 0) return out;
   const signups = await db.select().from(eventJobSignups).where(inArray(eventJobSignups.jobId, jobs.map((j) => j.id))).orderBy(eventJobSignups.id);
   const fams = families ?? (await teamFamilies(teamIds));
+  const kinds = new Map((await db.select({ id: teams.id, kind: teams.kind }).from(teams).where(inArray(teams.id, teamIds))).map((t) => [t.id, teamKindOf(t.kind)]));
   const names = await getUserNames([...new Set(signups.map((s) => s.userId).filter((id): id is string => !!id))]);
 
   for (const job of jobs) {
@@ -65,7 +66,7 @@ export async function jobsByEvent(teamIds: string[], families?: Map<string, Team
       .map((s) => ({
         signupId: s.id,
         kind: s.playerId ? "family" : "staff",
-        label: s.playerId ? fams.get(s.playerId)?.label ?? "A family" : names.get(s.userId ?? "") ?? "Staff",
+        label: s.playerId ? fams.get(s.playerId)?.label ?? teamWords(kinds.get(job.teamId)).householdName([]) : names.get(s.userId ?? "") ?? "Staff",
         playerId: s.playerId,
         userId: s.userId,
       }));

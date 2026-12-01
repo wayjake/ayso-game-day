@@ -1,3 +1,6 @@
+import { teamKindById } from "~/utils/team-access.server";
+import { teamKindOf, teamWords, type TeamWords } from "~/utils/team-words";
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.announcements-new";
 import { useMemo, useState } from "react";
 import { Form, Link, data, redirect, useNavigation } from "react-router";
@@ -18,7 +21,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const { team } = await requireTeamAccess(teamId, user.id);
   const families = (await listFamilies(request, teamId)).map((f) => ({
     email: f.email,
-    label: familyLabel(f),
+    label: familyLabel(f, teamKindOf(team.kind)),
     onApp: f.status === "joined",
   }));
 
@@ -58,9 +61,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "send") {
-    if (familyEmails.length === 0) return data({ error: "Pick at least one family.", tested: false }, { status: 400 });
+    if (familyEmails.length === 0) return data({ error: `Pick at least one ${teamWords(await teamKindById(teamId)).family}.`, tested: false }, { status: 400 });
     const announcement = await sendAnnouncement({ request, teamId, coach: user, subject, body, ask, familyEmails });
-    if (!announcement) return data({ error: "None of those families are on this team.", tested: false }, { status: 400 });
+    if (!announcement) return data({ error: `None of those ${teamWords(await teamKindById(teamId)).families} are on this team.`, tested: false }, { status: 400 });
     return redirect(teamPath(params.teamCode, `announcements/${announcement.id}`));
   }
 
@@ -73,13 +76,14 @@ export function meta({}: Route.MetaArgs) {
 
 type Audience = "all" | "app" | "email" | "pick";
 
-const askOptions: { value: Ask; title: string; hint: string }[] = [
+const askOptions = (w: TeamWords): { value: Ask; title: string; hint: string }[] => [
   { value: "none", title: "Nothing", hint: "Just sharing information" },
   { value: "ack", title: "A “Got it” tap", hint: "One button in the email. The surest way to know they read it" },
-  { value: "reply", title: "A reply", hint: "Their answer lands in your inbox here, one thread per family" },
+  { value: "reply", title: "A reply", hint: `Their answer lands in your inbox here, one thread per ${w.family}` },
 ];
 
 export default function NewAnnouncement({ loaderData, actionData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { team, families, from, hasOwnAddress, emailConfigured, redirectedTo } = loaderData;
   const base = teamPath(team);
   const navigation = useNavigation();
@@ -103,7 +107,7 @@ export default function NewAnnouncement({ loaderData, actionData }: Route.Compon
     { value: "all", label: "Everyone", count: families.length },
     { value: "app", label: "On the app", count: onApp },
     { value: "email", label: "Not on the app", count: families.length - onApp },
-    { value: "pick", label: "Pick families", count: picked.size },
+    { value: "pick", label: `Pick ${w.families}`, count: picked.size },
   ];
 
   return (
@@ -113,14 +117,14 @@ export default function NewAnnouncement({ loaderData, actionData }: Route.Compon
       {!emailConfigured && <Alert className="mb-4">Email isn't set up on this server, so announcements can't be sent.</Alert>}
       {redirectedTo && (
         <Alert tone="warning" className="mb-4">
-          Test mode (not production): every family's copy goes to <strong>{redirectedTo}</strong> instead of the family. Set
+          Test mode (not production): every {w.family}'s copy goes to <strong>{redirectedTo}</strong> instead of the {w.family}. Set
           EMAIL_DELIVER_TO_FAMILIES=true to send for real outside production.
         </Alert>
       )}
       {actionData?.error && <Alert className="mb-4">{actionData.error}</Alert>}
       {actionData?.tested && (
         <Alert tone="success" className="mb-4">
-          Test sent to your inbox. It's how families will see it.
+          Test sent to your inbox. It's how {w.families} will see it.
         </Alert>
       )}
 
@@ -176,17 +180,19 @@ export default function NewAnnouncement({ loaderData, actionData }: Route.Compon
 
           <p className={hintClass}>
             {selected.length === 0
-              ? "No families selected."
-              : `${selected.length} ${selected.length === 1 ? "family" : "families"} by email${selectedOnApp ? `, and ${selectedOnApp} also in the app with a notification` : ""}.`}{" "}
-            Families with no email on file aren't listed.{" "}
-            <Link to={`${base}/contacts`} className="font-medium text-primary hover:underline">Contacts</Link>
+              ? `No ${w.families} selected.`
+              : `${selected.length} ${selected.length === 1 ? w.family : w.families} by email${selectedOnApp ? `, and ${selectedOnApp} also in the app with a notification` : ""}.`}{" "}
+            {w.Families} with no email on file aren't listed.{" "}
+            <Link to={`${base}/${w.kind === "adult" ? "roster" : "contacts"}`} className="font-medium text-primary hover:underline">
+              {w.kind === "adult" ? "Roster" : "Contacts"}
+            </Link>
           </p>
           {selected.length > 0 && (
             // Same rule as sendAnnouncement: every family means the team chat
             <p className={hintClass}>
               {selected.length === families.length
-                ? "Going to every family, so it's also posted in the team chat. Replies, by email too, show under it where everyone on the app can see them."
-                : "Each family gets it privately, in their thread with you, and their replies stay private."}
+                ? `Going to every ${w.family}, so it's also posted in the team chat. Replies, by email too, show under it where everyone on the app can see them.`
+                : `Each ${w.family} gets it privately, in their thread with you, and their replies stay private.`}
             </p>
           )}
         </Card>
@@ -216,16 +222,16 @@ export default function NewAnnouncement({ loaderData, actionData }: Route.Compon
               rows={8}
               maxLength={MAX_BODY}
               className={cx(inputClass, "h-auto min-h-40 py-2.5 leading-relaxed")}
-              placeholder={"Hi families,\n\nPictures are Saturday at 8:00 before the game. Wear the full uniform..."}
+              placeholder={`Hi ${w.kind === "adult" ? "everyone" : "families"},\n\nPictures are Saturday at 8:00 before the game. Wear the full uniform...`}
             />
-            <p className={hintClass}>Each family gets their own email. Replies come back to you here, never to the other families.</p>
+            <p className={hintClass}>Each {w.family} gets their own email. Replies come back to you here, never to the other {w.families}.</p>
           </div>
         </Card>
 
         <Card className="p-5" data-tour="announcement-ask">
-          <p className={labelClass}>Ask families for</p>
+          <p className={labelClass}>Ask {w.families} for</p>
           <div className="space-y-2" role="radiogroup">
-            {askOptions.map((o) => (
+            {askOptions(w).map((o) => (
               <label
                 key={o.value}
                 className={cx(
@@ -253,7 +259,7 @@ export default function NewAnnouncement({ loaderData, actionData }: Route.Compon
             <div className="flex items-center gap-2 rounded-xl bg-warning-soft p-2 pl-3">
               <Warning size={18} className="shrink-0 text-warning" />
               <span className="text-sm font-medium">
-                Email {selected.length} {selected.length === 1 ? "family" : "families"}?
+                Email {selected.length} {selected.length === 1 ? w.family : w.families}?
               </span>
               <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>Cancel</Button>
               <Button type="submit" name="_action" value="send" size="sm" disabled={busy !== null}>
@@ -270,13 +276,13 @@ export default function NewAnnouncement({ loaderData, actionData }: Route.Compon
               }}
             >
               <PaperPlaneTilt size={18} />
-              Send to {selected.length} {selected.length === 1 ? "family" : "families"}
+              Send to {selected.length} {selected.length === 1 ? w.family : w.families}
             </Button>
           )}
         </div>
         {busy === "send" && (
           <p className="flex items-center justify-end gap-1.5 text-sm text-muted">
-            <CheckCircle size={16} /> Sending one email per family. This takes a few seconds.
+            <CheckCircle size={16} /> Sending one email per {w.family}. This takes a few seconds.
           </p>
         )}
       </Form>

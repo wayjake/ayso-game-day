@@ -278,7 +278,7 @@ function AccountDetails({ account, formKey }: { account: { provider: "venmo" | "
           <remove.Form method="post" className="space-y-3">
             <input type="hidden" name="_action" value="remove" />
             <p>
-              Families stop seeing it when they pay. Payments already recorded stay as they are. Turn off the Gmail filter too, or its emails will still arrive and be ignored.
+              {w.Families} stop seeing it when they pay. Payments already recorded stay as they are. Turn off the Gmail filter too, or its emails will still arrive and be ignored.
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="submit" className={buttonClass({ variant: "danger", size: "sm" })} disabled={remove.state !== "idle"}>
