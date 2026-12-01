@@ -40,7 +40,7 @@ Planned work is in `docs/roadmap.md`: onboarding for clubs and leagues, coaches,
 ### File Uploads & AI
 - **UploadThing** - Image and video upload and CDN hosting (smaller copies are made in the browser before upload)
 - **OpenAI API** - AI-powered lineup generation and transcription
-- **Anthropic Claude SDK** - AI Assistant Coach (lineups)
+- **OpenAI** - AI Assistant Coach: lineup suggestions (`api/ai-lineup/route-openai-hybrid.ts`) and voice transcription (Whisper). The Anthropic SDK clients in `api/ai-lineup/` belong to older approaches that are commented out
 - **OpenRouter** - Roster import calls Claude through OpenRouter's OpenAI-compatible API (the `openai` package with OpenRouter's base URL), with `OPENROUTER_API_KEY`
 
 ## Project Structure
@@ -522,8 +522,8 @@ TURSO_URL=your-turso-url             # Staging database (Turso)
 TURSO_TOKEN=your-turso-token         # Staging database auth
 TURSO_PROD_URL=your-prod-url         # Production database (Turso)
 TURSO_PROD_TOKEN=your-prod-token     # Production database auth
-OPENAI_API_KEY=your-key              # For AI assistant
-ANTHROPIC_API_KEY=your-key           # AI Assistant Coach (lineups)
+OPENAI_API_KEY=your-key              # AI Assistant Coach: lineups (route-openai-hybrid.ts) and voice transcription
+ANTHROPIC_API_KEY=your-key           # Unused by live code: only the old lineup approaches commented out in api/ai-lineup/route.ts
 OPENROUTER_API_KEY=your-key          # Roster import (Claude through OpenRouter)
 VAPID_PUBLIC_KEY=...                 # Web Push. Generate with `npx web-push generate-vapid-keys`
 VAPID_PRIVATE_KEY=...

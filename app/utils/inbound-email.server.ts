@@ -254,7 +254,11 @@ async function matchBySender(address: string, subject: string | null, ownerUserI
 async function publicFamilyName(teamId: string, familyEmail: string, fromName: string | null) {
   const name = fromName?.trim();
   if (name && !name.includes("@")) return name;
-  const kids = (await familyLabels(teamId, [familyEmail])).get(familyEmail)?.kids ?? [];
+  const label = (await familyLabels(teamId, [familyEmail])).get(familyEmail);
+  const kids = label?.kids ?? [];
+  // On an adult team the email is the player's own: sign it with their name
+  const [team] = await db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  if (team?.kind === "adult") return label?.names[0] || kids[0] || "A player";
   return kids.length ? `${kids.join(" & ")}'s family` : "A family";
 }
 

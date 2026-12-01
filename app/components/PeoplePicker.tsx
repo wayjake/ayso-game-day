@@ -4,6 +4,10 @@ import { Check, ChatCircleText, MagnifyingGlass, UsersThree, X } from "@phosphor
 import { StaffBadge } from "~/components/StaffBadge";
 import { Button, cx, inputClass } from "~/components/ui";
 import { MAX_GROUP_NAME, opensPrivateThread, type PickerOption } from "~/utils/groups";
+import { teamWords } from "~/utils/team-words";
+
+// Adult teams' players come marked, so the words follow the team without a prop
+const wordsFor = (options: PickerOption[]) => teamWords(options.some((o) => o.player) ? "adult" : "youth");
 
 // A searchable checklist of the team's staff and families. Pick one person for
 // a private thread, or several for a group chat.
@@ -25,6 +29,7 @@ export const PeopleChecklist = forwardRef<HTMLInputElement, ListProps>(function 
   const shown = q ? options.filter((o) => `${o.name} ${o.detail}`.toLowerCase().includes(q)) : options;
   const staff = shown.filter((o) => o.kind === "staff");
   const families = shown.filter((o) => o.kind === "family");
+  const w = wordsFor(options);
   const byKey = useMemo(() => new Map(options.map((o) => [o.key, o])), [options]);
 
   const row = (o: PickerOption) => {
@@ -91,7 +96,7 @@ export const PeopleChecklist = forwardRef<HTMLInputElement, ListProps>(function 
           onChange={(e) => setQuery(e.target.value)}
           // Enter here is for searching, never for sending the form around it
           onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-          placeholder="Search families, kids or staff"
+          placeholder={w.kind === "adult" ? "Search players or staff" : `Search ${w.families}, kids or staff`}
           aria-label="Search people"
           className={cx(inputClass, "pl-9")}
         />
@@ -109,7 +114,7 @@ export const PeopleChecklist = forwardRef<HTMLInputElement, ListProps>(function 
             )}
             {families.length > 0 && (
               <>
-                <p className="sticky top-0 z-10 bg-surface-2 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">Families</p>
+                <p className="sticky top-0 z-10 bg-surface-2 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">{w.Families}</p>
                 <ul className="divide-y divide-line">{families.map(row)}</ul>
               </>
             )}
@@ -175,7 +180,7 @@ export const NewMessageForm = forwardRef<HTMLInputElement, FormProps>(
         {group && (
           <p className="mt-2 text-xs text-muted">
             Only the people in a group can see it.
-            {pendingPicked ? " Families not on the app yet see it once they join." : ""}
+            {pendingPicked ? ` ${wordsFor(options).Families} not on the app yet see it once they join.` : ""}
           </p>
         )}
         {error && <p className="mt-2 text-sm text-danger">{error}</p>}

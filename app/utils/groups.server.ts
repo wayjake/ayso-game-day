@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { db, conversationMembers, conversations } from "~/db";
+import { db, conversationMembers, conversations, teams } from "~/db";
 import { listFamilies } from "~/utils/parent-invites.server";
 import { getTeamStaff } from "~/utils/team-access.server";
 import { MAX_GROUP_NAME, opensPrivateThread, type PickerOption } from "~/utils/groups";
@@ -43,7 +43,12 @@ const firstNames = (names: string[]) => {
 
 // Everyone on the team the viewer could start a conversation with, by key
 export async function resolvable(teamId: string, viewerId: string) {
-  const [staff, families] = await Promise.all([getTeamStaff(teamId), listFamilies(null, teamId)]);
+  const [staff, families, [team]] = await Promise.all([
+    getTeamStaff(teamId),
+    listFamilies(null, teamId),
+    db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1),
+  ]);
+  const adult = team?.kind === "adult";
   const byKey = new Map<string, Resolved>();
   for (const m of staff) {
     if (m.userId === viewerId) continue;
@@ -61,14 +66,25 @@ export async function resolvable(teamId: string, viewerId: string) {
     // Their own family email isn't someone to message (a spouse's is)
     if (f.userIds.includes(viewerId)) continue;
     const kids = firstNames(f.kids.map((k) => k.name));
-    const option: PickerOption = {
-      key: familyKey(teamId, f.email),
-      kind: "family",
-      name: f.parentNames.find((n) => n && !n.includes("@")) || `${kids}'s family`,
-      detail: `${kids}'s family`,
-      role: null,
-      onApp: f.status === "joined" && f.userIds.length > 0,
-    };
+    // On an adult team the "family" is the player themselves, so show their name
+    const option: PickerOption = adult
+      ? {
+          key: familyKey(teamId, f.email),
+          kind: "family",
+          name: f.kids[0]?.name || f.parentNames.find((n) => n && !n.includes("@")) || "A player",
+          detail: "",
+          role: null,
+          onApp: f.status === "joined" && f.userIds.length > 0,
+          player: true,
+        }
+      : {
+          key: familyKey(teamId, f.email),
+          kind: "family",
+          name: f.parentNames.find((n) => n && !n.includes("@")) || `${kids}'s family`,
+          detail: `${kids}'s family`,
+          role: null,
+          onApp: f.status === "joined" && f.userIds.length > 0,
+        };
     byKey.set(option.key, { option, userIds: f.status === "joined" ? f.userIds : [], familyEmail: f.email });
   }
   return byKey;

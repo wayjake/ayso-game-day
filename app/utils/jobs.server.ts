@@ -6,6 +6,7 @@ import { getCoachUserIds, getParentUserIds, getParentUserIdsForPlayers, getUserN
 import { sendPush } from "~/utils/push.server";
 import { eventDayPhrase, eventPhrase, type ScheduleEvent } from "~/utils/schedule";
 import { teamPath } from "~/utils/team-path";
+import { teamWords } from "~/utils/team-words";
 import { familyLabel, firstName, timingPhrase, type JobFields, type JobHolder, type JobView } from "~/utils/jobs";
 
 // Jobs on events: snacks, setting up and taking down the goals. Each spot is
@@ -178,9 +179,11 @@ export async function askForVolunteers(job: EventJob, event: ScheduleEvent, fami
   const already = new Set(await getParentUserIdsForPlayers([...onIt]));
   // Guest families only for events up to their guest's last day
   const parents = await parentsForDates(job.teamId, (await getParentUserIds(job.teamId)).filter((id) => !already.has(id)), [event.date]);
+  const [team] = await db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, job.teamId)).limit(1);
+  const w = teamWords(team?.kind);
   await sendPush(parents, "team", {
     title: `Can you help with ${job.title.toLowerCase()}?`,
-    body: `${jobPhrase(job, event)} needs ${left === 1 ? "one more family" : `${left} more families`}. Tap to sign up.`,
+    body: `${jobPhrase(job, event)} needs ${left === 1 ? `one more ${w.family}` : `${left} more ${w.families}`}. Tap to sign up.`,
     url: "/family",
     tag: `job-${job.id}`,
   });
