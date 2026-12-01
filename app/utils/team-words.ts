@@ -90,3 +90,38 @@ export function playerLabel(kind: TeamKind | null | undefined, playerName: strin
 export function teamWords(kind: TeamKind | null | undefined): TeamWords {
   return kind === "adult" ? adult : youth;
 }
+
+/**
+ * The two cards a coach picks from when starting a team (signup and New team).
+ * Kept here rather than in the component, since the youth card has to say
+ * "families".
+ */
+export const TEAM_KIND_CHOICES: readonly { kind: TeamKind; label: string; hint: string }[] = [
+  {
+    kind: "youth",
+    label: "Youth team",
+    hint: "Kids play, and their families get the app: the schedule, messages and invoices.",
+  },
+  {
+    kind: "adult",
+    label: "Adult team",
+    hint: "Players get the app themselves. No family contacts, just each player's own email.",
+  },
+];
+
+/**
+ * What the team's `ageGroup` column is called: a youth team's age group
+ * ("U12"), an adult team's division ("Over 30", "Div 2"). One column, so
+ * switching kind keeps it.
+ */
+export function ageGroupLabel(kind: TeamKind | null | undefined) {
+  return kind === "adult" ? "Division" : "Age group";
+}
+
+/**
+ * Read a team kind from a form. Null when it's missing or not one of the two,
+ * so a form can ask again instead of quietly making a youth team.
+ */
+export function parseTeamKind(value: unknown): TeamKind | null {
+  return value === "youth" || value === "adult" ? value : null;
+}

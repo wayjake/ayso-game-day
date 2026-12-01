@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
-import { db, users, teams } from "~/db";
+import { db, users } from "~/db";
+import { createTeam, type NewTeam } from "~/utils/team-create.server";
 import { eq } from "drizzle-orm";
 import { getSession } from "~/sessions.server";
 import { redirect } from "react-router";
@@ -19,16 +20,12 @@ export async function createUser(
   {
     name,
     role = 'coach',
-    teamName,
-    gameFormat,
-    region,
+    team,
   }: {
     name?: string;
     role?: 'coach' | 'admin' | 'assistant-coach' | 'parent';
-    // Leave the team fields out to create an account with no team (e.g. an invited coach)
-    teamName?: string;
-    gameFormat?: '7v7' | '9v9' | '11v11';
-    region?: string;
+    // Leave it out to create an account with no team (e.g. an invited coach)
+    team?: Omit<NewTeam, 'coachId'>;
   } = {}
 ) {
   const hashedPassword = await hashPassword(password);
@@ -38,21 +35,13 @@ export async function createUser(
     password: hashedPassword,
     name,
     role,
-    teamName,
-    gameFormat,
-    region,
+    // Legacy copies of the first team's details, from before teams had their own
+    teamName: team?.name,
+    gameFormat: team?.format,
+    region: team?.region ?? undefined,
   }).returning();
   
-  // If team info provided, create the team
-  if (teamName && gameFormat && user) {
-    await db.insert(teams).values({
-      name: teamName,
-      coachId: user.id,
-      format: gameFormat,
-      region,
-      season: `${new Date().getFullYear()} Season`,
-    });
-  }
+  if (team && user) await createTeam({ ...team, coachId: user.id });
   
   return user;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { andNames, possessive, teamKindOf, teamWords } from "./team-words.ts";
+import { TEAM_KINDS, TEAM_KIND_CHOICES, ageGroupLabel, andNames, parseTeamKind, possessive, teamKindOf, teamWords } from "./team-words.ts";
 import { playerLabel as _pl } from "./team-words.ts";
 
 test("youth teams talk about families and kids", () => {
@@ -66,4 +66,19 @@ test("a player on your own list", () => {
   assert.equal(_pl("youth", "Ava Smith"), "Ava");
   assert.equal(_pl(null, "Ava Smith"), "Ava");
   assert.equal(_pl("adult", "Ava Smith"), "You");
+});
+
+test("starting a team: one card per kind, and the age group's name", () => {
+  assert.deepEqual(TEAM_KIND_CHOICES.map((c) => c.kind), [...TEAM_KINDS]);
+  assert.equal(ageGroupLabel("youth"), "Age group");
+  assert.equal(ageGroupLabel("adult"), "Division");
+  assert.equal(ageGroupLabel(null), "Age group");
+});
+
+test("a team kind from a form is youth, adult or nothing", () => {
+  assert.equal(parseTeamKind("youth"), "youth");
+  assert.equal(parseTeamKind("adult"), "adult");
+  assert.equal(parseTeamKind(""), null);
+  assert.equal(parseTeamKind(null), null);
+  assert.equal(parseTeamKind("Adult"), null);
 });

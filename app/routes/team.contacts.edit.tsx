@@ -9,6 +9,8 @@ import { eq, and } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { parseId } from "~/utils/ids";
+import { readRelationship, relationshipChoices } from "~/utils/player-contacts";
+import { teamKindOf } from "~/utils/team-words";
 import { teamPath } from "~/utils/team-path";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -134,12 +136,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
+  const picked = readRelationship(teamKindOf(team.kind), relationship, contact.relationship);
+  if ("error" in picked) return data({ error: picked.error }, { status: 400 });
+  const relationshipValue = picked.relationship;
+
   try {
     const playerId = parseId(playerIdStr);
-    const validRelationships = ['parent', 'guardian', 'self', 'emergency'] as const;
-    const relationshipValue = validRelationships.includes(relationship as typeof validRelationships[number])
-      ? (relationship as typeof validRelationships[number])
-      : null;
 
     await db
       .update(contacts)
@@ -271,11 +273,10 @@ export default function EditContact({ loaderData, actionData }: Route.ComponentP
                 defaultValue={contact.relationship || ""}
                 className={inputClass}
               >
-                <option value="">Select relationship…</option>
-                <option value="parent">Parent</option>
-                <option value="guardian">Guardian</option>
-                <option value="self">Self</option>
-                <option value="emergency">Emergency contact</option>
+                {teamKindOf(team.kind) === "youth" && <option value="">Select relationship…</option>}
+                {relationshipChoices(teamKindOf(team.kind), contact.relationship).map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
               </select>
             </div>
 
