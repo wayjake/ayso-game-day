@@ -20,6 +20,7 @@ test("adult teams talk about players and you", () => {
   assert.equal(w.YourKids, "You");
   assert.equal(w.kids, "players");
   assert.equal(w.parent, "player");
+  assert.equal(w.parentEmail, "email");
 });
 
 test("a missing or unknown kind reads as youth", () => {

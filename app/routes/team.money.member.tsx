@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.money.member";
 import { Link, data } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -225,6 +226,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function MemberMoney({ loaderData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { teamCode, member, name, detail, onTeam, statement, items, history, siblings, codes, cash, formKey, today, family, preview, invoices, receipts, hasEmail } = loaderData;
   const base = teamPath(teamCode, "finances");
   const itemName = new Map(items.map((i) => [i.id, i.name]));
@@ -238,7 +240,7 @@ export default function MemberMoney({ loaderData }: Route.ComponentProps) {
         description={
           <span className="flex flex-wrap items-center gap-2">
             {detail && <Badge>{detail}</Badge>}
-            {!isStaff && "Everything here is this player's family's."}
+            {!isStaff && w.kind !== "adult" && "Everything here is this player's family's."}
             {isStaff && "Their own share, and money they fronted for the team."}
           </span>
         }
@@ -311,7 +313,7 @@ export default function MemberMoney({ loaderData }: Route.ComponentProps) {
           {codes.length > 0 && (
             <section>
               <h2 className="mb-1 font-semibold">Venmo note codes</h2>
-              <p className="mb-3 text-sm text-muted">When this family pays from the app, their Venmo note carries their code, so you can tell whose payment it is.</p>
+              <p className="mb-3 text-sm text-muted">When this {w.family} pays from the app, their Venmo note carries their code, so you can tell whose payment it is.</p>
               <ul className="flex flex-wrap gap-2">
                 {codes.map((c) => (
                   <li key={c.userId} className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm">
@@ -342,7 +344,7 @@ export default function MemberMoney({ loaderData }: Route.ComponentProps) {
               )}
               <TextField name="payerName" label="Paid by someone else" placeholder="Grandma, a sponsor…" />
               <TextField name="memo" label="Note for staff" />
-              {!isStaff && <ReceiptCheckbox disabledReason={hasEmail ? null : "There's no parent email on file for this family."} />}
+              {!isStaff && <ReceiptCheckbox disabledReason={hasEmail ? null : `There's no ${w.parentEmail} on file for this ${w.family}.`} />}
             </LedgerForm>
           </ActionPanel>
 
@@ -354,7 +356,7 @@ export default function MemberMoney({ loaderData }: Route.ComponentProps) {
                     <MethodField />
                     <DateField today={today} />
                   </div>
-                  <TextField name="memo" label="Note the family sees" />
+                  <TextField name="memo" label={`Note the ${w.family} sees`} />
                 </LedgerForm>
               </ActionPanel>
           )}
@@ -392,12 +394,13 @@ type LoaderData = Route.ComponentProps["loaderData"];
 
 // Send just this family's invoice, and their sent ones with the pay link
 function FamilyInvoices({ family, preview, invoices, formKey }: { family: LoaderData["family"]; preview: LoaderData["preview"]; invoices: LoaderData["invoices"]; formKey: string }) {
+  const w = useTeamWords();
   if (!family) return null;
   return (
     <Card className="space-y-4 p-5">
       <div>
         <h2 className="font-semibold">Invoices</h2>
-        {family.size > 1 && <p className="text-sm text-muted">For the whole family: {family.name}.</p>}
+        {family.size > 1 && <p className="text-sm text-muted">For the whole {w.family}: {family.name}.</p>}
       </div>
       {preview ? (
         <div className="space-y-3 rounded-xl bg-primary-soft p-3 text-sm">
@@ -416,7 +419,9 @@ function FamilyInvoices({ family, preview, invoices, formKey }: { family: Loader
           </ul>
           <RefundableFootnote lines={preview.lines} />
           <LedgerForm intent="sendFamily" formKey={formKey} submitLabel="Send their invoice">
-            <p className={hintClass}>Emails it to their parents with a link to pay on Venmo, and notifies them in the app. Only this family.</p>
+            <p className={hintClass}>
+              Emails it to {w.kind === "adult" ? "them" : "their parents"} with a link to pay on Venmo, and notifies them in the app. Only this {w.family}.
+            </p>
           </LedgerForm>
         </div>
       ) : (

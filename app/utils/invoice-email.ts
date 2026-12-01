@@ -5,6 +5,7 @@
 // The coach writes only words. The line items, the amount-due sentence and the
 // pay button are built here, so a family due money back never reads "You owe".
 
+import type { TeamKind } from "./team-words.ts";
 import { formatCents, type Cents } from "./money.ts";
 import { emailColors } from "./email-colors.ts";
 
@@ -38,6 +39,19 @@ export const INVOICE_PLACEHOLDERS: { key: string; label: string; hint: string }[
   { key: "pay_link", label: "Pay button", hint: "The button to see it and pay, no sign-in needed" },
   { key: "coach", label: "Your name", hint: "The sender's name" },
 ];
+
+// The editor's Insert buttons on an adult team, where {family} is the player
+// and {players} their first name. The keys, and saved templates, stay the same.
+export function invoicePlaceholders(kind: TeamKind = "youth") {
+  if (kind !== "adult") return INVOICE_PLACEHOLDERS;
+  return INVOICE_PLACEHOLDERS.map((p) =>
+    p.key === "family"
+      ? { ...p, label: "Player", hint: "Who it's for, like “Ava Smith”" }
+      : p.key === "players"
+        ? { ...p, label: "First name", hint: "Like “Ava”" }
+        : p
+  );
+}
 
 export type InvoiceEmailTemplate = { subject: string | null; body: string | null };
 

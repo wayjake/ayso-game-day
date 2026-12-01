@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.money.items-new";
 import { useState } from "react";
 import { data, redirect, useFetcher } from "react-router";
@@ -94,6 +95,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function NewExpense({ loaderData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { teamCode, formKey, members, upcomingGames } = loaderData;
   const fetcher = useFetcher<{ error?: string }>();
   const busy = fetcher.state !== "idle";
@@ -103,7 +105,7 @@ export default function NewExpense({ loaderData }: Route.ComponentProps) {
 
   return (
     <Page width="narrow">
-      <PageHeader back={{ to: teamPath(teamCode, "finances"), label: "Finances" }} title="New expense" description="What it's for, what it costs and who shares it. Families see their share once you send invoices." />
+      <PageHeader back={{ to: teamPath(teamCode, "finances"), label: "Finances" }} title="New expense" description={`What it's for, what it costs and who shares it. ${w.Families} see their share once you send invoices.`} />
 
       <fetcher.Form method="post" className="space-y-6">
         <input type="hidden" name="clientKey" value={`${formKey}:expense`} />
@@ -132,7 +134,7 @@ export default function NewExpense({ loaderData }: Route.ComponentProps) {
           </div>
           <div>
             <label htmlFor="details" className={labelClass}>
-              Details for families <span className="font-normal text-muted">(optional)</span>
+              Details for {w.families} <span className="font-normal text-muted">(optional)</span>
             </label>
             <textarea id="details" name="details" rows={2} maxLength={1000} className={cx(inputClass, "h-auto min-h-16 py-2.5")} placeholder="Entry fee plus the $400 referee deposit" />
           </div>
@@ -193,7 +195,7 @@ export default function NewExpense({ loaderData }: Route.ComponentProps) {
               <summary className="cursor-pointer font-semibold">
                 Games it's for <span className="font-normal text-muted">(optional)</span>
               </summary>
-              <p className="mt-1 text-sm text-muted">Shows the cost on your schedule and each family's share on theirs.</p>
+              <p className="mt-1 text-sm text-muted">Shows the cost on your schedule and each {w.family}'s share on theirs.</p>
               <ul className="mt-3 max-h-60 divide-y divide-line overflow-y-auto rounded-xl ring-1 ring-line">
                 {upcomingGames.map((g) => (
                   <li key={g.id}>

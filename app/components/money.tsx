@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 // Shared pieces for the Finances pages (staff) and the family Finances page.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -172,11 +173,12 @@ export function LedgerForm({
 
 // "Email a receipt" on a payment form: the family gets a receipt once it's recorded
 export function ReceiptCheckbox({ defaultChecked = true, disabledReason }: { defaultChecked?: boolean; disabledReason?: string | null }) {
+  const w = useTeamWords();
   return (
     <label className={cx("flex items-start gap-3 text-sm", disabledReason ? "opacity-60" : "cursor-pointer")}>
       <input type="checkbox" name="receipt" value="1" defaultChecked={defaultChecked && !disabledReason} disabled={Boolean(disabledReason)} className="mt-0.5" />
       <span>
-        <span className="block font-semibold">Email the family a receipt</span>
+        <span className="block font-semibold">Email the {w.family} a receipt</span>
         <span className="block text-muted">{disabledReason ?? "You can also send it later from their page."}</span>
       </span>
     </label>

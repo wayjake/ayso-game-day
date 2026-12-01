@@ -1,3 +1,5 @@
+import { teamKindById } from "~/utils/team-access.server";
+import { teamWords } from "~/utils/team-words";
 import crypto from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { contacts, db, guardians, inboundEmails, ledgerClaims, ledgerInvoices, ledgerReceivedPayments, ledgerTxns, paymentAccounts, users, type PaymentAccount } from "~/db";
@@ -331,6 +333,7 @@ async function savePayment({
   if (!row) return; // Already had this one (forwarded twice)
 
   const source = provider === "zelle" ? bankName ?? "your bank" : "Venmo";
+  const w = teamWords(await teamKindById(teamId));
   const family = match.familyKey ? families.find((f) => f.key === match.familyKey) : null;
   const title = verified
     ? `${parsed.payerName} paid you ${formatCents(parsed.cents)} on ${label}`
@@ -345,7 +348,7 @@ async function savePayment({
     body,
     emailText: !verified
       ? `${body}\n\nRecord it from Payments to confirm on the team's Finances page, or dismiss it there.`
-      : `${family ? `It looks like it's for ${family.name}.` : `Nothing in the ${provider === "zelle" ? "memo" : "note"} said who it's from, so pick the family.`}${parsed.note ? ` The ${provider === "zelle" ? "memo" : "note"} says “${parsed.note.slice(0, 200)}”.` : ""}\n\nRecord it from Payments to confirm on the team's Finances page. The family gets a receipt by email once it's recorded.`,
+      : `${family ? `It looks like it's for ${family.name}.` : `Nothing in the ${provider === "zelle" ? "memo" : "note"} said who it's from, so pick the ${w.family}.`}${parsed.note ? ` The ${provider === "zelle" ? "memo" : "note"} says “${parsed.note.slice(0, 200)}”.` : ""}\n\nRecord it from Payments to confirm on the team's Finances page. The ${w.family} gets a receipt by email once it's recorded.`,
     url: teamPath(await teamCodeFor(teamId), "finances"),
     tag: `ledger-venmo-${row.id}`,
     emailKey: `venmo-${row.id}`,

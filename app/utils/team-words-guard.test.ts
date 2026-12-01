@@ -51,7 +51,7 @@ const ALLOWED: Record<string, number> = {
   "components/Tour.tsx": 7,
   "components/feed/FeedTimeline.tsx": 2,
   "components/feed/PostDetail.tsx": 1,
-  "components/money.tsx": 6,
+  "components/money.tsx": 5,
   "components/tasks.tsx": 13,
 };
 

@@ -1,3 +1,4 @@
+import { teamKindOf, teamWords } from "~/utils/team-words";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db, ledgerEntries, ledgerReceipts, ledgerTxns, players, teams, users } from "~/db";
 import { familyEmails, payPath, payView, teamFamilies } from "~/utils/billing.server";
@@ -81,16 +82,17 @@ export async function latestReceiptPreview(teamId: string, coach: string, origin
 export async function sendReceipt(teamId: string, txnId: string, by: string, origin: string, again = false): Promise<ReceiptResult> {
   const [sender] = await db.select({ id: users.id, name: users.name, email: users.email, sendingEmail: users.sendingEmail }).from(users).where(eq(users.id, by)).limit(1);
   const [team] = await db
-    .select({ id: teams.id, code: teams.code, name: teams.name, subject: teams.receiptEmailSubject, body: teams.receiptEmailBody })
+    .select({ id: teams.id, code: teams.code, name: teams.name, kind: teams.kind, subject: teams.receiptEmailSubject, body: teams.receiptEmailBody })
     .from(teams)
     .where(eq(teams.id, teamId))
     .limit(1);
   if (!sender || !team) return { sent: false, reason: "Something's missing. Reload and try again." };
   const found = await receiptData(teamId, txnId, sender.name || sender.email.split("@")[0], origin);
-  if (!found) return { sent: false, reason: "It was a staff member's own money, so there's no family to send it to" };
+  const w = teamWords(teamKindOf(team.kind));
+  if (!found) return { sent: false, reason: `It was a staff member's own money, so there's no ${w.family} to send it to` };
   const { data, familyIds, txn } = found;
   const emails = await familyEmails(teamId, familyIds);
-  if (emails.length === 0) return { sent: false, reason: "There's no parent email on file for them" };
+  if (emails.length === 0) return { sent: false, reason: `There's no ${w.parentEmail} on file for them` };
 
   const email = renderReceiptEmail({ subject: team.subject, body: team.body }, data);
   const from = coachFromAddress(sender, team);
@@ -139,10 +141,10 @@ export async function afterPayment(input: {
   const receipt = input.receipt ? await sendReceiptQuietly(input.teamId, input.txnId, input.by.id, input.origin) : null;
   try {
     const { cents, family } = await receiptContext(input.teamId, input.txnId);
-    const [team] = await db.select({ code: teams.code }).from(teams).where(eq(teams.id, input.teamId)).limit(1);
+    const [team] = await db.select({ code: teams.code, kind: teams.kind }).from(teams).where(eq(teams.id, input.teamId)).limit(1);
     const who = input.by.name || input.by.email.split("@")[0];
     const forWhom = family?.name ?? "a staff member";
-    const receiptLine = !receipt ? "No receipt was sent." : receipt.sent ? "The family got a receipt by email." : `No receipt: ${receipt.reason.toLowerCase()}.`;
+    const receiptLine = !receipt ? "No receipt was sent." : receipt.sent ? `The ${teamWords(teamKindOf(team?.kind)).family} got a receipt by email.` : `No receipt: ${receipt.reason.toLowerCase()}.`;
     await alertStaff(
       input.teamId,
       "paymentsRecorded",

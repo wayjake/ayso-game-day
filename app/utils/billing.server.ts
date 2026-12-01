@@ -1,3 +1,5 @@
+import { teamKindById } from "~/utils/team-access.server";
+import { teamWords } from "~/utils/team-words";
 import { linkingContact } from "~/utils/access-filters.server";
 // Expenses, who shares them, and invoices. The rules are pure in ledger.ts;
 // this file reads and writes the share and invoice tables, and posts through
@@ -774,9 +776,10 @@ export async function sendInvoices(teamId: string, by: string, formKey: string, 
   const families = await teamFamilies(db, teamId);
   let onlyKeys: Set<string> | null = null;
   if (only) {
-    if (only.length === 0) throw new LedgerError("Pick at least one family");
+    const w = teamWords(await teamKindById(teamId));
+    if (only.length === 0) throw new LedgerError(`Pick at least one ${w.family}`);
     const picked = only.map((key) => families.find((f) => f.key === key));
-    if (picked.some((f) => !f)) throw new LedgerError("A family you picked isn't on this team any more. Reload and try again.");
+    if (picked.some((f) => !f)) throw new LedgerError(`A ${w.family} you picked isn't on this team any more. Reload and try again.`);
     onlyKeys = new Set(picked.flatMap((f) => f!.members.map(memberKey)));
   }
   const mine = (m: Member) => !onlyKeys || onlyKeys.has(memberKey(m));
