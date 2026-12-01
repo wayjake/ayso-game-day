@@ -12,6 +12,25 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    date: "2026-12-01",
+    title: "Remind the families who haven't answered",
+    summary: "Nudge the people still waiting on a game or practice, by notification, email or both.",
+    changes: [
+      { kind: "new", text: "Coaches: Remind on an event's \"No reply yet\" list opens a message you can edit before it goes. Pick who to remind, the app, email or both, and send a test to yourself first." },
+      { kind: "improved", text: "Replies to a reminder email come back to your thread with that family, the same as other messages." },
+    ],
+  },
+  {
+    date: "2026-12-01",
+    title: "Adult teams, the last words",
+    summary: "The rest of an adult team's screens say players, not families.",
+    changes: [
+      { kind: "improved", text: "Coaches of adult teams: Contacts shows each player's own email as Player, and guest players' details talk about the player, not their family." },
+      { kind: "improved", text: "Coaches of adult teams: Edit family isn't offered any more. Each player is edited on their own page." },
+      { kind: "improved", text: "The feed and group chats now say \"people on the team\", which reads right on both kinds of team." },
+    ],
+  },
+  {
     date: "2026-11-30",
     title: "Coaching an adult team",
     summary: "A coach's screens on an adult team talk about players, not families.",

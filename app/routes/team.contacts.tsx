@@ -9,6 +9,7 @@ import { Badge, Card, CardHeader, EmptyState, Page, PageHeader, buttonClass } fr
 import { AddressBook, EnvelopeSimple, PencilSimple, Phone, Plus, Star } from "@phosphor-icons/react";
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { teamPath } from "~/utils/team-path";
+import { useTeamKind } from "~/hooks/useTeamWords";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -67,6 +68,7 @@ export function meta({ params }: Route.MetaArgs) {
 }
 
 function ContactRow({ contact, teamCode }: { contact: any; teamCode: string }) {
+  const adult = useTeamKind() === "adult";
   const relationshipTone = (relationship: string) => {
     switch (relationship) {
       case 'parent':
@@ -94,7 +96,9 @@ function ContactRow({ contact, teamCode }: { contact: any; teamCode: string }) {
           )}
           {contact.relationship && (
             <Badge tone={relationshipTone(contact.relationship)}>
-              {contact.relationship.charAt(0).toUpperCase() + contact.relationship.slice(1)}
+              {adult && contact.relationship === "self"
+                ? "Player"
+                : contact.relationship.charAt(0).toUpperCase() + contact.relationship.slice(1)}
             </Badge>
           )}
         </div>
@@ -129,12 +133,13 @@ export default function TeamContacts({ loaderData }: Route.ComponentProps) {
   const { team, players, contactsByPlayer } = loaderData;
 
   const hasContacts = Object.keys(contactsByPlayer).length > 0;
+  const adult = useTeamKind() === "adult";
 
   return (
     <Page>
       <PageHeader
         title="Contacts"
-        description="Contact information for player families."
+        description={adult ? "Players' own emails and phones, and their emergency contacts." : "Contact information for player families."}
         actions={
           hasContacts && (
             <Link to={`${teamPath(team)}/contacts/new`} className={buttonClass()}>
@@ -188,7 +193,9 @@ export default function TeamContacts({ loaderData }: Route.ComponentProps) {
               </Link>
             }
           >
-            Add contact information for player families to start sending team communications.
+            {adult
+              ? "Add each player's email and phone on Add player or Edit player. Emergency contacts go here too."
+              : "Add contact information for player families to start sending team communications."}
           </EmptyState>
         </Card>
       )}

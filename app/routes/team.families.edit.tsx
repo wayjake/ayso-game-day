@@ -34,6 +34,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   const teamId = await teamIdFromCode(params.teamCode);
   const { team, role } = await requireTeamAccess(teamId, user.id);
+  // Youth teams only: an adult player has no family, and is edited on Edit player
+  if (team.kind === "adult") throw redirect(teamPath(team, "families"));
   const search = new URL(request.url).searchParams;
   const email = search.get("email");
 
@@ -60,6 +62,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const user = await getUser(request);
   const teamId = await teamIdFromCode(params.teamCode);
   const { team, role: myRole } = await requireTeamAccess(teamId, user.id);
+  if (team.kind === "adult") throw redirect(teamPath(team, "families"));
   const formData = await request.formData();
   const text = (key: string) => String(formData.get(key) ?? "");
   const back = teamPath(team, "families");

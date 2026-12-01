@@ -78,6 +78,7 @@ export default [
       route("practices/new", "routes/team.practices-new.tsx"),
       route("practices/:practiceId/edit", "routes/team.practices.edit.tsx"),
       route("rsvps/:eventType/:eventId", "routes/team.rsvps.tsx"),
+      route("rsvps/:eventType/:eventId/remind", "routes/team.rsvps.remind.tsx"),
       route("jobs", "routes/team.jobs.tsx"),
       route("tournaments/new", "routes/team.tournaments-new.tsx"),
       route("tournaments/:tournamentId", "routes/team.tournaments.edit.tsx"),

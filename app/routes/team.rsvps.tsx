@@ -1,18 +1,18 @@
 import type { Route } from "./+types/team.rsvps";
-import { Form, data, useNavigation } from "react-router";
+import { Link, data, useSearchParams } from "react-router";
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess } from "~/utils/team-access.server";
 import { getEventRsvps, getTeamEvent, getTeamPlayers, setRsvp } from "~/utils/schedule.server";
-import { getParentUserIdsForPlayers, getUserNames } from "~/utils/family.server";
+import { getUserNames } from "~/utils/family.server";
 import { db, guardians } from "~/db";
 import { and, eq } from "drizzle-orm";
 import { grantsAccess } from "~/utils/access-filters.server";
-import { sendPush } from "~/utils/push.server";
-import { eventDayPhrase, eventPhrase, isRsvpStatus, RSVP_LABELS, type RsvpStatus, type ScheduleEvent } from "~/utils/schedule";
+import { isRsvpStatus, RSVP_LABELS, type RsvpStatus, type ScheduleEvent } from "~/utils/schedule";
 import { formatGameDate, formatGameTime, formatTimeRange, todayISO } from "~/utils/dates";
 import { RsvpButtons } from "~/components/RsvpButtons";
-import { Alert, Badge, Button, Card, Page, PageHeader, PlayerAvatar, cx } from "~/components/ui";
+import { Alert, Badge, Card, Page, PageHeader, PlayerAvatar, buttonClass, cx } from "~/components/ui";
 import { BellRinging } from "@phosphor-icons/react";
+import { navMotion } from "~/utils/nav-motion";
 import { teamIdFromCode, teamKindById } from "~/utils/team-access.server";
 import { teamWords } from "~/utils/team-words";
 import { useTeamWords } from "~/hooks/useTeamWords";
@@ -86,20 +86,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (typeof intent === "string" && JOB_INTENTS.has(intent)) return jobAction(intent, formData, user.id, teamId, event);
-
-  if (intent === "nudge") {
-    const players = await getTeamPlayers(teamId, { on: event.date });
-    const answered = new Set((await getEventRsvps(event.type, event.id)).map((a) => a.playerId));
-    const waiting = players.filter((p) => !answered.has(p.id)).map((p) => p.id);
-    const parents = await getParentUserIdsForPlayers(waiting);
-    await sendPush(parents, "team", {
-      title: "Can you make it?",
-      body: `RSVP for ${eventPhrase(event)} ${eventDayPhrase(event.date)} so the coaches can plan.${arrivePhrase(event.time, event.arriveMinutes)}`,
-      url: "/family",
-      tag: `nudge-${event.key}`,
-    });
-    return data({ nudged: parents.length });
-  }
 
   return data({ error: "Unknown action" }, { status: 400 });
 }
@@ -178,10 +164,9 @@ const groupTone = { yes: "text-success", maybe: "text-muted", no: "text-muted" }
 export default function EventRsvps({ loaderData, actionData, params }: Route.ComponentProps) {
   const { event, players, today, jobs, familyOptions, staffOptions } = loaderData;
   const w = useTeamWords();
-  const navigation = useNavigation();
-  const nudging = navigation.state === "submitting" && navigation.formData?.get("_action") === "nudge";
+  const [searchParams] = useSearchParams();
+  const reminded = searchParams.get("reminded");
   const past = event.date < today;
-  const waitingLinked = players.filter((p) => !p.status && p.familyLinked).length;
   const time = event.type === "game" ? formatGameTime(event.time) : formatTimeRange(event.time, event.endTime);
 
   return (
@@ -193,22 +178,12 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
       />
 
       {event.cancelled && <Alert tone="warning" className="mb-6">This {event.type} is cancelled.</Alert>}
-      {actionData && "nudged" in actionData && (
+      {reminded !== null && (
         <Alert tone="success" className="mb-6">
-          {actionData.nudged === 0
-            ? `No one to remind: ${w.families} without an answer haven't turned on notifications or joined yet.`
-            : `Reminded ${actionData.nudged} ${actionData.nudged === 1 ? w.family : w.families}.`}
+          {reminded === "0"
+            ? `Nobody was reminded.`
+            : `Reminded ${reminded} ${reminded === "1" ? w.family : w.families}.`}
         </Alert>
-      )}
-
-      {!past && !event.cancelled && waitingLinked > 0 && (
-        <Form method="post" className="mb-6">
-          <input type="hidden" name="_action" value="nudge" />
-          <Button type="submit" variant="secondary" disabled={nudging}>
-            <BellRinging size={18} />
-            {nudging ? "Sending…" : `Remind ${waitingLinked} ${waitingLinked === 1 ? `${w.family} who hasn't` : `${w.families} who haven't`} answered`}
-          </Button>
-        </Form>
       )}
 
       <StaffEventJobs jobs={jobs} families={familyOptions} staff={staffOptions} canRemind={!past && !event.cancelled} />
@@ -219,9 +194,21 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
           if (group.length === 0) return null;
           return (
             <section key={status ?? "none"}>
-              <h2 className={cx("mb-2 text-sm font-semibold", status ? groupTone[status] : "text-warning")}>
-                {groupTitle(status)} <span className="font-normal text-subtle tabular">{group.length}</span>
-              </h2>
+              <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
+                <h2 className={cx("text-sm font-semibold", status ? groupTone[status] : "text-warning")}>
+                  {groupTitle(status)} <span className="font-normal text-subtle tabular">{group.length}</span>
+                </h2>
+                {!status && !past && !event.cancelled && (
+                  <Link
+                    to={`${teamPath(params.teamCode)}/rsvps/${event.type}/${event.id}/remind`}
+                    {...navMotion("push")}
+                    className={buttonClass({ variant: "secondary", size: "sm" })}
+                  >
+                    <BellRinging size={16} />
+                    Remind
+                  </Link>
+                )}
+              </div>
               <Card>
                 <ul className="divide-y divide-line">
                   {group.map((p) => (

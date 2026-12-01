@@ -177,7 +177,7 @@ export function SendingEmailCard({
     <Card className="scroll-mt-6 p-5 sm:p-6" id="your-email">
       <CardHeader title="Your email address" />
       <p className="mt-0.5 text-sm text-muted">
-        Announcements and replies to families go out as <span className="font-medium text-ink">{fromHeader}</span>
+        Announcements and replies to families and players go out as <span className="font-medium text-ink">{fromHeader}</span>
         {teamName ? <> for {teamName}; each team gets its own reply address</> : null}. Replies come back to the app either
         way.
       </p>

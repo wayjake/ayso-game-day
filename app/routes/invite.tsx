@@ -207,7 +207,7 @@ export default function Invite({ loaderData, actionData, params }: Route.Compone
               <label htmlFor="name" className={labelClass}>Your name</label>
               <input id="name" name="name" required autoComplete="name" className={inputClass} placeholder="Alex Morgan" />
               <p className={hintClass}>
-                {role === "team-manager" ? "Shown to families next to your messages" : "Printed on game cards and shown to families next to your messages"}
+                {role === "team-manager" ? "Shown to the team next to your messages" : "Printed on game cards and shown to the team next to your messages"}
               </p>
             </div>
             <div>

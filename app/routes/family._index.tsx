@@ -150,7 +150,7 @@ async function jobAction(intent: "volunteer" | "giveBack", formData: FormData, u
   const event = await upcoming(found.job.teamId, found.job);
   if (!event) return data({ error: "That event is over or cancelled." }, { status: 400 });
   await releaseSpot(found.signup.id);
-  await alertJobGivenBack(found.job, event, families.get(found.signup.playerId!)?.label ?? "A family", userId);
+  await alertJobGivenBack(found.job, event, families.get(found.signup.playerId!)?.label ?? (teamKids[0]?.teamKind === "adult" ? "A player" : "A family"), userId);
   return data({ ok: true });
 }
 

@@ -52,7 +52,7 @@ export function FeedTimeline({
       {feed.posts.length === 0 && !feed.hasMore ? (
         <div className="mt-6 rounded-2xl border-2 border-dashed border-line-strong">
           <EmptyState icon={<ImagesSquare size={24} />} title="No posts yet">
-            Share a photo or video from practice or a game. Only coaches and families on the team can see it.
+            Share a photo or video from practice or a game. Only people on the team can see it.
           </EmptyState>
         </div>
       ) : (
