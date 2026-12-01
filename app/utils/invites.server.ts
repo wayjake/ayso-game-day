@@ -5,6 +5,7 @@ import { escapeHtml, sendEmail } from "~/utils/email.server";
 import { setStaffRole } from "~/utils/team-access.server";
 import { staffRoleLabel, type StaffRole } from "~/utils/team-roles";
 import { emailColors } from "~/utils/email-colors";
+import { coachInviteState, type CoachInviteState } from "~/utils/invite-state";
 
 const INVITE_TTL_DAYS = 14;
 
@@ -144,7 +145,7 @@ export async function sendInviteEmail({
   return sendEmail({ to, subject, html, text, replyTo: inviterEmail });
 }
 
-export type InviteState = "pending" | "accepted" | "revoked" | "expired";
+export type InviteState = CoachInviteState;
 
 // Looks up an invite plus every other team invited under the same email, since
 // one link accepts all of them.
@@ -157,14 +158,19 @@ export async function getInviteByCode(shareCode: string) {
 
   if (!invite || !invite.email) return null;
 
-  const state: InviteState =
-    invite.status === "pending" && isExpired(invite) ? "expired" : invite.status;
-
   const pendingForEmail = await db
     .select({ id: teamInvites.id, teamId: teamInvites.teamId, teamName: teams.name, role: teamInvites.role, expiresAt: teamInvites.expiresAt })
     .from(teamInvites)
     .innerJoin(teams, eq(teamInvites.teamId, teams.id))
     .where(and(eq(teamInvites.email, invite.email), eq(teamInvites.status, "pending")));
+
+  // A newer pending invite to the same team has taken this link's place
+  const state = coachInviteState({
+    status: invite.status,
+    expiresAt: invite.expiresAt,
+    now: Date.now(),
+    hasNewer: pendingForEmail.some((row) => row.teamId === invite.teamId && row.id !== invite.id && !isExpired(row)),
+  });
 
   const [inviter] = await db
     .select({ name: users.name, email: users.email })
