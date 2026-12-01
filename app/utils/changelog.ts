@@ -13,6 +13,16 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "Adult teams",
+    summary: "Start an adult team, where every player gets the app themselves.",
+    changes: [
+      { kind: "new", text: "Coaches: when you sign up or add a team, pick a youth team (kids play, families get the app) or an adult team (players get the app themselves). You can change it in Settings until you add players." },
+      { kind: "new", text: "Adult teams: Add player takes the player's own email and phone and an emergency contact, invites go to the player, and the app says \"you\" instead of naming a kid." },
+      { kind: "improved", text: "Coaches: signup is now three short steps: you, your team, and its details. League region and team number are tucked under League details, and adult teams have a division instead of an age group." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "Unread instead of Needs reply",
     summary: "A family's message shows as unread until you open it, not as something you have to answer.",
     changes: [

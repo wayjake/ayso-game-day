@@ -62,3 +62,51 @@ export function parseAdultContacts(form: AdultContactsForm): { error: string; fi
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// The relationship picker on the contacts pages (team.contacts.new / .edit).
+// Adult teams have no parent contacts (roadmap Decision 7) and the player's own
+// email is set on Edit player, so there they offer emergency contacts only. A
+// contact keeps the relationship it already has, so editing one never changes
+// it behind the coach's back.
+
+export const RELATIONSHIPS = ["parent", "guardian", "self", "emergency"] as const;
+export type ContactRelationship = (typeof RELATIONSHIPS)[number];
+
+const RELATIONSHIP_LABELS: Record<ContactRelationship, string> = {
+  parent: "Parent",
+  guardian: "Guardian",
+  self: "Self",
+  emergency: "Emergency contact",
+};
+
+const isRelationship = (value: unknown): value is ContactRelationship =>
+  RELATIONSHIPS.includes(value as ContactRelationship);
+
+export function relationshipChoices(
+  kind: "youth" | "adult",
+  current?: string | null
+): { value: ContactRelationship; label: string }[] {
+  const allowed: ContactRelationship[] = kind === "adult" ? ["emergency"] : [...RELATIONSHIPS];
+  if (isRelationship(current) && !allowed.includes(current)) allowed.unshift(current);
+  return allowed.map((value) => ({
+    value,
+    label: kind === "adult" && value === "self" ? "The player's own email" : RELATIONSHIP_LABELS[value],
+  }));
+}
+
+/**
+ * The relationship a contacts form asked for. Null is "not set", which only a
+ * youth team offers; an error when the team's kind doesn't offer it.
+ */
+export function readRelationship(
+  kind: "youth" | "adult",
+  value: unknown,
+  current?: string | null
+): { relationship: ContactRelationship | null } | { error: string } {
+  if ((value === "" || value == null) && kind === "youth") return { relationship: null };
+  if (relationshipChoices(kind, current).some((c) => c.value === value)) return { relationship: value as ContactRelationship };
+  return kind === "adult"
+    ? { error: "On an adult team this page adds emergency contacts. Set a player's own email on Edit player." }
+    : { error: "Pick a relationship" };
+}

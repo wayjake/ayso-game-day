@@ -1,14 +1,14 @@
 import type { Route } from "./+types/team.settings";
 import { Form, Link, data, useNavigation } from "react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { getUser } from "~/utils/auth.server";
 import { getTeamStaff, removeFromStaff, requireTeamAccess, requireTeamOwner, setStaffRole, teamIdFromCode } from "~/utils/team-access.server";
 import { inviteUrl } from "~/utils/invites.server";
 import { inviteStaff, setTeamArchived } from "~/utils/staff-invites.server";
 import { CopyButton, RoleSelect, StaffInviteForm } from "~/components/StaffInviteForm";
 import { isEmailConfigured } from "~/utils/email.server";
-import { db, teams, teamInvites } from "~/db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { db, players, teams, teamInvites } from "~/db";
+import { eq, and, count, desc, sql } from "drizzle-orm";
 import { Alert, Badge, Button, Card, CardHeader, Page, PageHeader, PlayerAvatar, buttonClass, hintClass, inputClass, labelClass } from "~/components/ui";
 import { APP_TIME_ZONE } from "~/utils/dates";
 import { StaffBadge } from "~/components/StaffBadge";
@@ -16,6 +16,8 @@ import { parseStaffRole, staffRoleLabel, type StaffRole } from "~/utils/team-rol
 import { Archive, ArrowCounterClockwise, Crown, EnvelopeSimple, UserCircle } from "@phosphor-icons/react";
 import { parseId } from "~/utils/ids";
 import { ARRIVE_CHOICES, arriveLabel, readTeamArrive } from "~/utils/arrival";
+import { TEAM_KIND_CHOICES, ageGroupLabel, parseTeamKind, type TeamKind } from "~/utils/team-words";
+import { TeamKindPicker } from "~/components/TeamFields";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -23,6 +25,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const { team, role } = await requireTeamAccess(teamId, user.id);
 
   const staff = await getTeamStaff(teamId);
+  // A team's kind can change here only while it has no players; switching one
+  // with players is Phase 3 of docs/roadmap.md
+  const [{ playerCount }] = await db.select({ playerCount: count() }).from(players).where(eq(players.teamId, teamId));
 
   let pendingInvites: { id: string; email: string | null; role: StaffRole; url: string; expiresAt: string }[] = [];
 
@@ -50,6 +55,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     me: { id: user.id },
     staff,
     pendingInvites,
+    playerCount,
     emailConfigured: isEmailConfigured(),
   });
 }
@@ -74,20 +80,33 @@ export async function action({ request, params }: Route.ActionArgs) {
     });
   }
 
+  if (intent === "setKind") {
+    await requireTeamOwner(teamId, user.id);
+    const kind = parseTeamKind(formData.get("kind"));
+    if (!kind) return data({ intent, error: "Pick a youth team or an adult team" }, { status: 400 });
+    const [{ playerCount }] = await db.select({ playerCount: count() }).from(players).where(eq(players.teamId, teamId));
+    if (playerCount > 0) {
+      return data({ intent, error: "This team has players, so it can't switch yet. Switching a team with players is coming." }, { status: 400 });
+    }
+    await db.update(teams).set({ kind, updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(teams.id, teamId));
+    return data({ intent, success: kind === "adult" ? "It's an adult team now" : "It's a youth team now" });
+  }
+
   if (intent === "updateTeam") {
     const name = text("name");
     if (!name) {
       return data({ intent, error: "Team name is required" }, { status: 400 });
     }
 
+    // Adult teams don't show the league details, so a save leaves them as they are
+    const league = team.kind === "adult" ? {} : { region: text("region") || null, teamNumber: text("teamNumber") || null };
     await db
       .update(teams)
       .set({
         name,
         ageGroup: text("ageGroup") || null,
         season: text("season") || null,
-        region: text("region") || null,
-        teamNumber: text("teamNumber") || null,
+        ...league,
         updatedAt: sql`CURRENT_TIMESTAMP`,
       })
       .where(eq(teams.id, teamId));
@@ -163,7 +182,8 @@ export function meta({}: Route.MetaArgs) {
 
 
 export default function TeamSettings({ loaderData, actionData }: Route.ComponentProps) {
-  const { team, role, me, staff, pendingInvites, emailConfigured } = loaderData;
+  const { team, role, me, staff, pendingInvites, playerCount, emailConfigured } = loaderData;
+  const adult = team.kind === "adult";
   const navigation = useNavigation();
   const busy = (intent: string) =>
     navigation.state === "submitting" && navigation.formData?.get("_action") === intent;
@@ -195,20 +215,27 @@ export default function TeamSettings({ loaderData, actionData }: Route.Component
             <label htmlFor="name" className={labelClass}>Team name</label>
             <input id="name" name="name" required defaultValue={team.name} className={inputClass} />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {adult ? (
             <div>
-              <label htmlFor="region" className={labelClass}>Region</label>
-              <input id="region" name="region" defaultValue={team.region ?? ""} placeholder="254" className={inputClass} />
+              <label htmlFor="ageGroup" className={labelClass}>{ageGroupLabel(team.kind)}</label>
+              <input id="ageGroup" name="ageGroup" defaultValue={team.ageGroup ?? ""} placeholder="Over 30, Div 2" className={inputClass} />
             </div>
-            <div>
-              <label htmlFor="ageGroup" className={labelClass}>Age group</label>
-              <input id="ageGroup" name="ageGroup" defaultValue={team.ageGroup ?? ""} placeholder="BU14" className={inputClass} />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="region" className={labelClass}>Region</label>
+                <input id="region" name="region" defaultValue={team.region ?? ""} placeholder="254" className={inputClass} />
+              </div>
+              <div>
+                <label htmlFor="ageGroup" className={labelClass}>{ageGroupLabel(team.kind)}</label>
+                <input id="ageGroup" name="ageGroup" defaultValue={team.ageGroup ?? ""} placeholder="BU14" className={inputClass} />
+              </div>
+              <div>
+                <label htmlFor="teamNumber" className={labelClass}>Team number</label>
+                <input id="teamNumber" name="teamNumber" defaultValue={team.teamNumber ?? ""} placeholder="4" className={inputClass} />
+              </div>
             </div>
-            <div>
-              <label htmlFor="teamNumber" className={labelClass}>Team number</label>
-              <input id="teamNumber" name="teamNumber" defaultValue={team.teamNumber ?? ""} placeholder="4" className={inputClass} />
-            </div>
-          </div>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="season" className={labelClass}>Season</label>
@@ -229,6 +256,8 @@ export default function TeamSettings({ loaderData, actionData }: Route.Component
           {message("updateTeam")}
         </Form>
       </Card>
+
+      <TeamKindCard kind={adult ? "adult" : "youth"} owner={role === "owner"} playerCount={playerCount} busy={busy("setKind")} message={message("setKind")} />
 
       <ArrivalDefaults
         game={team.gameArriveMinutes}
@@ -425,7 +454,7 @@ function ArrivalDefaults({
   game: number | null;
   practice: number | null;
   busy: boolean;
-  message: React.ReactNode;
+  message: ReactNode;
 }) {
   const select = (id: string, label: string, value: number | null) => (
     <div>
@@ -462,6 +491,52 @@ function ArrivalDefaults({
         </div>
         {message}
       </Form>
+    </Card>
+  );
+}
+
+// Youth or adult. Only the owner changes it, and only while there are no players
+// yet; with players it would change who has access (roadmap Phase 3).
+function TeamKindCard({
+  kind,
+  owner,
+  playerCount,
+  busy,
+  message,
+}: {
+  kind: TeamKind;
+  owner: boolean;
+  playerCount: number;
+  busy: boolean;
+  message: ReactNode;
+}) {
+  const [picked, setPicked] = useState<TeamKind>(kind);
+  const current = TEAM_KIND_CHOICES.find((c) => c.kind === kind)!;
+  const canChange = owner && playerCount === 0;
+  return (
+    <Card className="p-5 sm:p-6">
+      <CardHeader title="Kind of team" />
+      {canChange ? (
+        <Form method="post" className="mt-4 space-y-4">
+          <input type="hidden" name="_action" value="setKind" />
+          <TeamKindPicker value={picked} onChange={setPicked} legend="Who gets the app?" hint="You can change this until you add players." />
+          <Button type="submit" disabled={busy || picked === kind}>
+            {busy ? "Saving…" : "Save"}
+          </Button>
+          {message}
+        </Form>
+      ) : (
+        <>
+          <p className="mt-2 font-semibold text-ink">{current.label}</p>
+          <p className="mt-0.5 text-sm text-muted">{current.hint}</p>
+          <p className={`${hintClass} mt-3`}>
+            {owner
+              ? "Switching a team that has players between youth and adult is coming."
+              : "Only the team owner can change this."}
+          </p>
+          {message}
+        </>
+      )}
     </Card>
   );
 }
