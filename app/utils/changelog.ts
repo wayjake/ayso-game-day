@@ -17,6 +17,7 @@ export const releases: Release[] = [
     summary: "On an adult team, Import roster brings in each player's own email too.",
     changes: [
       { kind: "improved", text: "Coaches of adult teams: Import roster now picks up each player's email and phone along with their name and number, and you can fix the email before importing. Players sign in with it. A player who already has an email keeps it, and any email that's invalid or shared by two players is left off and listed for you when the import finishes." },
+      { kind: "fixed", text: "Coaches: Import roster stopped reading files for every team. It works again, and PDF rosters now import too." },
     ],
   },
   {
