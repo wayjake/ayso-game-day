@@ -1,6 +1,6 @@
 import { db, contacts, players } from "~/db";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
-import type { AdultContacts } from "~/utils/player-contacts";
+import type { AdultContacts, ExistingOwnEmail, ImportContact } from "~/utils/player-contacts";
 
 // An adult player's own (`self`) contact and their emergency contact, for Add
 // player and Edit player on an adult team. The self email is what lets them
@@ -69,4 +69,31 @@ export async function saveAdultContacts(teamId: string, playerId: string, player
   await write("self", hasSelf ? { name: playerName, email: values.email ?? "", phone: values.phone } : null);
   const e = values.emergency;
   await write("emergency", e ? { name: e.name, email: e.email ?? "", phone: e.phone } : null);
+}
+
+/** Players on the team who already have their own (`self`) email, for an import */
+export async function ownEmailsOnTeam(teamId: string): Promise<ExistingOwnEmail[]> {
+  const rows = await db
+    .select({ playerId: players.id, playerName: players.name, email: sql<string>`lower(trim(${contacts.email}))` })
+    .from(contacts)
+    .innerJoin(players, eq(contacts.playerId, players.id))
+    .where(and(eq(contacts.teamId, teamId), eq(contacts.relationship, "self")))
+    .orderBy(asc(contacts.id));
+  return rows.filter((r) => r.email);
+}
+
+// Roster import's write: adds the player's own contact when they have none, or
+// fills in a blank email or phone on it. Never deletes or replaces anything, so
+// an update can't cost a player their sign-in or their emergency contact.
+export async function addImportedOwnContact(teamId: string, playerId: string, playerName: string, values: ImportContact) {
+  if (!values.email && !values.phone) return;
+  const existing = await firstOf(playerId, "self");
+  if (!existing) {
+    await db.insert(contacts).values({ teamId, playerId, relationship: "self", name: playerName, email: values.email ?? "", phone: values.phone });
+    return;
+  }
+  const patch: { email?: string; phone?: string } = {};
+  if (values.email && !existing.email?.trim()) patch.email = values.email;
+  if (values.phone && !existing.phone?.trim()) patch.phone = values.phone;
+  if (Object.keys(patch).length) await db.update(contacts).set({ ...patch, updatedAt: new Date().toISOString() }).where(eq(contacts.id, existing.id));
 }

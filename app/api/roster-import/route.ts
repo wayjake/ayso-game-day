@@ -11,6 +11,9 @@ import { extractRosterData } from './ai-extractor';
 import { matchExtractedToExisting } from './name-matcher';
 import type { ExtractResponse, ImportResponse, ImportPlayerData } from './types';
 import { parseId } from "~/utils/ids";
+import { teamKindOf } from "~/utils/team-words";
+import { planImportContacts } from "~/utils/player-contacts";
+import { addImportedOwnContact, ownEmailsOnTeam } from "~/utils/player-contacts.server";
 
 export async function action({ request }: Route.ActionArgs) {
   const user = await getUser(request);
@@ -50,7 +53,7 @@ async function handleExtract(
 
   // Verify team ownership
   const [team] = await db
-    .select({ id: teams.id })
+    .select({ id: teams.id, kind: teams.kind })
     .from(teams)
     .where(and(eq(teams.id, teamId), canAccessTeam(user.id)))
     .limit(1);
@@ -76,7 +79,7 @@ async function handleExtract(
   }
 
   // Extract roster data using AI
-  const extractionResult = await extractRosterData(fileContent, fileCategory, file.type);
+  const extractionResult = await extractRosterData(fileContent, fileCategory, file.type, teamKindOf(team.kind));
 
   if (!extractionResult.success) {
     return data({ success: false, error: extractionResult.error }, { status: 400 });
@@ -119,7 +122,7 @@ async function handleImport(
 
   // Verify team ownership
   const [team] = await db
-    .select({ id: teams.id })
+    .select({ id: teams.id, kind: teams.kind })
     .from(teams)
     .where(and(eq(teams.id, teamId), canAccessTeam(user.id)))
     .limit(1);
@@ -140,7 +143,28 @@ async function handleImport(
     updated: 0,
     skipped: 0,
     errors: [] as string[],
+    notes: [] as string[],
   };
+
+  // Adult teams: each player's own email becomes their sign-in (self contact).
+  // Youth teams ignore any contact sent, as before.
+  const adult = teamKindOf(team.kind) === 'adult';
+  const plan = adult
+    ? planImportContacts(
+        importPlayers
+          .filter((p) => p.action !== 'skip')
+          .map((p) => ({
+            key: p.tempId,
+            name: p.name.trim(),
+            email: p.email,
+            phone: p.phone,
+            existingPlayerId: p.action === 'update' ? parseId(p.existingPlayerId) : null,
+          })),
+        await ownEmailsOnTeam(teamId)
+      )
+    : null;
+  if (plan) results.notes.push(...plan.notes);
+  const ownContact = (player: ImportPlayerData) => plan?.contacts.get(player.tempId);
 
   for (const player of importPlayers) {
     try {
@@ -150,7 +174,7 @@ async function handleImport(
       }
 
       if (player.action === 'create') {
-        await db.insert(players).values({
+        const [created] = await db.insert(players).values({
           teamId,
           coachId: user.id,
           name: player.name.trim(),
@@ -159,7 +183,9 @@ async function handleImport(
             : null,
           description: player.notes || null,
           jerseyNumber: player.jerseyNumber ?? null,
-        });
+        }).returning({ id: players.id });
+        const contact = ownContact(player);
+        if (contact) await addImportedOwnContact(teamId, created.id, player.name.trim(), contact);
         results.created++;
       }
 
@@ -182,7 +208,7 @@ async function handleImport(
           updateData.jerseyNumber = player.jerseyNumber;
         }
 
-        await db
+        const [updated] = await db
           .update(players)
           .set(updateData)
           .where(
@@ -190,7 +216,10 @@ async function handleImport(
               eq(players.id, existingPlayerId),
               eq(players.teamId, teamId) // Security: ensure player belongs to team
             )
-          );
+          )
+          .returning({ id: players.id });
+        const contact = ownContact(player);
+        if (updated && contact) await addImportedOwnContact(teamId, updated.id, player.name.trim(), contact);
         results.updated++;
       }
     } catch (error) {

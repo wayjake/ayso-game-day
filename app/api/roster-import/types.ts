@@ -6,6 +6,9 @@ export interface ExtractedPlayer {
   jerseyNumber?: number;
   preferredPositions?: string[];
   notes?: string;
+  /** Adult teams only: the player's own email and phone */
+  email?: string;
+  phone?: string;
   confidence: number; // 0-1 extraction confidence
 }
 
@@ -32,6 +35,9 @@ export interface ImportPlayerData {
   jerseyNumber?: number;
   preferredPositions?: string[];
   notes?: string;
+  /** Adult teams only: saved as the player's own (`self`) contact */
+  email?: string;
+  phone?: string;
   action: 'create' | 'update' | 'skip';
   existingPlayerId?: string;
 }
@@ -42,6 +48,8 @@ export interface ImportResponse {
   updated: number;
   skipped: number;
   errors?: string[];
+  /** Things left off without failing the import, e.g. an email two players share */
+  notes?: string[];
 }
 
 export interface ExistingPlayer {
@@ -68,6 +76,8 @@ export interface AIExtractionResult {
     jerseyNumber?: number;
     preferredPositions?: string[];
     notes?: string;
+    email?: string;
+    phone?: string;
     confidence: number;
   }>;
   extractionNotes?: string;

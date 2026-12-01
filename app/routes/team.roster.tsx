@@ -13,6 +13,7 @@ import { teamIdFromCode } from "~/utils/team-access.server";
 import { teamPath } from "~/utils/team-path";
 import { guestLabel, isArchivedGuest } from "~/utils/guests";
 import { todayISO } from "~/utils/dates";
+import { teamKindOf } from "~/utils/team-words";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -235,6 +236,7 @@ export default function TeamRoster({ loaderData }: Route.ComponentProps) {
         isOpen={showImportModal}
         onClose={() => setShowImportModal(false)}
         teamId={team.id}
+        teamKind={teamKindOf(team.kind)}
         existingPlayers={players.map((p) => ({ id: p.id, name: p.name }))}
         onImportComplete={handleImportComplete}
       />

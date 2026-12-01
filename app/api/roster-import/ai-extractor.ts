@@ -1,11 +1,21 @@
-// AI-powered roster data extraction using Claude vision
+// AI-powered roster data extraction: Claude (through OpenRouter) reads the file
 
 import type { AIExtractionResult, ExtractedPlayer } from './types';
 import type { FileCategory } from './validation';
+import type { TeamKind } from '~/utils/team-words';
 
-const ROSTER_EXTRACTION_SYSTEM_PROMPT = `You are a data extraction assistant for a youth soccer team management app.
+// On an adult team each player signs in with their own email, so the AI also
+// reads it, and only when the roster clearly gives it as the player's own.
+const ADULT_CONTACT_RULES = `
+THIS IS AN ADULT TEAM: the players are adults who use the app themselves.
+- Extract each player's own email address and phone number if present.
+- Only take an email or phone that belongs to the player. If a column is clearly for a parent, guardian, spouse or emergency contact, leave email and phone out for that player.
+- Never guess or invent an email. Leave it out if it's missing or unreadable.
+`;
+
+const promptFor = (kind: TeamKind) => `You are a data extraction assistant for a ${kind === 'adult' ? 'adult' : 'youth'} soccer team management app.
 Your task is to extract player roster information from the provided content.
-
+${kind === 'adult' ? ADULT_CONTACT_RULES : ''}
 EXTRACTION RULES:
 1. Extract player names - look for full names (first and last when available)
 2. Extract jersey numbers if present (typically 1-99)
@@ -27,6 +37,31 @@ COMMON FORMATS TO RECOGNIZE:
 OUTPUT FORMAT:
 Return data using the extract_roster_data tool with an array of player objects.
 Each player should have: name (required), jerseyNumber (optional), preferredPositions (optional array), notes (optional), confidence (required, 0-1).`;
+
+const contactProperties = {
+  email: { type: 'string', description: "The player's own email address, only if given for the player themselves" },
+  phone: { type: 'string', description: "The player's own phone number, only if given for the player themselves" },
+};
+
+const toolFor = (kind: TeamKind) =>
+  kind === 'adult'
+    ? {
+        ...extractionTool,
+        input_schema: {
+          ...extractionTool.input_schema,
+          properties: {
+            ...extractionTool.input_schema.properties,
+            players: {
+              ...extractionTool.input_schema.properties.players,
+              items: {
+                ...extractionTool.input_schema.properties.players.items,
+                properties: { ...extractionTool.input_schema.properties.players.items.properties, ...contactProperties },
+              },
+            },
+          },
+        },
+      }
+    : extractionTool;
 
 const extractionTool = {
   name: 'extract_roster_data',
@@ -74,45 +109,28 @@ const extractionTool = {
   },
 };
 
-/**
- * Convert file buffer to base64
- */
-function bufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
+// The model runs through OpenRouter (OpenAI-compatible API), the same Claude
+// model as before. Needs OPENROUTER_API_KEY.
+const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+const MODEL = 'anthropic/claude-sonnet-4.5';
+
+type ContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+  | { type: 'file'; file: { filename: string; file_data: string } };
+
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
 /**
- * Get media type for Claude API
- */
-function getMediaType(
-  fileCategory: FileCategory,
-  mimeType: string
-): 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp' {
-  if (fileCategory === 'image') {
-    if (mimeType === 'image/png') return 'image/png';
-    if (mimeType === 'image/gif') return 'image/gif';
-    if (mimeType === 'image/webp') return 'image/webp';
-    return 'image/jpeg'; // Default for jpeg/jpg
-  }
-  // PDF will be converted to image, default to png
-  return 'image/png';
-}
-
-/**
- * Build message content for Claude based on file type
+ * Build the user message for the file: text as is, images as a data URL, and
+ * PDFs as a file part (OpenRouter reads them; they used to be sent as a PNG).
  */
 function buildMessageContent(
   fileContent: string | ArrayBuffer,
   fileCategory: FileCategory,
   mimeType: string
-): Array<{ type: string; text?: string; source?: object }> {
+): ContentPart[] {
   if (fileCategory === 'text') {
-    // Text content is sent directly
     return [
       {
         type: 'text',
@@ -121,79 +139,87 @@ function buildMessageContent(
     ];
   }
 
-  // Image content (including converted PDFs)
-  const base64Data = bufferToBase64(fileContent as ArrayBuffer);
-  const mediaType = getMediaType(fileCategory, mimeType);
+  const base64Data = Buffer.from(fileContent as ArrayBuffer).toString('base64');
+  const ask = {
+    type: 'text' as const,
+    text: 'Please extract all player roster data from this file. Look for player names, jersey numbers, and positions.',
+  };
 
-  return [
-    {
-      type: 'image',
-      source: {
-        type: 'base64',
-        media_type: mediaType,
-        data: base64Data,
-      },
-    },
-    {
-      type: 'text',
-      text: 'Please extract all player roster data from this image. Look for player names, jersey numbers, and positions.',
-    },
-  ];
+  if (fileCategory === 'pdf') {
+    return [
+      { type: 'file', file: { filename: 'roster.pdf', file_data: `data:application/pdf;base64,${base64Data}` } },
+      ask,
+    ];
+  }
+
+  const mediaType = IMAGE_TYPES.includes(mimeType) ? mimeType : 'image/jpeg';
+  return [{ type: 'image_url', image_url: { url: `data:${mediaType};base64,${base64Data}` } }, ask];
 }
 
 /**
  * Generate unique temporary IDs for extracted players
  */
 function generateTempId(): string {
-  return `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  return `temp_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 }
 
 /**
- * Extract roster data from file using Claude AI
+ * Extract roster data from a file with Claude, through OpenRouter
  */
 export async function extractRosterData(
   fileContent: string | ArrayBuffer,
   fileCategory: FileCategory,
-  mimeType: string
+  mimeType: string,
+  kind: TeamKind = 'youth'
 ): Promise<{ success: true; players: ExtractedPlayer[]; extractionNotes?: string } | { success: false; error: string }> {
+  if (!process.env.OPENROUTER_API_KEY) {
+    console.error('Roster import: OPENROUTER_API_KEY is not set');
+    return { success: false, error: 'Service configuration error. Please contact support.' };
+  }
+
   try {
-    const Anthropic = (await import('@anthropic-ai/sdk')).default;
-
-    const anthropic = new Anthropic({
-      apiKey: process.env.ANTHROPIC_API_KEY,
+    const OpenAI = (await import('openai')).default;
+    const client = new OpenAI({
+      apiKey: process.env.OPENROUTER_API_KEY,
+      baseURL: OPENROUTER_BASE_URL,
+      defaultHeaders: { 'X-Title': 'BenchTalk' },
     });
 
-    const content = buildMessageContent(fileContent, fileCategory, mimeType);
-
-    const message = await anthropic.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
+    const tool = toolFor(kind);
+    const completion = await client.chat.completions.create({
+      model: MODEL,
       max_tokens: 4000,
-      system: ROSTER_EXTRACTION_SYSTEM_PROMPT,
       messages: [
-        {
-          role: 'user',
-          content: content as any,
-        },
+        { role: 'system', content: promptFor(kind) },
+        { role: 'user', content: buildMessageContent(fileContent, fileCategory, mimeType) as any },
       ],
-      tools: [extractionTool as any],
-      tool_choice: { type: 'tool', name: 'extract_roster_data' },
+      tools: [{ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.input_schema } }],
+      tool_choice: { type: 'function', function: { name: tool.name } },
     });
 
-    // Extract tool response
-    const toolUse = message.content.find((block: any) => block.type === 'tool_use');
+    // The tool call's arguments are the extracted roster, as JSON
+    const call = completion.choices[0]?.message?.tool_calls?.find(
+      (c) => c.type === 'function' && c.function.name === tool.name
+    );
+    let result: AIExtractionResult | null = null;
+    try {
+      result = call && call.type === 'function' ? (JSON.parse(call.function.arguments) as AIExtractionResult) : null;
+    } catch {
+      result = null;
+    }
 
-    if (!toolUse || !(toolUse as any).input) {
+    if (!result || !Array.isArray(result.players)) {
       return {
         success: false,
         error: 'AI could not extract roster data from this file. Please try a clearer image or different format.',
       };
     }
 
-    const result = (toolUse as any).input as AIExtractionResult;
-
-    // Add temp IDs to extracted players
-    const playersWithIds: ExtractedPlayer[] = result.players.map((player) => ({
+    // Youth teams never take contacts from an import (parents are added on
+    // their own pages), whatever the model returned
+    const playersWithIds: ExtractedPlayer[] = result.players.map(({ email, phone, ...player }) => ({
       ...player,
+      ...(kind === 'adult' ? { email: email?.trim() || undefined, phone: phone?.trim() || undefined } : {}),
       tempId: generateTempId(),
     }));
 
@@ -217,20 +243,13 @@ export async function extractRosterData(
   } catch (error) {
     console.error('AI extraction error:', error);
 
-    // Handle specific error types
-    if (error instanceof Error) {
-      if (error.message.includes('rate_limit')) {
-        return {
-          success: false,
-          error: 'Service temporarily busy. Please try again in a moment.',
-        };
-      }
-      if (error.message.includes('invalid_api_key') || error.message.includes('authentication')) {
-        return {
-          success: false,
-          error: 'Service configuration error. Please contact support.',
-        };
-      }
+    const status = (error as { status?: number })?.status;
+    if (status === 429) {
+      return { success: false, error: 'Service temporarily busy. Please try again in a moment.' };
+    }
+    // 401: bad key; 402: the OpenRouter account is out of credits
+    if (status === 401 || status === 402 || status === 403) {
+      return { success: false, error: 'Service configuration error. Please contact support.' };
     }
 
     return {

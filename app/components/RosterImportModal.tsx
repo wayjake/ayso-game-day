@@ -3,11 +3,14 @@ import { useFetcher } from 'react-router';
 import { getAcceptString } from '~/api/roster-import/validation';
 import { Alert, Badge, Button, cx, inputClass } from '~/components/ui';
 import { CheckCircle, CircleNotch, FileText, Sparkle, UploadSimple, X } from '@phosphor-icons/react';
+import type { TeamKind } from '~/utils/team-words';
 
 interface RosterImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   teamId: string;
+  /** Adult teams also import each player's own email, which they sign in with */
+  teamKind: TeamKind;
   existingPlayers: Array<{ id: string; name: string }>;
   onImportComplete: (result: ImportResult) => void;
 }
@@ -18,6 +21,8 @@ interface ExtractedPlayer {
   jerseyNumber?: number;
   preferredPositions?: string[];
   notes?: string;
+  email?: string;
+  phone?: string;
   confidence: number;
 }
 
@@ -41,6 +46,7 @@ interface ImportResult {
   created: number;
   updated: number;
   skipped: number;
+  notes?: string[];
 }
 
 interface ExtractResponse {
@@ -57,6 +63,7 @@ interface ImportResponse {
   updated: number;
   skipped: number;
   errors?: string[];
+  notes?: string[];
 }
 
 type Step = 'upload' | 'review' | 'confirm' | 'complete';
@@ -65,8 +72,10 @@ export function RosterImportModal({
   isOpen,
   onClose,
   teamId,
+  teamKind,
   onImportComplete,
 }: RosterImportModalProps) {
+  const adult = teamKind === 'adult';
   const [step, setStep] = useState<Step>('upload');
   const [file, setFile] = useState<File | null>(null);
   const [players, setPlayers] = useState<ImportablePlayer[]>([]);
@@ -180,6 +189,7 @@ export function RosterImportModal({
       jerseyNumber: p.jerseyNumber,
       preferredPositions: p.preferredPositions,
       notes: p.notes,
+      ...(adult ? { email: p.email, phone: p.phone } : {}),
       action: p.action,
       existingPlayerId: p.existingPlayerId,
     }));
@@ -204,6 +214,7 @@ export function RosterImportModal({
           created: response.created,
           updated: response.updated,
           skipped: response.skipped,
+          notes: response.notes,
         };
         setImportResult(result);
         setStep('complete');
@@ -225,6 +236,13 @@ export function RosterImportModal({
   const updatePlayerName = (tempId: string, name: string) => {
     setPlayers((prev) =>
       prev.map((p) => (p.tempId === tempId ? { ...p, name } : p))
+    );
+  };
+
+  // Update player email (adult teams)
+  const updatePlayerEmail = (tempId: string, email: string) => {
+    setPlayers((prev) =>
+      prev.map((p) => (p.tempId === tempId ? { ...p, email } : p))
     );
   };
 
@@ -273,7 +291,9 @@ export function RosterImportModal({
           {step === 'upload' && (
             <div className="space-y-4">
               <p className="text-sm text-muted">
-                Upload a photo, PDF, or text file of your roster. AI pulls out player names, jersey numbers, and positions for you to review.
+                {adult
+                  ? "Upload a photo, PDF, or text file of your roster. AI pulls out player names, jersey numbers, positions, and each player's own email for you to review. Players sign in with that email."
+                  : "Upload a photo, PDF, or text file of your roster. AI pulls out player names, jersey numbers, and positions for you to review."}
               </p>
 
               {/* Drop zone */}
@@ -376,6 +396,17 @@ export function RosterImportModal({
                         aria-label="Player name"
                         className={inputClass}
                       />
+                      {adult && player.action !== 'skip' && (
+                        <input
+                          type="email"
+                          value={player.email ?? ''}
+                          onChange={(e) => updatePlayerEmail(player.tempId, e.target.value)}
+                          aria-label={`${player.name}'s email`}
+                          placeholder={player.action === 'update' ? 'Their email (kept if they have one)' : 'Their email (optional)'}
+                          autoComplete="off"
+                          className={cx(inputClass, "mt-2")}
+                        />
+                      )}
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                         {player.matchType === 'exact' && (
                           <span className="inline-flex items-center gap-1.5 font-medium text-success">
@@ -397,6 +428,9 @@ export function RosterImportModal({
                         )}
                         {player.jerseyNumber != null && (
                           <span className="text-muted tabular">#{player.jerseyNumber}</span>
+                        )}
+                        {adult && player.phone && (
+                          <span className="text-muted tabular">{player.phone}</span>
                         )}
                       </div>
                     </div>
@@ -475,6 +509,17 @@ export function RosterImportModal({
                   <p>{importResult.skipped} players skipped</p>
                 )}
               </div>
+              {importResult.notes && importResult.notes.length > 0 && (
+                <Alert tone="warning" className="mt-5 w-full text-left">
+                  <p className="font-semibold">Some emails were left off</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {importResult.notes.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-2">Add or fix them on each player's Edit player page.</p>
+                </Alert>
+              )}
             </div>
           )}
         </div>

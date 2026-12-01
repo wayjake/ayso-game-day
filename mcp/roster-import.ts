@@ -177,7 +177,7 @@ function parseRoster(text: string) {
 
     let email: string | null = get(row, "email").toLowerCase() || null;
     if (email && !EMAIL_RE.test(email)) {
-      warnings.push(`Line ${line}: "${email}" isn't a valid email, no parent contact created`);
+      warnings.push(`Line ${line}: "${email}" isn't a valid email, left off`);
       email = null;
     }
 
@@ -269,7 +269,8 @@ server.registerTool(
   {
     title: "Import roster CSV into a new team",
     description:
-      `Create a new team on a coach's account (${target.label} database) and add every player from a CSV, plus a parent contact per player when the row has an email. ` +
+      `Create a new team on a coach's account (${target.label} database) and add every player from a CSV. ` +
+      "On a youth team (kind=youth, the default) a row's email is a parent contact, and siblings may share one. On an adult team (kind=adult) it's the player's own email, which they sign in with: each player needs their own, so a repeated email is kept only on its first row. " +
       "Recognizes split or combined player name columns, jersey number, birth date, parent name, email and phone; other columns are ignored and listed. " +
       "dry_run defaults to true and writes nothing: always run it first, show the user the preview, and only call again with dry_run=false once they confirm.",
     inputSchema: {
@@ -277,10 +278,11 @@ server.registerTool(
       owner_email: z.string().describe("Login email of the coach who will own the team"),
       team_name: z.string().min(1),
       format: z.enum(["7v7", "9v9", "11v11"]),
-      age_group: z.string().optional().describe("e.g. U14"),
+      kind: z.enum(["youth", "adult"]).default("youth").describe("youth: kids play and parents get the app. adult: each player gets the app with their own email"),
+      age_group: z.string().optional().describe("e.g. U14. On an adult team, the division, e.g. Over 30"),
       season: z.string().optional().describe("e.g. Fall 2026. Defaults to '<year> Season' like the app does"),
-      region: z.string().optional().describe("AYSO region number"),
-      team_number: z.string().optional().describe("AYSO team number printed on game cards"),
+      region: z.string().optional().describe("AYSO region number (youth teams only)"),
+      team_number: z.string().optional().describe("AYSO team number printed on game cards (youth teams only)"),
       birth_date_in_notes: z.boolean().default(true).describe("Put 'Born <date>' in each player's notes, since players have no birth date field"),
       allow_duplicate_name: z.boolean().default(false).describe("Allow creating a team when the coach already has one with the same name and season"),
       dry_run: z.boolean().default(true),
@@ -309,36 +311,58 @@ server.registerTool(
         return fail(`${user.email} already has "${args.team_name}" for ${season} (team #${clash.id}). Pick another name or season, or pass allow_duplicate_name=true.`);
       }
 
+      const adult = args.kind === "adult";
+      // Adult teams: an email signs one player in, so a repeat keeps only its first row
+      if (adult) {
+        const firstRow = new Map<string, number>();
+        for (const p of roster.players) {
+          if (!p.email) continue;
+          const first = firstRow.get(p.email);
+          if (first !== undefined) {
+            roster.warnings.push(`Line ${p.line}: ${p.email} is also on line ${first}; each player needs their own email, so ${p.playerName} gets none`);
+            p.email = null;
+          } else firstRow.set(p.email, p.line);
+        }
+      }
+      const region = adult ? null : args.region?.trim() || null;
+      const teamNumber = adult ? null : args.team_number?.trim() || null;
+
       const contactCount = roster.players.filter((p) => p.email).length;
       const families = new Set(roster.players.map((p) => p.email).filter(Boolean)).size;
+      const withoutEmail = roster.players.length - contactCount;
 
       const preview = [
         `${args.dry_run ? "DRY RUN, nothing written." : "IMPORTED."} Database: ${target.label}`,
         `Owner: ${user.name ?? ""} <${user.email}> (user ${user.id})`,
-        `Team: "${args.team_name.trim()}" ${args.format}${args.age_group ? `, ${args.age_group}` : ""}, ${season}${args.region ? `, region ${args.region}` : ""}${args.team_number ? `, team #${args.team_number}` : ""}`,
+        `Team: "${args.team_name.trim()}" ${adult ? "adult" : "youth"}, ${args.format}${args.age_group ? `, ${args.age_group}` : ""}, ${season}${region ? `, region ${region}` : ""}${teamNumber ? `, team #${teamNumber}` : ""}`,
         `Columns used: ${Object.entries(roster.mapped).map(([k, h]) => `${h} -> ${k}`).join(", ")}`,
         roster.ignored.length ? `Columns ignored: ${roster.ignored.join(", ")}` : null,
-        `${roster.players.length} players, ${contactCount} parent contacts across ${families} families${roster.players.length - contactCount ? `, ${roster.players.length - contactCount} players without an email` : ""}`,
+        adult
+          ? `${roster.players.length} players, ${contactCount} with their own email${withoutEmail ? `, ${withoutEmail} without one` : ""}`
+          : `${roster.players.length} players, ${contactCount} parent contacts across ${families} families${withoutEmail ? `, ${withoutEmail} players without an email` : ""}`,
         "",
         ...roster.players.map((p) =>
           `  ${p.playerName}${p.jerseyNumber !== null ? ` #${p.jerseyNumber}` : ""}${args.birth_date_in_notes && p.birthDate ? ` (born ${p.birthDate})` : ""}` +
-          (p.email ? `  parent: ${p.parentName ?? "(no name)"} <${p.email}>${p.phone ? ` ${p.phone}` : ""}` : "  no parent contact")
+          (adult
+            ? p.email || p.phone ? `  own email: ${p.email ?? "(none)"}${p.phone ? ` ${p.phone}` : ""}` : "  no email"
+            : p.email ? `  parent: ${p.parentName ?? "(no name)"} <${p.email}>${p.phone ? ` ${p.phone}` : ""}` : "  no parent contact")
         ),
         roster.warnings.length ? `\nWarnings:\n${roster.warnings.map((w) => `  ${w}`).join("\n")}` : null,
       ].filter((l) => l !== null).join("\n");
 
       if (args.dry_run) return text(preview);
 
-      // One transaction: the team, its players and their parent contacts land together or not at all.
+      // One transaction: the team, its players and their contacts land together or not at all.
       const created = await db.transaction(async (tx) => {
         const [team] = await tx.insert(schema.teams).values({
           name: args.team_name.trim(),
           coachId: user.id,
           format: args.format,
+          kind: args.kind,
           ageGroup: args.age_group?.trim() || null,
           season,
-          region: args.region?.trim() || null,
-          teamNumber: args.team_number?.trim() || null,
+          region,
+          teamNumber,
         }).returning({ id: schema.teams.id, code: schema.teams.code });
 
         for (const p of roster.players) {
@@ -350,7 +374,18 @@ server.registerTool(
             description: args.birth_date_in_notes && p.birthDate ? `Born ${p.birthDate}` : null,
           }).returning({ id: schema.players.id });
 
-          if (p.email) {
+          if (adult && (p.email || p.phone)) {
+            // The player's own contact: what they sign in with (roadmap Phase 2)
+            await tx.insert(schema.contacts).values({
+              teamId: team.id,
+              playerId: player.id,
+              name: p.playerName,
+              email: p.email ?? "",
+              phone: p.phone,
+              relationship: "self",
+              isPrimary: true,
+            });
+          } else if (!adult && p.email) {
             await tx.insert(schema.contacts).values({
               teamId: team.id,
               playerId: player.id,

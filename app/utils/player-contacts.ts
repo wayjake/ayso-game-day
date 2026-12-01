@@ -110,3 +110,72 @@ export function readRelationship(
     ? { error: "On an adult team this page adds emergency contacts. Set a player's own email on Edit player." }
     : { error: "Pick a relationship" };
 }
+
+// ---------------------------------------------------------------------------
+// Roster import on an adult team: which player gets which email as their own
+// (`self`) contact. An import adds what's missing and never changes who signs
+// in, so a player who already has an email keeps it. Anything left off is
+// explained in a note for the coach rather than failing the import.
+
+export type ImportContactRow = {
+  key: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  /** Set when the row updates a player already on the roster */
+  existingPlayerId?: string | null;
+};
+
+/** Players on the team who already have their own email */
+export type ExistingOwnEmail = { playerId: string; playerName: string; email: string };
+
+export type ImportContact = { email: string | null; phone: string | null };
+
+export function planImportContacts(
+  rows: ImportContactRow[],
+  existing: ExistingOwnEmail[]
+): { contacts: Map<string, ImportContact>; notes: string[] } {
+  const contacts = new Map<string, ImportContact>();
+  const notes: string[] = [];
+  const claimedInFile = new Map<string, string>(); // email -> name of the row that has it
+
+  for (const row of rows) {
+    const raw = clean(row.email);
+    let email: string | null = raw.toLowerCase() || null;
+    const phoneRaw = clean(row.phone);
+    const phone = phoneRaw && phoneRaw.length <= CONTACT_MAX ? phoneRaw : null;
+
+    if (email && (email.length > CONTACT_MAX || !EMAIL_RE.test(email))) {
+      notes.push(`${row.name}: "${raw}" isn't a valid email, so it was left off.`);
+      email = null;
+    }
+
+    const own = row.existingPlayerId ? existing.find((e) => e.playerId === row.existingPlayerId) : undefined;
+    if (email && own) {
+      if (own.email !== email) notes.push(`${row.name} keeps their current email, ${own.email}. The file had ${email}.`);
+      email = null; // already has one: nothing to write
+    }
+
+    if (email) {
+      const other = existing.find((e) => e.email === email && e.playerId !== row.existingPlayerId);
+      if (other) {
+        notes.push(`${row.name}: ${email} is already ${other.playerName}'s email, so it was left off. Each player needs their own.`);
+        email = null;
+      }
+    }
+
+    if (email) {
+      const first = claimedInFile.get(email);
+      if (first) {
+        notes.push(`${row.name}: ${email} is also ${first}'s in this file, so it was left off. Each player needs their own.`);
+        email = null;
+      } else {
+        claimedInFile.set(email, row.name);
+      }
+    }
+
+    contacts.set(row.key, { email, phone });
+  }
+
+  return { contacts, notes };
+}
