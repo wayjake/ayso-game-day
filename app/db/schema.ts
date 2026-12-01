@@ -487,6 +487,7 @@ export const messages = sqliteTable('messages', {
   // A schedule notice in the team chat: the event as it was then, shown as a
   // card (utils/event-notice.ts). Null on every other message.
   eventNotice: text('event_notice'),
+  taskNotice: text('task_notice'), // A task reminder's card: the tasks it listed (utils/task-notice.ts)
   createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (t) => [
   index('messages_conversation_idx').on(t.conversationId, t.id),

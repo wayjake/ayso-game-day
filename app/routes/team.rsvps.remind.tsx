@@ -11,6 +11,8 @@ import { useTeamWords } from "~/hooks/useTeamWords";
 import { coachFromAddress, isEmailConfigured, isFamilyDeliveryRedirected } from "~/utils/email.server";
 import { MAX_BODY, MAX_SUBJECT } from "~/utils/announcements";
 import { remindWaiting, reminderDefaults, sendReminderTest, waitingFamilies, type WaitingFamily } from "~/utils/event-reminders.server";
+import { teamWords } from "~/utils/team-words";
+import { teamKindById } from "~/utils/team-access.server";
 import { Alert, Button, Card, Page, PageHeader, cx, hintClass, inputClass, labelClass } from "~/components/ui";
 import { BellRinging, CheckCircle, EnvelopeSimple, PaperPlaneTilt, Warning } from "@phosphor-icons/react";
 
@@ -47,9 +49,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   const body = String(formData.get("body") ?? "").trim().slice(0, MAX_BODY);
 
   if (!subject || !body) return data({ error: "Add a subject and a message.", tested: false }, { status: 400 });
-  if (!isEmailConfigured()) return data({ error: "Email isn't set up on this server.", tested: false }, { status: 503 });
 
   if (intent === "test") {
+    if (!isEmailConfigured()) return data({ error: "Email isn't set up on this server.", tested: false }, { status: 503 });
     const result = await sendReminderTest({ teamId, coach: user, subject, body });
     return data(result.sent ? { error: null, tested: true } : { error: result.error ?? "The test didn't send.", tested: false });
   }
@@ -61,13 +63,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   const email = formData.get("email") === "1";
   const familyEmails = formData.getAll("family").map(String);
   if (!push && !email) return data({ error: "Pick the app, email or both.", tested: false }, { status: 400 });
-  if (familyEmails.length === 0) return data({ error: "Pick at least one family.", tested: false }, { status: 400 });
+  if (email && !isEmailConfigured()) return data({ error: "Email isn't set up on this server, so pick the app.", tested: false }, { status: 503 });
+  if (familyEmails.length === 0) return data({ error: `Pick at least one ${teamWords(await teamKindById(teamId)).family}.`, tested: false }, { status: 400 });
 
   const counts = await remindWaiting({ teamId, event, coach: user, subject, body, push, email, familyEmails });
   if (counts.messaged === 0) {
     return data({ error: "None of those families are still waiting on this event.", tested: false }, { status: 400 });
   }
-  return redirect(`${teamPath(team.code, `rsvps/${event.type}/${event.id}`)}?reminded=${counts.messaged}`);
+  return redirect(`${teamPath(team.code, `rsvps/${event.type}/${event.id}`)}?reminded=${counts.messaged}&failed=${counts.failed}`);
 }
 
 export function meta({}: Route.MetaArgs) {
