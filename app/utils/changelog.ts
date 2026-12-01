@@ -13,6 +13,15 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-12-01",
+    title: "Remind the families who haven't answered",
+    summary: "Nudge the people still waiting on a game or practice, by notification, email or both.",
+    changes: [
+      { kind: "new", text: "Coaches: Remind on an event's \"No reply yet\" list opens a message you can edit before it goes. Pick who to remind, the app, email or both, and send a test to yourself first." },
+      { kind: "improved", text: "Replies to a reminder email come back to your thread with that family, the same as other messages." },
+    ],
+  },
+  {
+    date: "2026-12-01",
     title: "Adult teams, the last words",
     summary: "The rest of an adult team's screens say players, not families.",
     changes: [
