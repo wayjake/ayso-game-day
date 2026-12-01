@@ -1205,11 +1205,21 @@ async function threadingHeaders(conversationId: string) {
   return { inReplyTo, references, subject: baseSubject ? `Re: ${baseSubject}` : null };
 }
 
+// The email a family gets for a coach's message: the text, then a line that
+// says where the reply goes. Shared with the test email (event reminders).
+export function coachMessageEmail(body: string, coachName: string, teamName: string) {
+  return {
+    text: `${body}\n\n--\nReply to this email to answer ${coachName} (${teamName}). Only ${coachName} sees it.`,
+    html: `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:${emailColors.ink}">${textToHtml(body)}<p style="margin:24px 0 0;font-size:12px;color:${emailColors.muted}">Reply to this email to answer ${escapeHtml(coachName)} (${escapeHtml(teamName)}). Only ${escapeHtml(coachName)} sees it.</p></div>`,
+  };
+}
+
 async function emailCoachMessage(
   conversation: typeof conversations.$inferSelect,
   message: typeof messages.$inferSelect,
   sender: Sender,
-  to: string
+  to: string,
+  subjectOverride?: string | null
 ) {
   const [coach] = await db
     .select({ id: users.id, name: users.name, email: users.email, sendingEmail: users.sendingEmail })
@@ -1226,9 +1236,8 @@ async function emailCoachMessage(
   const result = await sendEmail({
     from: from.header,
     to: deliverTo,
-    subject: thread.subject ?? `Message from ${coach?.name || "your coach"} (${teamName})`,
-    text: `${message.body}\n\n--\nReply to this email to answer ${coachName} (${teamName}). Only ${coachName} sees it.`,
-    html: `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:${emailColors.ink}">${textToHtml(message.body)}<p style="margin:24px 0 0;font-size:12px;color:${emailColors.muted}">Reply to this email to answer ${escapeHtml(coachName)} (${escapeHtml(teamName)}). Only ${escapeHtml(coachName)} sees it.</p></div>`,
+    subject: subjectOverride || thread.subject || `Message from ${coach?.name || "your coach"} (${teamName})`,
+    ...coachMessageEmail(message.body, coachName, teamName),
     headers: {
       ...(thread.inReplyTo ? { "In-Reply-To": thread.inReplyTo } : {}),
       ...(thread.references ? { References: thread.references } : {}),
@@ -1252,6 +1261,8 @@ export async function postMessage(
   options: {
     /** Coach messages to a family: also email it. Only when the coach ticks "Send by email"; never for thread replies. */
     email?: boolean;
+    /** The email's subject when it isn't the thread's (a reminder written in its own words) */
+    emailSubject?: string | null;
     /** Reply in the thread under this message */
     replyTo?: string | null;
     /**
@@ -1306,7 +1317,7 @@ export async function postMessage(
   if (!options.notice) await markRead(conversation.id, sender.id, message.id);
   await publishConversation(conversation, { kind: "message", threadId: rootId });
 
-  const emailed = emailTo ? await emailCoachMessage(conversation, message, sender, emailTo) : null;
+  const emailed = emailTo ? await emailCoachMessage(conversation, message, sender, emailTo, options.emailSubject) : null;
 
   const [team] = await db.select({ name: teams.name }).from(teams).where(eq(teams.id, conversation.teamId)).limit(1);
   const senderName = sender.name || sender.email.split("@")[0];
