@@ -13,6 +13,15 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-12-01",
+    title: "Clearer coach invites",
+    summary: "An old invite link says it was replaced, and the coach can send a new one in one tap.",
+    changes: [
+      { kind: "improved", text: "Families and staff: if an older invite link is opened after a newer one was sent, the page says it was replaced and to use the latest email, instead of saying it was cancelled." },
+      { kind: "improved", text: "Coaches: an expired invite on Families shows Send new link, with a line saying why. Resend says it makes a new link and stops the old one." },
+    ],
+  },
+  {
+    date: "2026-12-01",
     title: "Files on tournaments",
     summary: "Keep a tournament's rules, schedule and maps with the tournament, instead of in email.",
     changes: [
