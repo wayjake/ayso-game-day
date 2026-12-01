@@ -14,12 +14,11 @@ export const releases: Release[] = [
   {
     date: "2026-12-01",
     title: "Adult teams, the last words",
-    summary: "The rest of an adult team's screens say players, and payments match only the people who count.",
+    summary: "The rest of an adult team's screens say players, not families.",
     changes: [
       { kind: "improved", text: "Coaches of adult teams: Contacts shows each player's own email as Player, and guest players' details talk about the player, not their family." },
       { kind: "improved", text: "Coaches of adult teams: Edit family isn't offered any more. Each player is edited on their own page." },
       { kind: "improved", text: "The feed and group chats now say \"people on the team\", which reads right on both kinds of team." },
-      { kind: "fixed", text: "Coaches of adult teams: a Venmo or Zelle payment is matched by name only to the player, not to a parent left on the team from a youth season." },
     ],
   },
   {
