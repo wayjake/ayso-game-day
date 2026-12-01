@@ -47,14 +47,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   const intent = formData.get("_action");
   const subject = String(formData.get("subject") ?? "").trim().slice(0, MAX_SUBJECT);
   const body = String(formData.get("body") ?? "").trim().slice(0, MAX_BODY);
-  // Same origin the task reminders use: APP_URL when set, else this request's
-  const origin = process.env.APP_URL?.replace(/\/$/, "") || new URL(request.url).origin;
 
   if (!subject || !body) return data({ error: "Add a subject and a message.", tested: false }, { status: 400 });
 
   if (intent === "test") {
     if (!isEmailConfigured()) return data({ error: "Email isn't set up on this server.", tested: false }, { status: 503 });
-    const result = await sendReminderTest({ teamId, coach: user, origin, event, subject, body });
+    const result = await sendReminderTest({ teamId, coach: user, subject, body });
     return data(result.sent ? { error: null, tested: true } : { error: result.error ?? "The test didn't send.", tested: false });
   }
 
@@ -68,7 +66,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (email && !isEmailConfigured()) return data({ error: "Email isn't set up on this server, so pick the app.", tested: false }, { status: 503 });
   if (familyEmails.length === 0) return data({ error: `Pick at least one ${teamWords(await teamKindById(teamId)).family}.`, tested: false }, { status: 400 });
 
-  const counts = await remindWaiting({ teamId, origin, event, coach: user, subject, body, push, email, familyEmails });
+  const counts = await remindWaiting({ teamId, event, coach: user, subject, body, push, email, familyEmails });
   if (counts.messaged === 0) {
     return data({ error: "None of those families are still waiting on this event.", tested: false }, { status: 400 });
   }
