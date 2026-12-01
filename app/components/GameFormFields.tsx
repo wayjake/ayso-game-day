@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import { AirplaneTilt, House } from "@phosphor-icons/react";
 import { GameDatePicker, GameTimePicker } from "~/components/GameDateTimePickers";
 import { hintClass, inputClass, labelClass } from "~/components/ui";
@@ -49,7 +50,7 @@ export function readGameForm(
   if (gameTime && !/^\d{2}:\d{2}$/.test(gameTime)) return { error: "Game time must look like 09:30" };
   if (homeAway !== "home" && homeAway !== "away") return { error: "Home/Away selection is required" };
   const arriveMinutes = readEventArrive(formData.get("arriveMinutes"));
-  if (arriveMinutes === undefined) return { error: "Pick how early families should arrive" };
+  if (arriveMinutes === undefined) return { error: "Pick when to arrive" };
 
   return {
     values: {
@@ -85,6 +86,7 @@ export function GameFormFields({
   tournaments?: TournamentChoice[];
   arriveDefault: number | null; // the team's default for games
 }) {
+  const w = useTeamWords();
   return (
     <>
       {tournaments.length > 0 && (
@@ -189,7 +191,7 @@ export function GameFormFields({
       {/* What families see, then the coach's own (games.notes, never shown to families) */}
       <div>
         <label htmlFor="familyNotes" className={labelClass}>
-          Notes for families <Optional />
+          Notes for {w.families} <Optional />
         </label>
         <textarea
           id="familyNotes"
@@ -202,7 +204,7 @@ export function GameFormFields({
           aria-describedby="familyNotes-hint"
         />
         <p id="familyNotes-hint" className={hintClass}>
-          Shown on families' schedules and in synced calendars.
+          Shown on {w.families}' schedules and in synced calendars.
         </p>
       </div>
 

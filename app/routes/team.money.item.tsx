@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.money.item";
 import { Link, data } from "react-router";
 import { and, eq } from "drizzle-orm";
@@ -337,6 +338,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function ItemPage({ loaderData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { teamId, teamCode, item, summary, formKey, today, cash, rows, staff, shareOptions, shareTotal, notInvoiced, activity, settle, linkedGames, teamGames, cantGo, fees, files, staffOwed } = loaderData;
   const base = teamPath(teamCode, "finances");
   const reducible = rows.filter((r) => r.reducible > 0);
@@ -389,11 +391,11 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
             {settle.cost > item.totalCents ? (
               <>
                 <span className="font-semibold">The team paid {formatCents(settle.cost)}, {formatCents(settle.cost - item.totalCents)} more than the {formatCents(item.totalCents)} total.</span>
-                <span className="block text-muted">Nothing's invoiced yet, so you can raise the total and families cover it in their share now. Otherwise settling up adds it at the end.</span>
+                <span className="block text-muted">Nothing's invoiced yet, so you can raise the total and {w.families} cover it in their share now. Otherwise settling up adds it at the end.</span>
               </>
             ) : (
               <>
-                <span className="font-semibold">It really costs families {formatCents(settle.cost)}, {formatCents(item.totalCents - settle.cost)} less than the {formatCents(item.totalCents)} total.</span>
+                <span className="font-semibold">It really costs {w.families} {formatCents(settle.cost)}, {formatCents(item.totalCents - settle.cost)} less than the {formatCents(item.totalCents)} total.</span>
                 <span className="block text-muted">
                   {settle.covered ? `${formatCents(settle.covered)} has been covered. ` : ""}Nothing's invoiced yet, so you can lower the total and shares now. Otherwise settling up gives it back at the end.
                 </span>
@@ -410,7 +412,7 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
           cents={item.shareMode ? shareTotal : summary.charged}
           sub={`${rows.filter((r) => r.target || r.charged).length} ${rows.length === 1 ? "person" : "people"}${notInvoiced ? ` · ${formatCents(notInvoiced)} not invoiced yet` : ""}`}
         />
-        <Fig label="Collected" cents={summary.collected} sub="Paid by families" />
+        <Fig label="Collected" cents={summary.collected} sub={`Paid by ${w.families}`} />
         <Fig label="Still owed" cents={summary.stillOwed} sub="On invoices, not paid yet" />
         <Fig
           label="Paid out"
@@ -495,7 +497,7 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
           )}
 
           {item.shareMode && !item.settledAt && (
-            <ActionPanel title="Who shares it" hint="Changes go on each family's next invoice." icon={<UsersThree size={18} />}>
+            <ActionPanel title="Who shares it" hint={`Changes go on each ${w.family}'s next invoice.`} icon={<UsersThree size={18} />}>
               <LedgerForm intent="shares" formKey={formKey} submitLabel="Save">
                 <ShareEditor
                   mode={item.shareMode}
@@ -539,7 +541,7 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
           </ActionPanel>
 
           {item.shareMode === "split" && (
-            <ActionPanel title="Cover part of the cost" hint="A coach or sponsor pays part of it so families don't, like a card fee." icon={<HandHeart size={18} />}>
+            <ActionPanel title="Cover part of the cost" hint={`A coach or sponsor pays part of it so ${w.families} don't, like a card fee.`} icon={<HandHeart size={18} />}>
               <LedgerForm intent="contribute" formKey={formKey} submitLabel="Cover it">
                 <MoneyField name="cents" label="Amount" defaultCents={fees || null} />
                 <div>
@@ -572,11 +574,11 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
                     <DateField today={today} />
                   </div>
                   <TextField name="memo" label="Note for staff" />
-                  <p className={hintClass}>{item.shareMode === "split" ? "Then settle up, and each family's part comes back to them." : "Then refund families below."}</p>
+                  <p className={hintClass}>{item.shareMode === "split" ? `Then settle up, and each ${w.family}'s part comes back to them.` : `Then refund ${w.families} below.`}</p>
                 </LedgerForm>
               </ActionPanel>
               {!item.settledAt && (
-              <ActionPanel title="Refund families" hint="Goes on their next invoice as money back." icon={<HandCoins size={18} />}>
+              <ActionPanel title={`Refund ${w.families}`} hint="Goes on their next invoice as money back." icon={<HandCoins size={18} />}>
                 <LedgerForm intent="credit" formKey={formKey} submitLabel="Refund them">
                   <MemberChecklist options={reducible.map((r) => ({ key: r.key, label: r.name, detail: <Amount cents={r.charged} /> }))} defaultChecked={() => true} />
                   <Choice
@@ -588,7 +590,7 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
                     ]}
                   />
                   <MoneyField name="cents" label="Amount" />
-                  <TextField name="memo" label="Note the family sees" placeholder="Referee deposit returned" />
+                  <TextField name="memo" label={`Note the ${w.family} sees`} placeholder="Referee deposit returned" />
                 </LedgerForm>
               </ActionPanel>
               )}
@@ -604,7 +606,7 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
             <ExpenseFiles teamId={teamId} itemId={item.id} files={files} formKey={formKey} />
           </ActionPanel>
 
-          <ActionPanel title="Games" hint="Which games it's for: shows the cost on your schedule and each family's share on theirs." icon={<CalendarBlank size={18} />}>
+          <ActionPanel title="Games" hint={`Which games it's for: shows the cost on your schedule and each ${w.family}'s share on theirs.`} icon={<CalendarBlank size={18} />}>
             <LedgerForm intent="games" formKey={formKey} submitLabel="Save">
               {teamGames.length === 0 ? (
                 <p className="text-sm text-muted">No games on the schedule yet.</p>
@@ -646,7 +648,7 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
                 </div>
               </div>
               <div>
-                <label htmlFor="details" className={labelClass}>Details for families</label>
+                <label htmlFor="details" className={labelClass}>Details for {w.families}</label>
                 <textarea id="details" name="details" rows={2} maxLength={1000} defaultValue={item.details ?? ""} className={cx(inputClass, "h-auto min-h-16 py-2.5")} />
               </div>
               <RefundableField defaultChecked={item.refundable} defaultCents={item.refundableCents} />
@@ -674,6 +676,7 @@ type SettleData = NonNullable<Route.ComponentProps["loaderData"]["settle"]>;
 
 // What settling would do, person by person, before it's done
 function SettlePanel({ settle, totalCents, formKey }: { settle: SettleData; totalCents: number | null; formKey: string }) {
+  const w = useTeamWords();
   const short = totalCents !== null && settle.paidOut < totalCents;
   const back = settle.rows.filter((r) => r.change < 0).reduce((a, r) => a - r.change, 0);
   const more = settle.rows.filter((r) => r.change > 0).reduce((a, r) => a + r.change, 0);
@@ -705,10 +708,10 @@ function SettlePanel({ settle, totalCents, formKey }: { settle: SettleData; tota
         ))}
       </ul>
       <p className={hintClass}>
-        {back > 0 && `${formatCents(back)} goes back to families`}
+        {back > 0 && `${formatCents(back)} goes back to ${w.families}`}
         {back > 0 && more > 0 && ", and "}
         {more > 0 && `${formatCents(more)} more is owed`}
-        {back === 0 && more === 0 ? "Everyone already paid exactly their share." : ". It goes on each family's next invoice; then send invoices."}
+        {back === 0 && more === 0 ? "Everyone already paid exactly their share." : `. It goes on each ${w.family}'s next invoice; then send invoices.`}
       </p>
       {short && (
         <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-warning-soft p-3 text-sm">

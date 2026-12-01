@@ -3,6 +3,8 @@
 // first. Bump a tour's version when its steps change enough that coaches who
 // finished it should see it again.
 
+import { teamWords, type TeamKind } from "./team-words.ts";
+
 export type TourStep = {
   title: string;
   body: string;
@@ -20,7 +22,10 @@ export type Tour = {
 
 const team = (teamCode: string) => `/dashboard/team/${teamCode}`;
 
-export const TOURS: Tour[] = [
+// The steps' words follow the team's kind; ids and versions don't
+export function toursFor(kind: TeamKind = "youth"): Tour[] {
+  const w = teamWords(kind);
+  return [
   {
     id: "welcome",
     version: 1,
@@ -46,7 +51,7 @@ export const TOURS: Tour[] = [
       },
       {
         title: "Messages",
-        body: "Team chat, private threads with each family, and email announcements with replies and read tracking.",
+        body: `Team chat, private threads with each ${w.family}, and email announcements with replies and read tracking.`,
         target: "tab-messages",
         path: team,
       },
@@ -62,23 +67,23 @@ export const TOURS: Tour[] = [
     id: "announcements",
     version: 1,
     title: "Announcements and replies",
-    summary: "Email every family, then track who read and replied",
+    summary: `Email every ${w.family}, then track who read and replied`,
     steps: [
       {
         title: "Inbox and Announcements",
-        body: "Inbox holds every conversation with families, from the app or by email. Announcements is where you send to everyone at once.",
+        body: `Inbox holds every conversation with ${w.families}, from the app or by email. Announcements is where you send to everyone at once.`,
         target: "messages-tabs",
         path: (id) => `${team(id)}/announcements`,
       },
       {
         title: "Write an announcement",
-        body: "Each family gets their own email from your address. When they hit reply, it comes back here, never to the other families.",
+        body: `Each ${w.family} gets their own email from your address. When they hit reply, it comes back here, never to the other ${w.families}.`,
         target: "new-announcement",
         path: (id) => `${team(id)}/announcements`,
       },
       {
         title: "Choose who gets it",
-        body: "Everyone, only families on the app, only those who aren't, or pick families by hand.",
+        body: `Everyone, only ${w.families} on the app, only those who aren't, or pick ${w.families} by hand.`,
         target: "announcement-audience",
         path: (id) => `${team(id)}/announcements/new`,
       },
@@ -89,19 +94,22 @@ export const TOURS: Tour[] = [
         path: (id) => `${team(id)}/announcements/new`,
       },
       {
-        title: "Track every family",
-        body: "After sending, each announcement shows who opened, replied, tapped Got it, or bounced. “Needs you” collects replies to answer and families who haven't responded.",
+        title: `Track every ${w.family}`,
+        body: `After sending, each announcement shows who opened, replied, tapped Got it, or bounced. “Needs you” collects replies to answer and ${w.families} who haven't responded.`,
       },
       {
         title: "Reply and take notes",
-        body: "Tap a family to read their reply, answer it (by email if they're not on the app), mark it done, and keep private notes only coaches can see.",
+        body: `Tap a ${w.family} to read their reply, answer it (by email if they're not on the app), mark it done, and keep private notes only coaches can see.`,
       },
     ],
   },
 ];
+}
 
-export function getTour(id: string) {
-  return TOURS.find((t) => t.id === id) ?? null;
+export const TOURS: Tour[] = toursFor();
+
+export function getTour(id: string, kind: TeamKind = "youth") {
+  return toursFor(kind).find((t) => t.id === id) ?? null;
 }
 
 export type ToursSeen = Record<string, number>;

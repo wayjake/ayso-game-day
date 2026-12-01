@@ -1,3 +1,5 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
+import { teamWords } from "~/utils/team-words";
 import type { Route } from "./+types/team.tasks";
 import { Link, data, redirect, useFetcher } from "react-router";
 import { db } from "~/db";
@@ -50,7 +52,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "message") {
     const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const family = (await listFamilies(null, team.id)).find((f) => f.email === email);
-    if (!family) return data({ error: "That family isn't on this team" }, { status: 400 });
+    if (!family) return data({ error: `That ${teamWords(team.kind).family} isn't on this team` }, { status: 400 });
     // Your own private thread with them
     const conversation = await getOrCreateFamilyConversation(team.id, family.email, family.userIds[0], user.id);
     return redirect(teamPath(team, `messages/${conversation.id}?draft=tasks`));
@@ -62,6 +64,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 export default function Tasks({ loaderData }: Route.ComponentProps) {
   const { teamCode, today, tasks, families, playerCount } = loaderData;
   const base = teamPath(teamCode);
+  const w = useTeamWords();
   const newTask = (
     <Link to={`${base}/tasks/new`} className={buttonClass()}>
       <Plus size={18} weight="bold" />
@@ -73,14 +76,14 @@ export default function Tasks({ loaderData }: Route.ComponentProps) {
     <Page>
       <PageHeader
         title="Tasks"
-        description="Fees, forms and anything else families need to do, and who has done it."
+        description={`Fees, forms and anything else ${w.families} need to do, and who has done it.`}
         actions={tasks.length > 0 && newTask}
       />
 
       {tasks.length === 0 ? (
         <Card>
           <EmptyState icon={<CheckSquareOffset size={24} />} title="No tasks yet" action={newTask}>
-            Families see each task in the app and check it off. You see who has and hasn't, and can confirm it yourself.
+            {w.Families} see each task in the app and check it off. You see who has and hasn't, and can confirm it yourself.
           </EmptyState>
         </Card>
       ) : (
@@ -126,9 +129,10 @@ function TaskCard({ task, to, today }: { task: TaskSummary; to: string; today: s
 }
 
 function Board({ tasks, families, base }: { tasks: TaskSummary[]; families: BoardFamily[]; base: string }) {
+  const w = useTeamWords();
   return (
     <section>
-      <h2 className="mb-3 font-semibold">By family</h2>
+      <h2 className="mb-3 font-semibold">By {w.family}</h2>
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
@@ -174,7 +178,7 @@ function Board({ tasks, families, base }: { tasks: TaskSummary[]; families: Boar
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <Legend state="open" label="Not done" />
         <Legend state="waiting" label="Waiting for a coach to confirm" />
-        <Legend state="done" label="Done by the family" />
+        <Legend state="done" label={`Done by the ${w.family}`} />
         <Legend state="done" confirmed label="Confirmed by a coach" />
         <span>Tap a mark to confirm it, or tap again to take it back.</span>
       </p>
@@ -194,11 +198,12 @@ function Legend({ state, confirmed, label }: { state: "open" | "waiting" | "done
 function FamilyHeader({ family }: { family: BoardFamily }) {
   const message = useFetcher();
   const parents = family.parents.filter((p) => p.open > 0);
+  const adult = useTeamWords().kind === "adult";
   return (
     // Pinned to the left so the Message button stays in view when the grid scrolls sideways
     <div className="sticky left-4 flex w-max max-w-[calc(100vw-4rem)] flex-wrap items-center gap-x-3 gap-y-1.5">
       <span className="min-w-0 truncate text-xs text-muted">
-        {family.parents.length ? family.parents.map((p) => p.name).join(" · ") : "No parent contact"}
+        {family.parents.length ? family.parents.map((p) => p.name).join(" · ") : adult ? "No email" : "No parent contact"}
       </span>
       {family.open > 0 && <Badge tone="neutral">{family.open} open</Badge>}
       {family.waiting > 0 && <Badge tone="warning">{family.waiting} to confirm</Badge>}
@@ -228,6 +233,7 @@ function FamilyHeader({ family }: { family: BoardFamily }) {
 
 function BoardCell({ task, playerId, playerName, cell }: { task: TaskSummary; playerId: string; playerName: string; cell: Cell | null }) {
   const fetcher = useFetcher();
+  const { kind } = useTeamWords();
   if (!cell) return <StatusMark state={null} />;
 
   // Show the tap straight away
@@ -239,7 +245,7 @@ function BoardCell({ task, playerId, playerName, cell }: { task: TaskSummary; pl
     const confirmedAt = confirmed ? "now" : null;
     shown = { familyDoneAt, familyDoneVia: via, confirmedAt, confirmed, state: taskState(task, { familyDoneAt, familyDoneVia: via, confirmedAt }) };
   }
-  const label = `${playerName}, ${task.title}: ${statusText(shown.state, shown.confirmed, shown.familyDoneVia)}. ${shown.confirmed ? "Tap to take back the confirmation." : "Tap to confirm."}`;
+  const label = `${playerName}, ${task.title}: ${statusText(shown.state, shown.confirmed, shown.familyDoneVia, kind)}. ${shown.confirmed ? "Tap to take back the confirmation." : "Tap to confirm."}`;
 
   return (
     <fetcher.Form method="post">

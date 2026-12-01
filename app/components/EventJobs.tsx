@@ -3,6 +3,7 @@ import { useFetcher } from "react-router";
 import { BellRinging, CheckCircle, HandHeart, Plus } from "@phosphor-icons/react";
 import { DETAILS_MAX, JOB_TIMINGS, SPOTS_MAX, TIMING_LABELS, TITLE_MAX, openSpots, timingPhrase, type JobView } from "~/utils/jobs";
 import { Card, buttonClass, cx, inputClass, labelClass } from "~/components/ui";
+import { useTeamWords } from "~/hooks/useTeamWords";
 
 // Jobs on one event, as a family sees them: who has each one, "I'll do it"
 // for open volunteer spots, and "Can't do it" for their own.
@@ -106,6 +107,7 @@ export function StaffEventJobs({
   canRemind: boolean;
 }) {
   const [adding, setAdding] = useState(false);
+  const w = useTeamWords();
   return (
     <section className="mb-8">
       <div className="mb-2 flex items-center justify-between gap-3">
@@ -126,7 +128,7 @@ export function StaffEventJobs({
         </Card>
       )}
       {jobs.length === 0 && !adding ? (
-        <p className="text-sm text-muted">Snacks, setting up the goals, bringing the tent: add what this event needs, and families can sign up or you can assign them.</p>
+        <p className="text-sm text-muted">Snacks, setting up the goals, bringing the tent: add what this event needs, and {w.families} can sign up or you can assign them.</p>
       ) : (
         <ul className="space-y-3">
           {jobs.map((job) => (
@@ -153,6 +155,7 @@ function StaffJobCard({
   const [editing, setEditing] = useState(false);
   const busy = fetcher.state !== "idle";
   const open = openSpots(job);
+  const w = useTeamWords();
   const when = timingPhrase(job.timing, job.eventType);
   const takenPlayers = new Set(job.holders.flatMap((h) => (h.playerId ? families.find((f) => f.playerIds.includes(h.playerId!))?.playerIds ?? [h.playerId] : [])));
   const takenStaff = new Set(job.holders.map((h) => h.userId).filter(Boolean));
@@ -173,7 +176,7 @@ function StaffJobCard({
               <div className="min-w-0">
                 <div className="font-semibold">{job.title}</div>
                 <div className="text-sm text-muted">
-                  {[when && when[0].toUpperCase() + when.slice(1), job.mode === "volunteer" ? "Families sign up" : "Staff assign", `${job.holders.length} of ${job.spots} filled`].filter(Boolean).join(" · ")}
+                  {[when && when[0].toUpperCase() + when.slice(1), job.mode === "volunteer" ? `${w.Families} sign up` : "Staff assign", `${job.holders.length} of ${job.spots} filled`].filter(Boolean).join(" · ")}
                 </div>
                 {job.details && <div className="text-sm text-muted">{job.details}</div>}
               </div>
@@ -217,7 +220,7 @@ function StaffJobCard({
                     Put someone on it…
                   </option>
                   {families.some((f) => choices.includes(f)) && (
-                    <optgroup label="Families">
+                    <optgroup label={w.Families}>
                       {choices.filter((c): c is AssignOption & { playerIds: string[] } => "playerIds" in c).map((f) => (
                         <option key={f.value} value={f.value}>{f.label}</option>
                       ))}
@@ -255,7 +258,7 @@ function StaffJobCard({
                     {hidden("jobId", job.id)}
                     <button type="submit" disabled={busy} className={buttonClass({ size: "sm", variant: "secondary" })}>
                       <BellRinging size={16} />
-                      Ask families to sign up
+                      Ask {w.families} to sign up
                     </button>
                   </fetcher.Form>
                 )}
@@ -283,6 +286,7 @@ function JobForm({
   submitLabel: string;
   onDone: () => void;
 }) {
+  const w = useTeamWords();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const id = useId();
   const busy = fetcher.state !== "idle";
@@ -325,11 +329,11 @@ function JobForm({
         <div className="space-y-1.5">
           <label className="flex items-start gap-2 text-sm">
             <input type="radio" name="mode" value="volunteer" defaultChecked={(defaults?.mode ?? "volunteer") === "volunteer"} className="mt-0.5" />
-            <span><span className="font-medium">Families sign up</span> <span className="text-muted">on their schedule. You can still put someone on it.</span></span>
+            <span><span className="font-medium">{w.Families} sign up</span> <span className="text-muted">on their schedule. You can still put someone on it.</span></span>
           </label>
           <label className="flex items-start gap-2 text-sm">
             <input type="radio" name="mode" value="assigned" defaultChecked={defaults?.mode === "assigned"} className="mt-0.5" />
-            <span><span className="font-medium">Staff assign</span> <span className="text-muted">it. Families see who has it and can give theirs back.</span></span>
+            <span><span className="font-medium">Staff assign</span> <span className="text-muted">it. {w.Families} see who has it and can give theirs back.</span></span>
           </label>
         </div>
       </fieldset>

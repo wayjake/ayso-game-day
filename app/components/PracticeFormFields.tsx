@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import { GameTimePicker } from "~/components/GameDateTimePickers";
 import { inputClass, labelClass } from "~/components/ui";
 import { ArriveSelect } from "~/components/ArriveSelect";
@@ -23,7 +24,7 @@ export function readPracticeDetails(formData: FormData): { error: string } | { v
   if (endTime && !startTime) return { error: "Add a start time too" };
   if (startTime && endTime && endTime <= startTime) return { error: "End time must be after the start time" };
   const arriveMinutes = readEventArrive(formData.get("arriveMinutes"));
-  if (arriveMinutes === undefined) return { error: "Pick how early families should arrive" };
+  if (arriveMinutes === undefined) return { error: "Pick when to arrive" };
   return {
     values: {
       startTime: startTime || null,
@@ -44,6 +45,7 @@ export function PracticeDetailFields({
   defaults?: Partial<PracticeDetails>;
   arriveDefault: number | null; // the team's default for practices
 }) {
+  const w = useTeamWords();
   return (
     <>
       <div className="grid grid-cols-2 gap-4">
@@ -73,7 +75,7 @@ export function PracticeDetailFields({
       </div>
 
       <div>
-        <label htmlFor="notes" className={labelClass}>Notes for families <Optional /></label>
+        <label htmlFor="notes" className={labelClass}>Notes for {w.families} <Optional /></label>
         <textarea
           id="notes"
           name="notes"

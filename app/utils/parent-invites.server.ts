@@ -1,5 +1,5 @@
 import { currentPlayer } from "~/utils/guests.server";
-import type { TeamKind } from "~/utils/team-words";
+import { teamKindOf, teamWords, type TeamKind } from "~/utils/team-words";
 import { grantsAccess, linkingContact } from "~/utils/access-filters.server";
 import { familyCutoff, guestInviteExpiry } from "~/utils/guests";
 import crypto from "node:crypto";
@@ -181,8 +181,9 @@ export async function linkFamily(teamId: string, email: string, userId: string) 
 async function alertFamilyJoined(teamId: string, userId: string, kids: { id: string; name: string }[]) {
   try {
     const [user] = await db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
-    const [team] = await db.select({ code: teams.code, name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
+    const [team] = await db.select({ code: teams.code, name: teams.name, kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
     if (!user || !team) return;
+    const w = teamWords(teamKindOf(team.kind));
     const who = user.name?.trim() || user.email;
     const kidNames = joinNames(kids.map((k) => k.name.trim().split(/\s+/)[0] || k.name));
 
@@ -196,15 +197,15 @@ async function alertFamilyJoined(teamId: string, userId: string, kids: { id: str
     const { households, onApp } = householdsOnApp(families);
     const total = households.length;
     const joined = onApp.length;
-    const progress = total === 0 ? "" : joined >= total ? "Every family is on the app now." : `${joined} of ${total} families are on the app now.`;
+    const progress = total === 0 ? "" : joined >= total ? `Every ${w.family} is on the app now.` : `${joined} of ${total} ${w.families} are on the app now.`;
 
     await alertStaff(
       teamId,
       "familiesJoined",
       {
         title: `${who} joined ${team.name}`,
-        body: [`Linked to ${kidNames}.`, progress].filter(Boolean).join(" "),
-        emailText: [`${who} joined ${team.name} on BenchTalk and is linked to ${kidNames}.`, progress, "See who's still to join on the team's Families page."].filter(Boolean).join("\n\n"),
+        body: [w.kind === "adult" ? "" : `Linked to ${kidNames}.`, progress].filter(Boolean).join(" "),
+        emailText: [w.kind === "adult" ? `${who} joined ${team.name} on BenchTalk.` : `${who} joined ${team.name} on BenchTalk and is linked to ${kidNames}.`, progress, `See who's still to join on the team's ${w.Families} page.`].filter(Boolean).join("\n\n"),
         url: teamPath(team.code, "families"),
         tag: `family-joined-${teamId}`,
         emailKey: `joined-${teamId}-${userId}`,

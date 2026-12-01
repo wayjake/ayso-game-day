@@ -2,6 +2,7 @@ import { db, teams, teamMembers, users } from "~/db";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { toStaffRole, type StaffRole } from "~/utils/team-roles";
 import { isTeamCode } from "~/utils/ids";
+import { teamKindOf, type TeamKind } from "~/utils/team-words";
 
 // Permission level: the owner can manage staff, everyone else on staff can't.
 // The staff role (coach, assistant coach, team manager) is a separate label;
@@ -11,6 +12,13 @@ export type TeamRole = "owner" | "coach";
 // URLs name a team by its short code (/dashboard/team/<code>), never its id.
 // Turns the code from the URL into the team's id, or a 404. Doesn't check
 // access: pass the id on to requireTeamAccess or canAccessTeam as before.
+// A team's kind, for server text (pushes, emails, labels) that picks its words
+// by it. Youth when the team is gone.
+export async function teamKindById(teamId: string): Promise<TeamKind> {
+  const [team] = await db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  return teamKindOf(team?.kind);
+}
+
 export async function teamIdFromCode(code: string | undefined): Promise<string> {
   const v = code?.trim().toLowerCase();
   const [team] = v && isTeamCode(v) ? await db.select({ id: teams.id }).from(teams).where(eq(teams.code, v)).limit(1) : [];

@@ -8,6 +8,7 @@ import type { RecipientState } from "~/utils/announcements.server";
 import { FamilyNotes } from "~/components/FamilyNotes";
 import { Badge, buttonClass, cx } from "~/components/ui";
 import { teamPath } from "~/utils/team-path";
+import { useTeamWords } from "~/hooks/useTeamWords";
 
 // Who a family is, beside their thread (Messages) or their row (Families).
 // The page's action must handle the FamilyNotes actions.
@@ -67,10 +68,11 @@ export function FamilyContext({
 }) {
   const base = teamPath(teamCode);
   const reach = reachText[family.reach];
+  const w = useTeamWords();
 
   return (
     <div>
-      <Section title="Family">
+      <Section title={w.Family}>
         <ul className="space-y-1.5">
           {family.kids.map((k) => (
             <li key={k.id} className="flex items-center justify-between gap-2">
@@ -79,7 +81,8 @@ export function FamilyContext({
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-sm text-muted">{family.parentNames.join(", ") || "No name on file"}</p>
+        {/* On an adult team the player is the contact, so their name is already above */}
+        {w.kind !== "adult" && <p className="mt-2 text-sm text-muted">{family.parentNames.join(", ") || "No name on file"}</p>}
         <p className="truncate text-sm text-muted" title={family.email}>{family.email}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">{familyStatusBadge[family.status]}</div>
         <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
@@ -121,7 +124,7 @@ export function FamilyContext({
 
       <Section title="Announcements">
         {family.announcements.length === 0 ? (
-          <p className="text-sm text-muted">None sent to this family yet.</p>
+          <p className="text-sm text-muted">None sent to this {w.family} yet.</p>
         ) : (
           <ul className="space-y-1">
             {family.announcements.map((a) => {
@@ -157,17 +160,18 @@ export function FamilyContext({
 // Beside the team chat: who reads it, and who isn't on the app yet
 export function TeamChatContext({ context, teamCode }: { context: TeamChatContextView; teamCode: string }) {
   const base = teamPath(teamCode);
+  const w = useTeamWords();
   return (
     <div>
       <Section title="Who sees this">
         <p className="flex items-center gap-2 text-sm">
           <UsersThree size={18} className="text-primary" />
           <span>
-            <strong className="tabular">{context.joined}</strong> of <span className="tabular">{context.total}</span> families are on the app
+            <strong className="tabular">{context.joined}</strong> of <span className="tabular">{context.total}</span> {w.families} are on the app
           </span>
         </p>
         <p className="mt-2 text-xs text-muted">
-          Team chat reaches families on the app only. To reach everyone, including families who get email, send an announcement.
+          Team chat reaches {w.families} on the app only. To reach everyone, including {w.families} who get email, send an announcement.
         </p>
         <Link to={`${base}/announcements/new`} className={buttonClass({ variant: "secondary", size: "sm", className: "mt-3" })}>
           New announcement
@@ -184,7 +188,7 @@ export function TeamChatContext({ context, teamCode }: { context: TeamChatContex
             ))}
           </ul>
           <Link to={`${base}/families`} className={buttonClass({ variant: "ghost", size: "sm", className: "mt-3 -ml-3" })}>
-            Invite families
+            Invite {w.families}
           </Link>
         </Section>
       )}

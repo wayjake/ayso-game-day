@@ -5,7 +5,7 @@ import { PeopleChecklist } from "~/components/PeoplePicker";
 import { StaffBadge } from "~/components/StaffBadge";
 import { Badge, Button, cx, hintClass, inputClass, labelClass } from "~/components/ui";
 import {
-  AUDIENCE_OPTIONS,
+  audienceOptions,
   CHANNEL_AUDIENCES,
   MAX_CHANNEL_NAME,
   MAX_CHANNEL_TOPIC,
@@ -13,6 +13,7 @@ import {
   type ChannelAudience,
   type ChannelInfo,
 } from "~/utils/channels";
+import { teamWords, type TeamKind } from "~/utils/team-words";
 
 // The fields a channel is made of: on New channel and when staff edit one.
 export function ChannelFields({
@@ -20,12 +21,15 @@ export function ChannelFields({
   audience,
   onAudience,
   idPrefix = "channel",
+  kind,
 }: {
   defaults?: { name: string; topic: string | null; staffOnlyPosts: boolean };
+  kind: TeamKind;
   audience: ChannelAudience;
   onAudience: (audience: ChannelAudience) => void;
   idPrefix?: string;
 }) {
+  const options = audienceOptions(kind);
   return (
     <div className="space-y-4">
       <div>
@@ -69,8 +73,8 @@ export function ChannelFields({
           >
             <input type="radio" name="audience" value={value} checked={audience === value} onChange={() => onAudience(value)} className="mt-0.5" />
             <span>
-              <span className="block text-sm font-semibold">{AUDIENCE_OPTIONS[value].label}</span>
-              <span className="block text-sm text-muted">{AUDIENCE_OPTIONS[value].detail}</span>
+              <span className="block text-sm font-semibold">{options[value].label}</span>
+              <span className="block text-sm text-muted">{options[value].detail}</span>
             </span>
           </label>
         ))}
@@ -80,7 +84,7 @@ export function ChannelFields({
           <input type="checkbox" name="staffOnlyPosts" value="1" defaultChecked={defaults?.staffOnlyPosts ?? false} className="mt-0.5" />
           <span className="text-sm">
             <span className="block font-semibold">Only staff post</span>
-            <span className="block text-muted">Families can still react and reply in threads. Good for updates.</span>
+            <span className="block text-muted">{teamWords(kind).Families} can still react and reply in threads. Good for updates.</span>
           </span>
         </label>
       )}
@@ -98,6 +102,7 @@ export function ChannelPanel({ channel, meId, className }: { channel: ChannelInf
   const [toAdd, setToAdd] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<"leave" | "archive" | null>(null);
   const busy = fetcher.state !== "idle";
+  const w = teamWords(channel.teamKind);
   const picked = usesMembers(channel.audience);
 
   useEffect(() => {
@@ -115,7 +120,7 @@ export function ChannelPanel({ channel, meId, className }: { channel: ChannelInf
       {editing ? (
         <fetcher.Form method="post" className="space-y-3">
           <input type="hidden" name="_action" value="channelSave" />
-          <ChannelFields defaults={channel} audience={audience} onAudience={setAudience} idPrefix="channel-edit" />
+          <ChannelFields defaults={channel} audience={audience} onAudience={setAudience} idPrefix="channel-edit" kind={channel.teamKind} />
           {audience === "private" && channel.audience !== "private" && (
             <p className={hintClass}>Only the people already picked stay in it, plus you. Add anyone else after saving.</p>
           )}
@@ -142,7 +147,7 @@ export function ChannelPanel({ channel, meId, className }: { channel: ChannelInf
             {channel.staffOnlyPosts && <Badge>Only staff post</Badge>}
             {channel.archived && <Badge>Archived</Badge>}
           </div>
-          <p className="mt-2 text-xs text-muted">{AUDIENCE_OPTIONS[channel.audience].about}</p>
+          <p className="mt-2 text-xs text-muted">{audienceOptions(channel.teamKind)[channel.audience].about}</p>
         </div>
       )}
 
@@ -151,7 +156,7 @@ export function ChannelPanel({ channel, meId, className }: { channel: ChannelInf
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold tracking-wide text-muted uppercase">
               {channel.audience === "families"
-                ? `${channel.members.length} ${channel.members.length === 1 ? "family" : "families"}, plus all staff`
+                ? `${channel.members.length} ${channel.members.length === 1 ? w.family : w.families}, plus all staff`
                 : `${channel.members.length} ${channel.members.length === 1 ? "person" : "people"}`}
             </h2>
             {channel.canManage && !adding && channel.addable.length > 0 && (
@@ -219,7 +224,7 @@ export function ChannelPanel({ channel, meId, className }: { channel: ChannelInf
             </ul>
           )}
           {channel.members.some((m) => m.pending) && (
-            <p className="mt-1 text-xs text-muted">Families not on the app yet see this channel, history included, once they join.</p>
+            <p className="mt-1 text-xs text-muted">{w.Families} not on the app yet see this channel, history included, once they join.</p>
           )}
         </div>
       )}

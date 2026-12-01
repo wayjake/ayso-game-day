@@ -12,6 +12,7 @@ import { CaretRight, EnvelopeSimple, Hash, MagnifyingGlass, PaperPlaneTilt, Plus
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
+import { teamKindOf, teamWords } from "~/utils/team-words";
 
 // Messages layout. Phones show the list (with the index route's cards under
 // it) or one thread, as separate screens. From lg up the list stays on the
@@ -28,7 +29,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const teamId = (await teamIdFromCode(params.teamCode));
   const { team } = await requireTeamAccess(teamId, user.id);
   const [conversations, unmatchedCount] = await Promise.all([listCoachConversations(teamId, user.id), countUnmatched(user, teamId)]);
-  return data({ team: { id: team.id, code: team.code, name: team.name }, conversations, unmatchedCount });
+  return data({ team: { id: team.id, code: team.code, name: team.name, kind: team.kind }, conversations, unmatchedCount });
 }
 
 export function meta({}: Route.MetaArgs) {
@@ -40,6 +41,7 @@ type Filter = "all" | "unread" | "email";
 export default function MessagesLayout({ loaderData }: Route.ComponentProps) {
   const { team, conversations, unmatchedCount } = loaderData;
   const base = teamPath(team);
+  const w = teamWords(teamKindOf(team.kind));
   const params = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -110,7 +112,7 @@ export default function MessagesLayout({ loaderData }: Route.ComponentProps) {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search families or kids"
+              placeholder={w.kind === "adult" ? "Search players" : "Search families or kids"}
               className="block h-9 w-full rounded-lg border border-field bg-canvas pr-3 pl-9 text-sm text-ink placeholder:text-subtle focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
@@ -139,7 +141,7 @@ export default function MessagesLayout({ loaderData }: Route.ComponentProps) {
           {shown.length === 0 ? (
             <Card className="lg:rounded-none lg:shadow-none lg:ring-0">
               <EmptyState className="py-10" title={q ? "No matches" : "You're all caught up"}>
-                {q ? "No family or kid by that name has a conversation yet." : "Nothing here right now."}
+                {q ? `No ${w.kind === "adult" ? "player" : "family or kid"} by that name has a conversation yet.` : "Nothing here right now."}
               </EmptyState>
             </Card>
           ) : (

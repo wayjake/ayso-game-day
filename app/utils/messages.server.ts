@@ -29,6 +29,7 @@ import { sendPush } from "~/utils/push.server";
 import { isReaction } from "~/utils/reactions";
 import { isId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
+import { teamKindOf, teamWords } from "~/utils/team-words";
 import { publishConversation } from "~/utils/realtime.server";
 import { coachFromAddress, familyDeliveryAddress, sendEmail, textToHtml, escapeHtml } from "~/utils/email.server";
 import { emailColors } from "~/utils/email-colors";
@@ -636,7 +637,7 @@ export async function listCoachConversations(teamId: string, userId: string): Pr
       teamName,
       kind: "team",
       title: "Team chat",
-      subtitle: "Coaches and all families on the app",
+      subtitle: `Coaches and all ${teamWords(teamKindOf(teamRow?.kind)).families} on the app`,
       lastMessageAt: team.lastMessageAt,
       lastMessagePreview: team.lastMessagePreview,
       unread: unread.get(team.id) ?? 0,
@@ -873,6 +874,7 @@ async function groupSummaries(teamId: string, ids: string[], viewerId: string) {
 async function channelSummaries(teamId: string, ids: string[]) {
   if (ids.length === 0) return [];
   const rows = await db.select().from(conversations).where(inArray(conversations.id, ids));
+  const [team] = await db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
   const picked = rows.filter((c) => c.audience === "families" || c.audience === "private").map((c) => c.id);
   const members = await loadGroupMembers(teamId, picked);
   return rows
@@ -883,7 +885,7 @@ async function channelSummaries(teamId: string, ids: string[]) {
         id: c.id,
         kind: "channel" as const,
         title: c.name || "Channel",
-        subtitle: audienceSummary(audience, { families: list.filter((m) => !m.role).length, people: list.length }),
+        subtitle: audienceSummary(audience, { families: list.filter((m) => !m.role).length, people: list.length }, teamKindOf(team?.kind)),
         audience,
         lastMessageAt: c.lastMessageAt,
         lastMessagePreview: c.lastMessagePreview,

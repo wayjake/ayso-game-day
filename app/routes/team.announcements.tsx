@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.announcements";
 import { Link, NavLink, Outlet, data, useLocation, useParams } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -33,6 +34,7 @@ export function meta({}: Route.MetaArgs) {
 const askLabel = { none: "Just sharing", ack: "Asked for “Got it”", reply: "Asked for a reply" } as const;
 
 export default function AnnouncementsLayout({ loaderData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { team, items, unread } = loaderData;
   const base = teamPath(team);
   const params = useParams();
@@ -76,7 +78,7 @@ export default function AnnouncementsLayout({ loaderData }: Route.ComponentProps
                   </Link>
                 }
               >
-                Email every family at once, then see who opened it, who replied, and who still needs a nudge.
+                Email every {w.family} at once, then see who opened it, who replied, and who still needs a nudge.
               </EmptyState>
             </Card>
           ) : (

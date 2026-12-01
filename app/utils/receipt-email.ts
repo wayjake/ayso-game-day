@@ -6,6 +6,7 @@
 // It never carries the staff note or who paid, since it goes to every parent
 // email on the family's kids and a payer's name is shown only to that payer.
 
+import type { TeamKind } from "./team-words.ts";
 import { formatCents, type Cents } from "./money.ts";
 import { emailHtml, escapeHtml, fillPlaceholders, joinNames, paragraphsHtml, SUBJECT_MAX, BODY_MAX } from "./invoice-email.ts";
 import { emailColors } from "./email-colors.ts";
@@ -40,6 +41,19 @@ export const RECEIPT_PLACEHOLDERS: { key: string; label: string; hint: string }[
   { key: "pay_link", label: "Invoices button", hint: "A button to see their invoices (and pay what's left), no sign-in needed" },
   { key: "coach", label: "Your name", hint: "The name of whoever recorded it" },
 ];
+
+// The editor's Insert buttons on an adult team, where {family} is the player
+// and {players} their first name. The keys, and saved templates, stay the same.
+export function receiptPlaceholders(kind: TeamKind = "youth") {
+  if (kind !== "adult") return RECEIPT_PLACEHOLDERS;
+  return RECEIPT_PLACEHOLDERS.map((p) =>
+    p.key === "family"
+      ? { ...p, label: "Player", hint: "Who it's for, like “Ava Smith”" }
+      : p.key === "players"
+        ? { ...p, label: "First name", hint: "Like “Ava”" }
+        : p
+  );
+}
 
 export type ReceiptEmailTemplate = { subject: string | null; body: string | null };
 

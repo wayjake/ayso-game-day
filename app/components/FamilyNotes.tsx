@@ -3,6 +3,7 @@ import { useFetcher } from "react-router";
 import { formatMessageDateTime } from "~/utils/dates";
 import { Button, cx, inputClass } from "~/components/ui";
 import { LockSimple, Trash } from "@phosphor-icons/react";
+import { useTeamWords } from "~/hooks/useTeamWords";
 
 // Coach-only notes about a family. The route's action handles
 // `_action=addNote` (familyEmail, body) and `_action=deleteNote` (noteId).
@@ -16,6 +17,7 @@ export type FamilyNoteView = {
 };
 
 export function FamilyNotes({ notes, familyEmail, meId }: { notes: FamilyNoteView[]; familyEmail: string; meId: string }) {
+  const w = useTeamWords();
   const fetcher = useFetcher<{ error?: string }>();
   const formRef = useRef<HTMLFormElement>(null);
   const adding = fetcher.state !== "idle" && fetcher.formData?.get("_action") === "addNote";
@@ -50,7 +52,7 @@ export function FamilyNotes({ notes, familyEmail, meId }: { notes: FamilyNoteVie
       </fetcher.Form>
 
       {notes.length === 0 ? (
-        <p className="text-sm text-subtle">Nothing yet. Families never see these.</p>
+        <p className="text-sm text-subtle">Nothing yet. {w.Families} never see these.</p>
       ) : (
         <ul className="space-y-2">
           {notes.map((n) => (

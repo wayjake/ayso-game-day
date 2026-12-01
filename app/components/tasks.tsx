@@ -3,6 +3,8 @@ import { Form } from "react-router";
 import { Check, CheckCircle, Circle, Clock } from "@phosphor-icons/react";
 import { Badge, Button, Card, cx, hintClass, inputClass, labelClass } from "~/components/ui";
 import { MAX_TASK_DETAILS, MAX_TASK_TITLE, dueLabel, type TaskState } from "~/utils/tasks";
+import { useTeamWords } from "~/hooks/useTeamWords";
+import { teamWords, type TeamKind } from "~/utils/team-words";
 
 // Shared pieces of the Tasks pages: the create/edit form and the status marks.
 
@@ -31,6 +33,7 @@ export function TaskForm({
 }) {
   const [everyone, setEveryone] = useState(true);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const w = useTeamWords();
 
   return (
     <Form method="post" className="space-y-6">
@@ -38,7 +41,7 @@ export function TaskForm({
 
       <Card className="space-y-4 p-5">
         <div>
-          <label htmlFor="title" className={labelClass}>What families need to do</label>
+          <label htmlFor="title" className={labelClass}>What {w.families} need to do</label>
           <input
             id="title"
             name="title"
@@ -91,12 +94,15 @@ export function TaskForm({
       </Card>
 
       <Card className="space-y-3 p-5">
-        <OptionToggle
-          name="perFamily"
-          defaultChecked={values?.perFamily ?? false}
-          title="Once per family"
-          hint="Siblings share it: checking it for one kid checks it for all of them. Leave off for things each player needs, like a fee per player."
-        />
+        {/* No two players on an adult team share an email, so nothing is shared to fan out */}
+        {w.kind !== "adult" && (
+          <OptionToggle
+            name="perFamily"
+            defaultChecked={values?.perFamily ?? false}
+            title="Once per family"
+            hint="Siblings share it: checking it for one kid checks it for all of them. Leave off for things each player needs, like a fee per player."
+          />
+        )}
         <OptionToggle
           name="coachConfirms"
           defaultChecked={values?.coachConfirms ?? false}
@@ -205,10 +211,11 @@ export function StatusMark({ state, confirmed, size = 20 }: { state: TaskState |
   return <Circle size={size} className="text-line-strong" />;
 }
 
-export function statusText(state: TaskState, confirmed: boolean, via?: string | null) {
+export function statusText(state: TaskState, confirmed: boolean, via?: string | null, kind: TeamKind = "youth") {
+  const w = teamWords(kind);
   if (state === "done" && confirmed) return via === "coach" ? "Done (checked by a coach)" : "Done and confirmed";
-  if (state === "done") return "Done by the family";
-  if (state === "waiting") return "Family says done, needs a coach to confirm";
+  if (state === "done") return `Done by the ${w.family}`;
+  if (state === "waiting") return `${w.Family} says done, needs a coach to confirm`;
   return "Not done";
 }
 
@@ -224,6 +231,7 @@ export function TaskMeta({
   coachConfirms: boolean;
 }) {
   const due = dueLabel(dueDate, today);
+  if (useTeamWords().kind === "adult") perFamily = false;
   if (!due && !perFamily && !coachConfirms) return null;
   return (
     <span className="flex flex-wrap items-center gap-1.5">

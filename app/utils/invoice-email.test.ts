@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_INVOICE_BODY, DEFAULT_INVOICE_SUBJECT, cleanTemplate, invoiceLineLabel, joinNames, lessRefunded, refundablePart, refundableTotal, renderInvoiceEmail, type InvoiceEmailData, type RefundRule } from "./invoice-email.ts";
+import { INVOICE_PLACEHOLDERS, invoicePlaceholders, DEFAULT_INVOICE_BODY, DEFAULT_INVOICE_SUBJECT, cleanTemplate, invoiceLineLabel, joinNames, lessRefunded, refundablePart, refundableTotal, renderInvoiceEmail, type InvoiceEmailData, type RefundRule } from "./invoice-email.ts";
 
 const data: InvoiceEmailData = {
   team: "U14 All Stars",
@@ -113,4 +113,12 @@ test("refunds already given come off what could come back, oldest line first", (
   const more = lessRefunded([{ group: "g", cents: 100 }], new Map([["g", 250]]));
   assert.deepEqual(more.parts, [0]);
   assert.equal(more.left.get("g"), 150);
+});
+
+test("an adult team's Insert buttons name the player, with the same keys", () => {
+  const adult = invoicePlaceholders("adult");
+  assert.deepEqual(adult.map((p) => p.key), INVOICE_PLACEHOLDERS.map((p) => p.key));
+  assert.equal(adult.find((p) => p.key === "family")?.label, "Player");
+  assert.equal(adult.find((p) => p.key === "players")?.label, "First name");
+  assert.equal(invoicePlaceholders("youth"), INVOICE_PLACEHOLDERS);
 });

@@ -1,7 +1,9 @@
 import type { Route } from "./+types/team.messages.thread";
 import { useEffect, useState } from "react";
 import { Form, Link, data, redirect, useLocation, useSearchParams } from "react-router";
-import { db, guardians, players, users } from "~/db";
+import { db, guardians, players, teams, users } from "~/db";
+import { teamKindOf, teamWords } from "~/utils/team-words";
+import { useTeamWords } from "~/hooks/useTeamWords";
 import { and, eq } from "drizzle-orm";
 import { getUser } from "~/utils/auth.server";
 import {
@@ -58,8 +60,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Everything is on screen or summed up under its thread, so all of it counts as read
   await markConversationRead(conversation, user.id);
 
+  const [team] = await db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, conversation.teamId)).limit(1);
+  const w = teamWords(teamKindOf(team?.kind));
   let title = "Team chat";
-  let subtitle = "Every coach and family on the app can see this";
+  let subtitle = `Every coach and ${w.family} on the app can see this`;
   let familyEmail: string | null = null;
   let delivery: FamilyDelivery = { email: null, pushReady: false };
   let group: GroupInfo | null = null;
@@ -92,11 +96,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             .where(and(eq(guardians.userId, conversation.parentUserId), eq(guardians.teamId, conversation.teamId)))
         ).map((k) => k.name.split(" ")[0])
       : [];
-    const kidNames = (kids.length ? kids : label?.kids ?? []).join(" & ") || "Family";
+    const kidNames = w.kind === "adult" ? "Player" : (kids.length ? kids : label?.kids ?? []).join(" & ") || "Family";
     delivery = await familyDelivery(conversation);
-    title = parent?.name || label?.names[0] || parent?.email || familyEmail || "Family";
+    title = parent?.name || label?.names[0] || (w.kind === "adult" ? label?.kids[0] : undefined) || parent?.email || familyEmail || w.Family;
     // One-to-one: no other staff member, the team owner included, can read it
-    subtitle = `${kidNames} · ${kids.length ? "private: only you and this family" : "by email, not on the app yet · only you see this"}`;
+    subtitle = `${kidNames} · ${kids.length ? `private: only you and this ${w.family}` : "by email, not on the app yet · only you see this"}`;
   }
 
   // The pane beside the thread on wide screens. Loaded on every poll along
@@ -200,6 +204,7 @@ export default function CoachThread({ loaderData, params }: Route.ComponentProps
     me, title, subtitle, kind, messages, thread, realtime, familyEmail, delivery, notes, conversationId, context, teamContext, teamId, draft, acks, group,
     receipts, channel,
   } = loaderData;
+  const w = useTeamWords();
   // The draft is in the box now; drop it from the URL so a reload doesn't bring it back
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
@@ -333,7 +338,7 @@ export default function CoachThread({ loaderData, params }: Route.ComponentProps
           canDelete={kind === "direct"}
           emptyText={
             kind === "team"
-              ? "No messages yet. Post something for every family on the team."
+              ? `No messages yet. Post something for every ${w.family} on the team.`
               : kind === "group"
                 ? "No messages yet. Only the people in this group see what's written here."
                 : channel
@@ -341,7 +346,13 @@ export default function CoachThread({ loaderData, params }: Route.ComponentProps
                   : "No messages yet."
           }
           placeholder={
-            kind === "team" ? "Message every family on the app" : kind === "group" ? "Message the group" : channel ? `Message #${channel.name}` : "Message this family"
+            kind === "team"
+              ? `Message every ${w.family} on the app`
+              : kind === "group"
+                ? "Message the group"
+                : channel
+                  ? `Message #${channel.name}`
+                  : `Message this ${w.family}`
           }
           readOnly={channel?.archived ? "This channel is archived. Unarchive it from About to post again." : null}
           widthClass="max-w-2xl"
@@ -360,7 +371,7 @@ export default function CoachThread({ loaderData, params }: Route.ComponentProps
 
       {hasDetails && showDetails && (
         <aside
-          aria-label={kind === "team" ? "About the team chat" : kind === "group" ? "People in this group" : channel ? "About this channel" : "About this family"}
+          aria-label={kind === "team" ? "About the team chat" : kind === "group" ? "People in this group" : channel ? "About this channel" : `About this ${w.family}`}
           className="hidden min-h-0 w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface xl:block"
         >
           {context && <FamilyContext family={context} teamCode={params.teamCode} meId={me} showNotes={!showNotes} />}

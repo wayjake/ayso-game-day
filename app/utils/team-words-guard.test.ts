@@ -23,44 +23,43 @@ function sourceFiles(dir: string): string[] {
 const ALLOWED: Record<string, number> = {
   "components/AccountMenu.tsx": 2,
   "components/AccountSettings.tsx": 2,
-  "components/ArriveSelect.tsx": 2,
-  "components/ChannelPanel.tsx": 5,
+  "components/ArriveSelect.tsx": 1,
+  "components/ChannelPanel.tsx": 1,
   "components/ConversationList.tsx": 2,
   "components/EmailToggle.tsx": 2,
-  "components/EventJobs.tsx": 20,
+  "components/EventJobs.tsx": 13,
   "components/EventNoticeCard.tsx": 1,
-  "components/FamilyContext.tsx": 41,
+  "components/FamilyContext.tsx": 35,
   "components/FamilyMembers.tsx": 12,
-  "components/FamilyNotes.tsx": 11,
+  "components/FamilyNotes.tsx": 10,
   "components/FamilyTodo.tsx": 8,
-  "components/GameFormFields.tsx": 18,
+  "components/GameFormFields.tsx": 15,
   "components/GroupPanel.tsx": 1,
   "components/GuestFields.tsx": 9,
   "components/InstallSheet.tsx": 2,
   "components/MessageThread.tsx": 3,
   "components/NotificationsMenu.tsx": 3,
   "components/NotifyCategories.tsx": 2,
-  "components/NotifyChangeBox.tsx": 4,
+  "components/NotifyChangeBox.tsx": 3,
   "components/NotifyPrompt.tsx": 3,
   "components/PayOptions.tsx": 2,
-  "components/PeoplePicker.tsx": 11,
-  "components/PracticeFormFields.tsx": 2,
+  "components/PeoplePicker.tsx": 8,
   "components/PushToggle.tsx": 2,
   "components/RsvpButtons.tsx": 1,
   "components/StaffBadge.tsx": 2,
   "components/TabTransition.tsx": 2,
-  "components/Tour.tsx": 7,
-  "components/TournamentFormFields.tsx": 1,
   "components/feed/FeedTimeline.tsx": 2,
   "components/feed/PostDetail.tsx": 1,
-  "components/money.tsx": 6,
-  "components/tasks.tsx": 15,
+  "components/money.tsx": 5,
+  "components/tasks.tsx": 13,
 };
 
 test("shared components don't add new hard-coded family wording", () => {
   const over = sourceFiles(join(APP, "components")).flatMap((path) => {
     const name = relative(APP, path);
-    const count = (readFileSync(path, "utf8").match(/famil/gi) ?? []).length;
+    // A team word looked up by name (`w.family`, `words.Families`) is the fix, not the problem
+    const source = readFileSync(path, "utf8").replace(/\.(?:family|families|Family|Families)\b/g, "");
+    const count = (source.match(/famil/gi) ?? []).length;
     return count > (ALLOWED[name] ?? 0) ? [`${name}: ${count} (allowed ${ALLOWED[name] ?? 0})`] : [];
   });
   assert.deepEqual(over, [], "Take the word from teamWords(kind) in utils/team-words.ts instead of writing \"family\"");

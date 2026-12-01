@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import { currentPlayer } from "~/utils/guests.server";
 import { withinCutoff } from "~/utils/guests";
 import type { Route } from "./+types/team._index";
@@ -439,6 +440,7 @@ type Todo = Route.ComponentProps["loaderData"]["todo"];
 
 // Everything waiting on the coach, each linking to where it gets done
 function NeedsYou({ base, todo, className }: { base: string; todo: Todo; className?: string }) {
+  const w = useTeamWords();
   const items: { key: string; icon: React.ReactNode; title: React.ReactNode; detail?: string; to: string }[] = [
     ...todo.unreadThreads.slice(0, 4).map((c) => ({
       key: `unread-${c.id}`,
@@ -459,7 +461,7 @@ function NeedsYou({ base, todo, className }: { base: string; todo: Todo; classNa
       key: `ann-${a.id}`,
       icon: <Megaphone size={18} weight="fill" className="text-primary" />,
       title: <>{a.subject}</>,
-      detail: `${a.awaiting} of ${a.total} ${a.total === 1 ? "family hasn't" : "families haven't"} ${a.ask === "ack" ? "said Got it" : "replied"}`,
+      detail: `${a.awaiting} of ${a.total} ${a.total === 1 ? `${w.family} hasn't` : `${w.families} haven't`} ${a.ask === "ack" ? "said Got it" : "replied"}`,
       to: `${base}/announcements/${a.id}`,
     })),
     ...(todo.unmatched > 0
@@ -475,7 +477,7 @@ function NeedsYou({ base, todo, className }: { base: string; todo: Todo; classNa
       ? [{
           key: "invite",
           icon: <UserPlus size={18} weight="bold" className="text-primary" />,
-          title: <>{todo.notJoined} of {todo.familyCount} families aren't on the app</>,
+          title: <>{todo.notJoined} of {todo.familyCount} {w.families} aren't on the app</>,
           detail: "They get messages by email but can't RSVP",
           to: `${base}/families`,
         }]
@@ -484,8 +486,12 @@ function NeedsYou({ base, todo, className }: { base: string; todo: Todo; classNa
       ? [{
           key: "missing",
           icon: <AddressBook size={18} className="text-muted" />,
-          title: <>{todo.missingEmail} {todo.missingEmail === 1 ? "player has" : "players have"} no family email</>,
-          detail: "Add one so their family gets messages",
+          title: (
+            <>
+              {todo.missingEmail} {todo.missingEmail === 1 ? "player has" : "players have"} {w.kind === "adult" ? "no email" : "no family email"}
+            </>
+          ),
+          detail: w.kind === "adult" ? "Add one so they get messages" : "Add one so their family gets messages",
           to: `${base}/families`,
         }]
       : []),

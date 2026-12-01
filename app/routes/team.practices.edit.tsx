@@ -1,3 +1,5 @@
+import { teamWords } from "~/utils/team-words";
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.practices.edit";
 import { useState } from "react";
 import { Form, Link, data, redirect, useNavigation } from "react-router";
@@ -131,7 +133,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const notify = formData.get("notify") === "1";
     const title = String(formData.get("title") ?? "").trim().replace(/\s+/g, " ");
     const body = String(formData.get("body") ?? "").trim();
-    if (notify && (!title || !body)) return data({ error: "Write a title and a message, or untick Notify families" }, { status: 400 });
+    if (notify && (!title || !body)) return data({ error: `Write a title and a message, or untick Notify ${teamWords(team.kind).families}` }, { status: 400 });
     if (title.length > MAX_NOTICE_TITLE || body.length > MAX_NOTICE_BODY) {
       return data({ error: `Keep the title under ${MAX_NOTICE_TITLE} characters and the message under ${MAX_NOTICE_BODY}` }, { status: 400 });
     }
@@ -165,6 +167,7 @@ export default function EditPractice({ loaderData, actionData }: Route.Component
   const { team, practice, following, reach } = loaderData;
   const [statusSheet, setStatusSheet] = useState(false);
   const base = `${teamPath(team)}`;
+  const w = useTeamWords();
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
   const cancelled = practice.status === "cancelled";
@@ -184,7 +187,7 @@ export default function EditPractice({ loaderData, actionData }: Route.Component
       />
 
       {actionData?.error && <Alert className="mb-6">{actionData.error}</Alert>}
-      {cancelled && <Alert tone="warning" className="mb-6">This practice is cancelled. Families see it crossed out.</Alert>}
+      {cancelled && <Alert tone="warning" className="mb-6">This practice is cancelled. {w.Families} see it crossed out.</Alert>}
 
       <Card>
         <Form method="post" className="space-y-6 p-5 sm:p-6">
@@ -248,7 +251,7 @@ export default function EditPractice({ loaderData, actionData }: Route.Component
           )}
         </div>
         <p className="text-sm text-muted">
-          Cancelling keeps it on the schedule, crossed out, and you choose whether to notify families. Deleting removes it quietly, along with its RSVPs.
+          Cancelling keeps it on the schedule, crossed out, and you choose whether to notify {w.families}. Deleting removes it quietly, along with its RSVPs.
         </p>
       </Card>
 
@@ -291,6 +294,7 @@ function StatusSheet({
   const [body, setBody] = useState(restoring ? `Practice on ${summary} is back on.` : `Practice on ${summary} is cancelled.`);
   const missing = reach.parents - reach.withPush;
   const verb = restoring ? "Restore" : "Cancel";
+  const w = useTeamWords();
 
   return (
     <Sheet labelledBy="practice-status-title" onClose={onClose}>
@@ -315,7 +319,7 @@ function StatusSheet({
             subtitle={summary}
           />
           <p className="mt-4 text-sm text-muted">
-            {restoring ? "It goes back on the schedule as normal." : "It stays on the schedule, crossed out, so families can see it's off."}
+            {restoring ? "It goes back on the schedule as normal." : `It stays on the schedule, crossed out, so ${w.families} can see it's off.`}
           </p>
 
           <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl p-3 ring-1 ring-line transition has-[:checked]:bg-primary-soft has-[:checked]:ring-primary">
@@ -326,12 +330,12 @@ function StatusSheet({
               className="mt-0.5"
             />
             <span className="min-w-0">
-              <span className="block text-sm font-semibold">Notify families</span>
+              <span className="block text-sm font-semibold">Notify {w.families}</span>
               <span className="block text-sm text-muted">
                 Posts it in the team chat
                 {reach.withPush === 0
-                  ? ". No parents have notifications on yet."
-                  : ` and sends a notification to ${reach.withPush} ${reach.withPush === 1 ? "parent" : "parents"} with notifications on.${missing > 0 ? ` ${missing} without them will see it in the chat and on the schedule.` : ""}`}
+                  ? `. No ${w.parents} have notifications on yet.`
+                  : ` and sends a notification to ${reach.withPush} ${reach.withPush === 1 ? w.parent : w.parents} with notifications on.${missing > 0 ? ` ${missing} without them will see it in the chat and on the schedule.` : ""}`}
               </span>
             </span>
           </label>
@@ -384,7 +388,7 @@ function StatusSheet({
           <div className="mt-6 flex flex-col gap-2">
             <Button type="submit" size="lg" variant={restoring ? "primary" : "danger"} disabled={busy || (notify && (!title.trim() || !body.trim()))}>
               {notify ? <Bell size={18} weight="fill" /> : <BellSlash size={18} />}
-              {busy ? "Saving…" : notify ? `${verb} and notify families` : `${verb} without notifying`}
+              {busy ? "Saving…" : notify ? `${verb} and notify ${w.families}` : `${verb} without notifying`}
             </Button>
             <Button variant="secondary" size="lg" onClick={close}>
               {restoring ? "Keep it cancelled" : "Keep the practice"}

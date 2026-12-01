@@ -13,7 +13,9 @@ import { formatGameDate, formatGameTime, formatTimeRange, todayISO } from "~/uti
 import { RsvpButtons } from "~/components/RsvpButtons";
 import { Alert, Badge, Button, Card, Page, PageHeader, PlayerAvatar, cx } from "~/components/ui";
 import { BellRinging } from "@phosphor-icons/react";
-import { teamIdFromCode } from "~/utils/team-access.server";
+import { teamIdFromCode, teamKindById } from "~/utils/team-access.server";
+import { teamWords } from "~/utils/team-words";
+import { useTeamWords } from "~/hooks/useTeamWords";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
 import { arrivePhrase } from "~/utils/arrival";
@@ -159,7 +161,9 @@ async function jobAction(intent: string, formData: FormData, userId: string, tea
     return data({ message: reached === 0 ? "No one to remind: nobody on it has joined the app yet." : `Reminded ${reached} ${reached === 1 ? "person" : "people"}.` });
   }
   const asked = await askForVolunteers(job, event, families);
-  return data({ message: asked === 0 ? "No one to ask: no other families have joined the app yet." : `Asked ${asked} ${asked === 1 ? "parent" : "parents"}.` });
+  const w = teamWords(await teamKindById(teamId));
+  const asker = w.kind === "adult" ? ["player", "players"] : ["parent", "parents"];
+  return data({ message: asked === 0 ? `No one to ask: no other ${w.families} have joined the app yet.` : `Asked ${asked} ${asked === 1 ? asker[0] : asker[1]}.` });
 }
 
 export function meta({}: Route.MetaArgs) {
@@ -173,6 +177,7 @@ const groupTone = { yes: "text-success", maybe: "text-muted", no: "text-muted" }
 
 export default function EventRsvps({ loaderData, actionData, params }: Route.ComponentProps) {
   const { event, players, today, jobs, familyOptions, staffOptions } = loaderData;
+  const w = useTeamWords();
   const navigation = useNavigation();
   const nudging = navigation.state === "submitting" && navigation.formData?.get("_action") === "nudge";
   const past = event.date < today;
@@ -190,7 +195,9 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
       {event.cancelled && <Alert tone="warning" className="mb-6">This {event.type} is cancelled.</Alert>}
       {actionData && "nudged" in actionData && (
         <Alert tone="success" className="mb-6">
-          {actionData.nudged === 0 ? "No one to remind: families without an answer haven't turned on notifications or joined yet." : `Reminded ${actionData.nudged} ${actionData.nudged === 1 ? "family" : "families"}.`}
+          {actionData.nudged === 0
+            ? `No one to remind: ${w.families} without an answer haven't turned on notifications or joined yet.`
+            : `Reminded ${actionData.nudged} ${actionData.nudged === 1 ? w.family : w.families}.`}
         </Alert>
       )}
 
@@ -199,7 +206,7 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
           <input type="hidden" name="_action" value="nudge" />
           <Button type="submit" variant="secondary" disabled={nudging}>
             <BellRinging size={18} />
-            {nudging ? "Sending…" : `Remind ${waitingLinked} ${waitingLinked === 1 ? "family" : "families"} who haven't answered`}
+            {nudging ? "Sending…" : `Remind ${waitingLinked} ${waitingLinked === 1 ? `${w.family} who hasn't` : `${w.families} who haven't`} answered`}
           </Button>
         </Form>
       )}
@@ -224,7 +231,13 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
                         <div className="min-w-0">
                           <div className="truncate font-semibold">{p.name}</div>
                           <div className="truncate text-xs text-muted">
-                            {p.respondedBy ? `Answered by ${p.respondedBy}` : p.familyLinked ? "Family is on the app" : <Badge>Family not on the app</Badge>}
+                            {p.respondedBy ? (
+                              `Answered by ${p.respondedBy}`
+                            ) : p.familyLinked ? (
+                              w.kind === "adult" ? "On the app" : "Family is on the app"
+                            ) : (
+                              <Badge>{w.kind === "adult" ? "Not on the app" : "Family not on the app"}</Badge>
+                            )}
                           </div>
                         </div>
                       </div>

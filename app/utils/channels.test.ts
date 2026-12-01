@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { audienceSummary, channelPosting, cleanChannelName, cleanTopic, compareChannels, parseAudience, usesMembers } from "./channels.ts";
+import { audienceOptions, audienceSummary, channelPosting, cleanChannelName, cleanTopic, compareChannels, parseAudience, usesMembers } from "./channels.ts";
 
 test("channel names are tidied and lose a leading #", () => {
   assert.equal(cleanChannelName("  #  Tournament   travel "), "Tournament travel");
@@ -34,6 +34,8 @@ test("the audience summary counts who's picked", () => {
   assert.equal(audienceSummary("families", { families: 1 }), "Staff and 1 family");
   assert.equal(audienceSummary("families", { families: 6 }), "Staff and 6 families");
   assert.equal(audienceSummary("private", { people: 3 }), "Private · 3 people");
+  assert.equal(audienceSummary("families", { families: 1 }, "adult"), "Staff and 1 player");
+  assert.equal(audienceSummary("families", { families: 6 }, "adult"), "Staff and 6 players");
 });
 
 test("only staff post: families still reply; archived: nobody writes", () => {
@@ -49,4 +51,11 @@ test("only staff post: families still reply; archived: nobody writes", () => {
 test("channels sort by name, ignoring case", () => {
   const sorted = [{ title: "snacks" }, { title: "Carpool" }, { title: "Tournament" }].sort(compareChannels).map((c) => c.title);
   assert.deepEqual(sorted, ["Carpool", "snacks", "Tournament"]);
+});
+
+test("audience options say players on an adult team", () => {
+  assert.equal(audienceOptions().families.label, "Staff and some families");
+  assert.equal(audienceOptions("adult").families.label, "Staff and some players");
+  assert.equal(audienceOptions("adult").everyone.detail, "All staff and every player on the app. Players who join later are in it too.");
+  assert.equal(audienceOptions("youth").everyone.about, "Every coach and family on the team can see this.");
 });

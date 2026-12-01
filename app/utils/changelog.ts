@@ -13,6 +13,17 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "Coaching an adult team",
+    summary: "A coach's screens on an adult team talk about players, not families.",
+    changes: [
+      { kind: "improved", text: "Coaches of adult teams: Messages, Finances, Invoices, Tasks, Schedule, the event page, Jobs, Announcements, Settings and Help now say players where they said families, and a player's own email where they said parent email." },
+      { kind: "improved", text: "Coaches of adult teams: new tasks no longer offer \"Once per family\", since no two players share an email, and the invoice and receipt editors' Insert buttons say Player and First name." },
+      { kind: "improved", text: "Coaches: notification settings now say \"families and players\", so they read right whichever kind of team you coach." },
+      { kind: "fixed", text: "Coaches: a reminder to one family or player now reads \"who hasn't answered\"." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "Adult teams talk about players",
     summary: "On an adult team, players see words for themselves and their teammates, not families.",
     changes: [

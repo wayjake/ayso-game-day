@@ -1,3 +1,5 @@
+import { teamWords, type TeamWords } from "~/utils/team-words";
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.money";
 import { Link, data, useFetcher } from "react-router";
 import { and, eq } from "drizzle-orm";
@@ -181,7 +183,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         by: user,
         receipt: formData.get("receipt") === "1",
         origin: appOrigin(request),
-        how: `${method === "other" ? "a payment" : `a ${METHOD_LABELS[method].toLowerCase()} payment`} the family said they sent`,
+        how: `${method === "other" ? "a payment" : `a ${METHOD_LABELS[method].toLowerCase()} payment`} the ${teamWords(team.kind).family} said they sent`,
       });
       return receiptMessage(receipt);
     });
@@ -241,6 +243,7 @@ function alreadyRecordedOn(book: Awaited<ReturnType<typeof loadBook>>, v: { fami
 }
 
 export default function Money({ loaderData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { teamCode, payAccounts, formKey, today, cash, totals, items, people, claims, receivedPayments, families, activity, toInvoice } = loaderData;
   const base = teamPath(teamCode, "finances");
   const newItem = (
@@ -254,7 +257,7 @@ export default function Money({ loaderData }: Route.ComponentProps) {
     <Page>
       <PageHeader
         title="Finances"
-        description="What families and staff owe, what's been collected, and what's been paid out."
+        description={`What ${w.families} and staff owe, what's been collected, and what's been paid out.`}
         actions={
           <>
             <Link to={`${base}/invoices`} className={buttonClass({ variant: "secondary" })}>
@@ -272,7 +275,7 @@ export default function Money({ loaderData }: Route.ComponentProps) {
           cents={cash - totals.owedToStaff - totals.dueBackToFamilies}
           hint={
             totals.owedToStaff || totals.dueBackToFamilies
-              ? `${formatCents(cash)} held, less ${[totals.owedToStaff ? `${formatCents(totals.owedToStaff)} staff fronted` : "", totals.dueBackToFamilies ? `${formatCents(totals.dueBackToFamilies)} due back to families` : ""].filter(Boolean).join(" and ")}`
+              ? `${formatCents(cash)} held, less ${[totals.owedToStaff ? `${formatCents(totals.owedToStaff)} staff fronted` : "", totals.dueBackToFamilies ? `${formatCents(totals.dueBackToFamilies)} due back to ${w.families}` : ""].filter(Boolean).join(" and ")}`
               : "Collected, less what's been paid out"
           }
           icon={<Bank size={18} />}
@@ -284,7 +287,7 @@ export default function Money({ loaderData }: Route.ComponentProps) {
           icon={<HandCoins size={18} />}
         />
         <Stat label="Owed to staff" cents={totals.owedToStaff} hint="Money staff fronted, to pay back" icon={<CurrencyDollar size={18} />} />
-        <Stat label="Due back to families" cents={totals.dueBackToFamilies} hint="Refunds and credit to pay back" icon={<Receipt size={18} />} />
+        <Stat label={`Due back to ${w.families}`} cents={totals.dueBackToFamilies} hint="Refunds and credit to pay back" icon={<Receipt size={18} />} />
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -316,7 +319,7 @@ export default function Money({ loaderData }: Route.ComponentProps) {
               <span className="min-w-0 flex-1 text-sm">
                 <span className="block font-semibold text-ink">Ready to invoice</span>
                 <span className="block text-muted">
-                  {toInvoice.families} {toInvoice.families === 1 ? "family" : "families"} · <Amount cents={toInvoice.totalCents} className="font-semibold text-ink" /> not invoiced yet. Families only see it once you send.
+                  {toInvoice.families} {toInvoice.families === 1 ? w.family : w.families} · <Amount cents={toInvoice.totalCents} className="font-semibold text-ink" /> not invoiced yet. {w.Families} only see it once you send.
                 </span>
               </span>
               <CaretRight size={18} className="shrink-0 text-muted" />
@@ -328,7 +331,7 @@ export default function Money({ loaderData }: Route.ComponentProps) {
             {items.length === 0 ? (
               <Card>
                 <EmptyState icon={<Receipt size={24} />} title="No expenses yet" action={newItem}>
-                  Add an expense like ref fees, a tournament or the hotel, and pick who shares it. Track what the team has paid and what each family still owes. Families pay you on Venmo or Zelle.
+                  Add an expense like ref fees, a tournament or the hotel, and pick who shares it. Track what the team has paid and what each {w.family} still owes. {w.Families} pay you on Venmo or Zelle.
                 </EmptyState>
               </Card>
             ) : (
@@ -456,6 +459,7 @@ function ClaimCard({
   formKey: string;
   today: string;
 }) {
+  const w = useTeamWords();
   const dismiss = useFetcher();
   return (
     <li>
@@ -471,7 +475,7 @@ function ClaimCard({
             <MethodField defaultValue={claim.method} />
             <DateField today={today} label="Arrived" />
           </div>
-          <ReceiptCheckbox disabledReason={claim.hasEmail ? null : "There's no parent email on file for this family."} />
+          <ReceiptCheckbox disabledReason={claim.hasEmail ? null : `There's no ${w.parentEmail} on file for this ${w.family}.`} />
         </LedgerForm>
         <dismiss.Form method="post" className="mt-2 border-t border-line pt-2">
           <input type="hidden" name="_action" value="dismissClaim" />
@@ -506,6 +510,7 @@ function ReceivedPaymentCard({
   families: { key: string; name: string; staff: boolean; hasEmail: boolean }[];
   formKey: string;
 }) {
+  const w = useTeamWords();
   const dismiss = useFetcher();
   const [familyKey, setFamilyKey] = useState(payment.familyKey ?? "");
   const matched = families.find((f) => f.key === payment.familyKey);
@@ -519,7 +524,9 @@ function ReceivedPaymentCard({
         : payment.matchedBy === "payer"
           ? `${payment.payerName} paid for them last time.`
           : payment.matchedBy === "name"
-            ? `A parent in this family is named ${payment.payerName}. Check it's them.`
+            ? w.kind === "adult"
+              ? `This player is named ${payment.payerName}. Check it's them.`
+              : `A parent in this family is named ${payment.payerName}. Check it's them.`
             : null;
   return (
     <li>
@@ -556,9 +563,9 @@ function ReceivedPaymentCard({
               required
             >
               <option value="" disabled>
-                Pick a family
+                Pick a {w.family}
               </option>
-              <optgroup label="Families">
+              <optgroup label={w.Families}>
                 {families.filter((f) => !f.staff).map((f) => (
                   <option key={f.key} value={f.key}>{f.name}</option>
                 ))}
@@ -570,9 +577,9 @@ function ReceivedPaymentCard({
               </optgroup>
             </select>
             <p className={hintClass}>
-              {matched && familyKey === matched.key && how ? how : matched ? "You picked someone else: it's recorded for them." : `Nothing in the ${noteWord} said who it's from, so pick the family.`}
+              {matched && familyKey === matched.key && how ? how : matched ? "You picked someone else: it's recorded for them." : `Nothing in the ${noteWord} said who it's from, so pick the ${w.family}.`}
               {payment.coversClaim ? " This also confirms the payment they told you about." : ""}
-              {receiptNote(families.find((f) => f.key === familyKey))}
+              {receiptNote(families.find((f) => f.key === familyKey), w)}
             </p>
           </div>
         </LedgerForm>
@@ -588,9 +595,9 @@ function ReceivedPaymentCard({
   );
 }
 
-function receiptNote(family: { staff: boolean; hasEmail: boolean } | undefined) {
+function receiptNote(family: { staff: boolean; hasEmail: boolean } | undefined, w: TeamWords) {
   if (!family || family.staff) return "";
-  return family.hasEmail ? " The family gets a receipt by email." : " There's no parent email on file, so no receipt goes out.";
+  return family.hasEmail ? ` The ${w.family} gets a receipt by email.` : ` There's no ${w.parentEmail} on file, so no receipt goes out.`;
 }
 
 function shortDate(iso: string) {
@@ -608,11 +615,12 @@ function PayAccountsCard({
   formKey: string;
   base: string;
 }) {
+  const w = useTeamWords();
   const [adding, setAdding] = useState(accounts.length === 0);
   const [provider, setProvider] = useState<PayProvider>(accounts.some((a) => a.provider === "venmo") ? "zelle" : "venmo");
   return (
     <section>
-      <h2 className="mb-3 font-semibold">How families pay</h2>
+      <h2 className="mb-3 font-semibold">How {w.families} pay</h2>
       <Card>
         {accounts.length > 0 && (
           <ul className="divide-y divide-line">
@@ -639,7 +647,7 @@ function PayAccountsCard({
           {adding ? (
             <LedgerForm intent="addAccount" formKey={`${formKey}-account`} submitLabel="Add it" onDone={() => setAdding(false)}>
               <fieldset>
-                <legend className={labelClass}>{accounts.length ? "Add another way to pay" : "Where families send money"}</legend>
+                <legend className={labelClass}>{accounts.length ? "Add another way to pay" : `Where ${w.families} send money`}</legend>
                 <div className="flex gap-2">
                   {PAY_PROVIDERS.map((p) => (
                     <label key={p} className={cx(buttonClass({ variant: provider === p ? "primary" : "secondary", size: "sm" }), "cursor-pointer")}>
@@ -667,7 +675,7 @@ function PayAccountsCard({
                   <div>
                     <label htmlFor="account-name" className={labelClass}>Name on the account (optional)</label>
                     <input id="account-name" name="name" type="text" placeholder="Sam Rivera" className={inputClass} />
-                    <p className={hintClass}>Zelle shows families this name before they send, so they know it's you.</p>
+                    <p className={hintClass}>Zelle shows {w.families} this name before they send, so they know it's you.</p>
                   </div>
                 </>
               )}
@@ -685,7 +693,7 @@ function PayAccountsCard({
               Add Venmo or Zelle
             </button>
           )}
-          {accounts.length === 0 && <p className="mt-3 text-xs text-muted">With none, families are told to pay you the way you asked.</p>}
+          {accounts.length === 0 && <p className="mt-3 text-xs text-muted">With none, {w.families} are told to pay you the way you asked.</p>}
         </div>
       </Card>
     </section>

@@ -43,6 +43,12 @@ export type TeamWords = {
   YourKids: string;
   /** The people who play: "kids" / "players" */
   kids: string;
+  /** One account that gets the team's pushes and emails: "parent" / "player" */
+  parent: string;
+  /** "parents" / "players" */
+  parents: string;
+  /** The email a family is reached at: "parent email" / "email" */
+  parentEmail: string;
   /**
    * What to call one household by its players' names: "Mia & Leo's family" on a
    * youth team, the player's first name ("Ava") on an adult team, where a
@@ -60,6 +66,9 @@ const youth: TeamWords = {
   yourKids: "your kids",
   YourKids: "Your kids",
   kids: "kids",
+  parent: "parent",
+  parents: "parents",
+  parentEmail: "parent email",
   householdName: (playerNames) => {
     const names = andNames(playerNames.map(firstName));
     return names ? `${possessive(names)} family` : "A family";
@@ -75,6 +84,9 @@ const adult: TeamWords = {
   yourKids: "you",
   YourKids: "You",
   kids: "players",
+  parent: "player",
+  parents: "players",
+  parentEmail: "email",
   householdName: (playerNames) => andNames(playerNames.map(firstName)) || "A player",
 };
 

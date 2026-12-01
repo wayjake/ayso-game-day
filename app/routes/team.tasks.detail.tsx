@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.tasks.detail";
 import { useState } from "react";
 import { Form, Link, data, redirect, useFetcher, useNavigation, useSearchParams } from "react-router";
@@ -68,6 +69,7 @@ type Filter = "confirm" | "open" | "done" | "all";
 export default function TaskDetail({ loaderData }: Route.ComponentProps) {
   const { teamCode, today, task, summary, rows, unassigned } = loaderData;
   const base = teamPath(teamCode);
+  const w = useTeamWords();
   const [params] = useSearchParams();
   const filter = (params.get("filter") as Filter) || (summary.waiting > 0 ? "confirm" : "all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -136,7 +138,7 @@ export default function TaskDetail({ loaderData }: Route.ComponentProps) {
         </div>
         <p className="mt-2 text-xs text-muted">
           {task.assignAll ? "Everyone on the roster, including players added later." : `${summary.assigned} picked ${summary.assigned === 1 ? "player" : "players"}.`}
-          {task.perFamily && " Checking it for one kid checks it for their siblings."}
+          {task.perFamily && w.kind !== "adult" && " Checking it for one kid checks it for their siblings."}
         </p>
       </Card>
 
@@ -220,6 +222,7 @@ export default function TaskDetail({ loaderData }: Route.ComponentProps) {
 function PlayerRow({ row: r, coachConfirms, selected, onSelect }: { row: TaskDetailRow; coachConfirms: boolean; selected: boolean; onSelect: (on: boolean) => void }) {
   const toggle = useFetcher();
   const note = useFetcher();
+  const w = useTeamWords();
   const [editing, setEditing] = useState(false);
 
   let confirmed = r.cell.confirmed;
@@ -232,7 +235,7 @@ function PlayerRow({ row: r, coachConfirms, selected, onSelect }: { row: TaskDet
   }
 
   const family = r.cell.familyDoneAt && r.cell.familyDoneVia !== "coach"
-    ? `${r.cell.familyDoneVia === "import" ? "Marked done in the import" : `Done by ${r.familyDoneBy ?? "the family"}${r.cell.familyDoneVia === "link" ? " (email link)" : ""}`} · ${formatMessageTime(r.cell.familyDoneAt)}`
+    ? `${r.cell.familyDoneVia === "import" ? "Marked done in the import" : `Done by ${r.familyDoneBy ?? `the ${w.family}`}${r.cell.familyDoneVia === "link" ? " (email link)" : ""}`} · ${formatMessageTime(r.cell.familyDoneAt)}`
     : null;
   const coach = r.cell.confirmedAt ? `Confirmed${r.confirmedBy ? ` by ${r.confirmedBy}` : ""} · ${formatMessageTime(r.cell.confirmedAt)}` : null;
 
@@ -253,9 +256,10 @@ function PlayerRow({ row: r, coachConfirms, selected, onSelect }: { row: TaskDet
           <StatusMark state={state} confirmed={confirmed} size={18} />
           <p className="truncate font-semibold">{r.name}</p>
         </div>
-        {r.family && <p className="mt-0.5 truncate text-xs text-muted">{r.family}</p>}
+        {/* "Garcia (Mia)": the parents on a youth player. An adult player is their own contact. */}
+        {r.family && w.kind !== "adult" && <p className="mt-0.5 truncate text-xs text-muted">{r.family}</p>}
         <p className="mt-0.5 text-xs text-muted">
-          {[family, coach].filter(Boolean).join(" · ") || statusText(state, confirmed, r.cell.familyDoneVia)}
+          {[family, coach].filter(Boolean).join(" · ") || statusText(state, confirmed, r.cell.familyDoneVia, w.kind)}
         </p>
         {editing ? (
           <note.Form method="post" className="mt-2 flex gap-2" onSubmit={() => setEditing(false)}>

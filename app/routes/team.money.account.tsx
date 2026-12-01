@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.money.account";
 import { useEffect, useState } from "react";
 import { Link, data, redirect, useFetcher, useRevalidator } from "react-router";
@@ -74,6 +75,7 @@ const WELLS_FARGO = ZELLE_BANKS[0];
 const ZELLE_FILTER = `https://mail.google.com/mail/#create-filter/from=${encodeURIComponent(WELLS_FARGO.sender)}&subject=${encodeURIComponent(`"${WELLS_FARGO.subject}"`)}`;
 
 export default function PayAccountSetup({ loaderData: d }: Route.ComponentProps) {
+  const w = useTeamWords();
   const base = teamPath(d.teamCode, "finances");
   const { account } = d;
   const zelle = account.provider === "zelle";
@@ -100,14 +102,14 @@ export default function PayAccountSetup({ loaderData: d }: Route.ComponentProps)
         title={`${label} ${shown}`}
         description={
           zelle
-            ? "Your bank emails you every time someone sends you money with Zelle. Have your inbox forward those emails here, and each payment shows up in Finances matched to its family, ready to record with one tap."
-            : "Venmo emails you every time someone pays you. Have your inbox forward those emails here, and each payment shows up in Finances matched to its family, ready to record with one tap."
+            ? `Your bank emails you every time someone sends you money with Zelle. Have your inbox forward those emails here, and each payment shows up in Finances matched to its ${w.family}, ready to record with one tap.`
+            : `Venmo emails you every time someone pays you. Have your inbox forward those emails here, and each payment shows up in Finances matched to its ${w.family}, ready to record with one tap.`
         }
       />
 
       {!d.address ? (
         <div className="space-y-6">
-          <Alert tone="warning">Email isn't set up on this server, so there's no address to forward to. Families still see this account when they pay.</Alert>
+          <Alert tone="warning">Email isn't set up on this server, so there's no address to forward to. {w.Families} still see this account when they pay.</Alert>
           <AccountDetails account={account} formKey={d.formKey} />
         </div>
       ) : (
@@ -203,7 +205,7 @@ export default function PayAccountSetup({ loaderData: d }: Route.ComponentProps)
               <Step n={4} title="That's it">
                 <p>
                   The next time someone {zelle ? `sends ${shown} money with Zelle` : `pays ${shown}`}, it appears on Finances under Payments to confirm, matched by the invoice number or ref code in their {zelle ? "memo" : "Venmo note"}
-                  {zelle ? ", or by their name when it's a parent's" : ""}. Check it and tap <b>Record it</b>. Nothing is recorded until you do, and Undo in Recent activity puts it back.
+                  {zelle ? `, or by their name when it's a ${w.parent}'s` : ""}. Check it and tap <b>Record it</b>. Nothing is recorded until you do, and Undo in Recent activity puts it back.
                 </p>
                 {!working && <p className="mt-2 text-muted">To try it now, have someone send you $1 {zelle ? "with Zelle" : "on Venmo"}.</p>}
               </Step>
@@ -218,7 +220,7 @@ export default function PayAccountSetup({ loaderData: d }: Route.ComponentProps)
                   <b>Built for {WELLS_FARGO.name}.</b> Another bank's Zelle emails often work too: forward the ones that say someone sent you money, and if they read like "Pat Rivera sent you $85.00", they show up here. We can only confirm {WELLS_FARGO.name}'s really came from the bank, so others come with a reminder to check your account before you record them.
                 </p>
                 <p>
-                  <b>Families have to type the memo.</b> Zelle has no link that fills it in, so the family app and the pay link show the memo to copy. Without one, a payment from a parent's own name is still matched, and next time that person pays, it remembers them.
+                  <b>{w.Families} have to type the memo.</b> Zelle has no link that fills it in, so the {w.kind === "adult" ? "app" : "family app"} and the pay link show the memo to copy. Without one, a payment from a {w.parent}'s own name is still matched, and next time that person pays, it remembers them.
                 </p>
                 <p>
                   <b>Every Zelle payment to this account is forwarded</b>, team or not, and everyone on the team's staff sees it under Payments to confirm, with the sender's name, amount and memo. Dismiss any that aren't for the team.
@@ -236,7 +238,7 @@ export default function PayAccountSetup({ loaderData: d }: Route.ComponentProps)
                   <b>Every payment to {shown} is forwarded</b>, team or not, and everyone on the team's staff sees it under Payments to confirm, with the payer's name, amount and note. Dismiss any that aren't for the team. If you also use this Venmo for personal payments, a separate Venmo for the team keeps those private.
                 </p>
                 <p>
-                  <b>When the note doesn't say who it's from</b> (someone typed their own), the payment still shows up, and you pick the family. Next time that person pays, it remembers them.
+                  <b>When the note doesn't say who it's from</b> (someone typed their own), the payment still shows up, and you pick the {w.family}. Next time that person pays, it remembers them.
                 </p>
               </>
             )}
@@ -251,6 +253,7 @@ export default function PayAccountSetup({ loaderData: d }: Route.ComponentProps)
 
 // Fix a typo in the account, or stop showing it to families
 function AccountDetails({ account, formKey }: { account: { provider: "venmo" | "zelle"; handle: string; name: string | null }; formKey: string }) {
+  const w = useTeamWords();
   const remove = useFetcher();
   const [confirming, setConfirming] = useState(false);
   const zelle = account.provider === "zelle";
@@ -266,7 +269,7 @@ function AccountDetails({ account, formKey }: { account: { provider: "venmo" | "
           <div>
             <label htmlFor="name" className={labelClass}>Name on the account (optional)</label>
             <input id="name" name="name" defaultValue={account.name ?? ""} className={inputClass} />
-            <p className={hintClass}>Zelle shows families this name before they send, so they know it's you.</p>
+            <p className={hintClass}>Zelle shows {w.families} this name before they send, so they know it's you.</p>
           </div>
         )}
       </LedgerForm>
@@ -275,7 +278,7 @@ function AccountDetails({ account, formKey }: { account: { provider: "venmo" | "
           <remove.Form method="post" className="space-y-3">
             <input type="hidden" name="_action" value="remove" />
             <p>
-              Families stop seeing it when they pay. Payments already recorded stay as they are. Turn off the Gmail filter too, or its emails will still arrive and be ignored.
+              {w.Families} stop seeing it when they pay. Payments already recorded stay as they are. Turn off the Gmail filter too, or its emails will still arrive and be ignored.
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="submit" className={buttonClass({ variant: "danger", size: "sm" })} disabled={remove.state !== "idle"}>

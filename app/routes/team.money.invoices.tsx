@@ -1,3 +1,5 @@
+import { teamWords } from "~/utils/team-words";
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.money.invoices";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { data, useFetcher } from "react-router";
@@ -10,7 +12,7 @@ import {
   BODY_MAX,
   DEFAULT_INVOICE_BODY,
   DEFAULT_INVOICE_SUBJECT,
-  INVOICE_PLACEHOLDERS,
+  invoicePlaceholders,
   SUBJECT_MAX,
   cleanTemplate,
   invoiceLineLabel,
@@ -25,7 +27,7 @@ import { appOrigin, latestReceiptPreview, saveReceiptTemplate } from "~/utils/re
 import {
   DEFAULT_RECEIPT_BODY,
   DEFAULT_RECEIPT_SUBJECT,
-  RECEIPT_PLACEHOLDERS,
+  receiptPlaceholders,
   cleanReceiptTemplate,
   renderReceiptEmail,
   type ReceiptEmailData,
@@ -89,7 +91,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       const key = String(formData.get("sendKey") ?? "");
       if (!key) throw new FormError("Reload the page and try again");
       const families = formData.getAll("family").map(String).filter(Boolean);
-      if (families.length === 0) throw new FormError("Pick at least one family to send to");
+      if (families.length === 0) throw new FormError(`Pick at least one ${teamWords(team.kind).family} to send to`);
       // What's in the editor is what goes out
       await saveInvoiceTemplate(team.id, template());
       await sendInvoices(team.id, user.id, key, appOrigin(request), families);
@@ -101,6 +103,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 type Draft = Route.ComponentProps["loaderData"]["preview"]["drafts"][number];
 
 export default function Invoices({ loaderData }: Route.ComponentProps) {
+  const w = useTeamWords();
   const { teamCode, teamName, coachName, formKey, template, preview, sampleUrl, sent, receiptTemplate, receiptLatest, receiptSample } = loaderData;
   const base = teamPath(teamCode, "finances");
   const drafts = preview.drafts;
@@ -131,7 +134,11 @@ export default function Invoices({ loaderData }: Route.ComponentProps) {
       <PageHeader
         back={{ to: base, label: "Finances" }}
         title="Invoices"
-        description="One bill per family, with every share not yet invoiced, for all their kids. Each family gets it by email with a link to pay on Venmo, no sign-in needed. Once sent, an invoice never changes: anything later goes on the next one."
+        description={
+          w.kind === "adult"
+            ? "One bill per player, with every share not yet invoiced. Each player gets it by email with a link to pay on Venmo, no sign-in needed. Once sent, an invoice never changes: anything later goes on the next one."
+            : "One bill per family, with every share not yet invoiced, for all their kids. Each family gets it by email with a link to pay on Venmo, no sign-in needed. Once sent, an invoice never changes: anything later goes on the next one."
+        }
       />
 
       <section>
@@ -214,6 +221,7 @@ export default function Invoices({ loaderData }: Route.ComponentProps) {
 }
 
 function DraftCard({ draft: d, picked, onToggle, onPreview }: { draft: Draft; picked: boolean; onToggle: () => void; onPreview: () => void }) {
+  const w = useTeamWords();
   const staff = d.familyKey.startsWith("staff:");
   return (
     <li>
@@ -244,7 +252,7 @@ function DraftCard({ draft: d, picked, onToggle, onPreview }: { draft: Draft; pi
           ) : d.emails.length === 0 ? (
             <span className="inline-flex items-center gap-1 font-medium text-warning">
               <WarningCircle size={14} weight="fill" />
-              No parent email on file, so no email goes out
+              No {w.parentEmail} on file, so no email goes out
             </span>
           ) : (
             <span className="min-w-0 truncate text-muted">To {d.emails.join(", ")}</span>
@@ -290,6 +298,7 @@ function EmailSection({
   coachName: string;
   sampleUrl: string;
 }) {
+  const w = useTeamWords();
   const save = useFetcher<{ ok?: boolean; error?: string }>();
   const emailable = drafts.filter((d) => !d.familyKey.startsWith("staff:"));
   const draft = emailable.find((d) => d.familyKey === previewKey) ?? emailable[0] ?? null;
@@ -362,12 +371,12 @@ function EmailSection({
                 onFocus={() => (lastField.current = "body")}
                 className={cx(inputClass, "font-mono text-sm leading-relaxed")}
               />
-              <p className={hintClass}>The same email goes to every family, with their own details filled in. A blank line starts a new paragraph.</p>
+              <p className={hintClass}>The same email goes to every {w.family}, with their own details filled in. A blank line starts a new paragraph.</p>
             </div>
             <div>
               <p className={labelClass}>Insert</p>
               <div className="flex flex-wrap gap-2">
-                {INVOICE_PLACEHOLDERS.map((p) => (
+                {invoicePlaceholders(w.kind).map((p) => (
                   <button
                     key={p.key}
                     type="button"
@@ -380,7 +389,7 @@ function EmailSection({
                   </button>
                 ))}
               </div>
-              <p className={hintClass}>Line items, the amount due and the pay button are filled in for each family. The pay button is added at the end if you leave it out.</p>
+              <p className={hintClass}>Line items, the amount due and the pay button are filled in for each {w.family}. The pay button is added at the end if you leave it out.</p>
             </div>
             {save.data?.error && <Alert>{save.data.error}</Alert>}
             <div className="flex flex-wrap items-center gap-3">
@@ -423,13 +432,13 @@ function EmailSection({
                 </select>
               </>
             ) : (
-              <p className="text-sm font-medium">{draft ? `Preview for ${draft.familyName}` : "Preview with a sample family"}</p>
+              <p className="text-sm font-medium">{draft ? `Preview for ${draft.familyName}` : `Preview with a sample ${w.family}`}</p>
             )}
           </div>
           <dl className="mt-3 space-y-1 border-b border-line pb-3 text-sm">
             <div className="flex gap-2">
               <dt className="w-16 shrink-0 text-muted">To</dt>
-              <dd className="min-w-0 break-words">{draft ? (draft.emails.length ? draft.emails.join(", ") : <span className="text-warning">No parent email on file</span>) : "Each family's parents"}</dd>
+              <dd className="min-w-0 break-words">{draft ? (draft.emails.length ? draft.emails.join(", ") : <span className="text-warning">No {w.parentEmail} on file</span>) : w.kind === "adult" ? "Each player" : "Each family's parents"}</dd>
             </div>
             <div className="flex gap-2">
               <dt className="w-16 shrink-0 text-muted">Subject</dt>
@@ -438,7 +447,7 @@ function EmailSection({
           </dl>
           {/* Built by renderInvoiceEmail, which escapes everything the coach typed */}
           <div className="mt-3 overflow-x-auto rounded-xl bg-white p-4 text-ink ring-1 ring-line" dangerouslySetInnerHTML={{ __html: email.html }} />
-          {draft && index < 0 && <p className={hintClass}>This family isn't picked, so they won't get it this time.</p>}
+          {draft && index < 0 && <p className={hintClass}>This {w.family} isn't picked, so they won't get it this time.</p>}
         </Card>
       </div>
     </section>
@@ -447,6 +456,7 @@ function EmailSection({
 
 // The receipt families get once a payment is recorded: the team's words, previewed with its latest payment
 function ReceiptEmailSection({ saved, sample, real }: { saved: { subject: string; body: string }; sample: ReceiptEmailData; real: boolean }) {
+  const w = useTeamWords();
   const save = useFetcher<{ ok?: boolean; error?: string }>();
   const [subject, setSubject] = useState(saved.subject);
   const [body, setBody] = useState(saved.body);
@@ -458,7 +468,8 @@ function ReceiptEmailSection({ saved, sample, real }: { saved: { subject: string
     <section id="receipt-email" className="mt-10 scroll-mt-24">
       <CardHeader title="Receipt email" className="mb-1" />
       <p className="mb-3 text-sm text-muted">
-        Families get it when you record a Venmo payment from Payments to confirm, when you tick “Email the family a receipt” on a payment, or when you send one later from their page.
+        {w.Families} get it when you record a Venmo payment from Payments to confirm, when you tick “Email the {w.family} a receipt” on a payment, or when you send
+        one later from their page.
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="p-4">
@@ -495,7 +506,7 @@ function ReceiptEmailSection({ saved, sample, real }: { saved: { subject: string
             <div>
               <p className={labelClass}>Insert</p>
               <div className="flex flex-wrap gap-2">
-                {RECEIPT_PLACEHOLDERS.map((p) => (
+                {receiptPlaceholders(w.kind).map((p) => (
                   <button
                     key={p.key}
                     type="button"
@@ -579,6 +590,7 @@ function usePlaceholderInsert(subject: string, setSubject: (s: string) => void, 
 }
 
 function SendBar({ formKey, chosen, subject, body }: { formKey: string; chosen: Draft[]; subject: string; body: string }) {
+  const w = useTeamWords();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   // A second tap confirms, since sending notifies every family on it
   const [armed, setArmed] = useState(false);
@@ -604,9 +616,9 @@ function SendBar({ formKey, chosen, subject, body }: { formKey: string; chosen: 
       <Card className="flex flex-wrap items-center gap-3 p-4 shadow-lg">
         <p className="min-w-0 flex-1 text-sm">
           <span className="font-semibold">
-            {count === 0 ? "No families picked" : `${count} ${count === 1 ? "invoice" : "invoices"} · ${formatCents(totalCents)}`}
+            {count === 0 ? `No ${w.families} picked` : `${count} ${count === 1 ? "invoice" : "invoices"} · ${formatCents(totalCents)}`}
           </span>
-          <span className="block text-muted">Each picked family gets the email above with a link to pay, no sign-in needed. Parents on the app get a notification too.</span>
+          <span className="block text-muted">Each picked {w.family} gets the email above with a link to pay, no sign-in needed. {w.kind === "adult" ? "Players" : "Parents"} on the app get a notification too.</span>
         </p>
         <Button
           type="submit"

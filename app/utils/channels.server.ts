@@ -1,7 +1,8 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db, conversationMembers, conversations } from "~/db";
+import { db, conversationMembers, conversations, teams } from "~/db";
+import { teamKindOf } from "~/utils/team-words";
 import {
-  AUDIENCE_OPTIONS,
+  audienceOptions,
   audienceSummary,
   cleanChannelName,
   cleanTopic,
@@ -101,6 +102,8 @@ export async function createChannel(
 
 export async function channelView(channel: Channel, viewer: Viewer): Promise<ChannelInfo> {
   const audience = audienceOf(channel);
+  const [team] = await db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, channel.teamId)).limit(1);
+  const teamKind = teamKindOf(team?.kind);
   const all = usesMembers(audience) ? (await loadGroupMembers(channel.teamId, [channel.id])).get(channel.id) ?? [] : [];
   // In a 'families' channel staff aren't picked; they're all in it
   const members = audience === "families" ? all.filter((m) => !m.role) : all;
@@ -119,8 +122,9 @@ export async function channelView(channel: Channel, viewer: Viewer): Promise<Cha
     name: channel.name || "Channel",
     topic: channel.topic,
     audience,
-    audienceLabel: AUDIENCE_OPTIONS[audience].label,
-    summary: audienceSummary(audience, { families: members.length, people: members.length }),
+    teamKind,
+    audienceLabel: audienceOptions(teamKind)[audience].label,
+    summary: audienceSummary(audience, { families: members.length, people: members.length }, teamKind),
     staffOnlyPosts: channel.staffOnlyPosts,
     archived: Boolean(channel.archivedAt),
     members,
