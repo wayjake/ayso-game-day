@@ -342,6 +342,12 @@ function ParentLine({ f, isOwner, busy, panelHref }: { f: FamilyRow; isOwner: bo
         {f.status === "invited" && f.invitedAt && (
           <div className="mt-0.5 pl-5 text-xs text-subtle">
             {f.staffInvite ? "Coach invite sent" : "Invited"} {formatMessageTime(f.invitedAt)}
+            {" · "}Resend makes a new link and stops this one
+          </div>
+        )}
+        {f.status === "expired" && (
+          <div className="mt-0.5 pl-5 text-xs text-warning">
+            The link has expired. Send a new one to {f.staffInvite ? "bring them in as a staff member" : "invite them"}.
           </div>
         )}
         {f.status === "joined" && f.kids.some((k) => !k.linked) && (
@@ -376,7 +382,15 @@ function ParentLine({ f, isOwner, busy, panelHref }: { f: FamilyRow; isOwner: bo
             <input type="hidden" name="_action" value="invite" />
             <input type="hidden" name="email" value={f.email} />
             <Button type="submit" size="sm" variant={f.status === "not-invited" ? "primary" : "secondary"} disabled={busy}>
-              {busy ? "Sending…" : f.status === "joined" ? "Link new kids" : f.status === "not-invited" ? "Invite" : "Resend"}
+              {busy
+                ? "Sending…"
+                : f.status === "joined"
+                  ? "Link new kids"
+                  : f.status === "not-invited"
+                    ? "Invite"
+                    : f.status === "expired"
+                      ? "Send new link"
+                      : "Resend"}
             </Button>
           </Form>
         )}

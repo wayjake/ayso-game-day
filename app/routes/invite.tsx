@@ -21,13 +21,22 @@ async function findUserByEmail(email: string) {
   return user ?? null;
 }
 
+// One line per visit or accept, in the Vercel runtime logs (`vercel logs`). The
+// invite id and when it was sent say which email was opened; the code itself
+// is a credential and never logged.
+function logInvite(event: string, fields: Record<string, string>) {
+  console.info(`[invite] ${event} ${Object.entries(fields).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const found = await getInviteByCode(params.code);
   const user = await getUser(request, false);
 
   if (!found) {
+    logInvite("view", { state: "invalid" });
     return data({ state: "invalid" as const });
   }
+  logInvite("view", { invite: found.invite.id, sent: found.invite.createdAt, team: found.invite.teamId, state: found.state });
 
   return data({
     state: found.state,
@@ -43,6 +52,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export async function action({ request, params }: Route.ActionArgs) {
   const found = await getInviteByCode(params.code);
   if (!found || found.state !== "pending") {
+    logInvite("action", { state: found ? found.state : "invalid" });
     return data({ error: "This invite is no longer valid." }, { status: 400 });
   }
 
@@ -81,6 +91,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const teamIds = await acceptInvites(params.code, userId);
+  logInvite("accepted", { invite: found.invite.id, teams: String(teamIds.length), new_account: String(intent === "signup") });
   // A parent on the team who was made a coach is still their kids' parent
   for (const teamId of teamIds) await linkFamily(teamId, found.invite.email!, userId);
   session.flash("success", "You've joined the team!");
@@ -120,6 +131,10 @@ export default function Invite({ loaderData, actionData, params }: Route.Compone
       revoked: {
         title: "Invite cancelled",
         text: "This invite was cancelled. Ask the coach who invited you to send a new one.",
+      },
+      replaced: {
+        title: "Invite replaced",
+        text: "A newer invite was sent to your email for this team. Use the link in the most recent email from the coach.",
       },
       accepted: {
         title: "Invite already accepted",
