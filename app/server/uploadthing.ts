@@ -2,7 +2,7 @@ import { createUploadthing, type FileRouter } from "uploadthing/remix";
 import { UploadThingError } from "uploadthing/server";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
-import { db, ledgerItemFiles, ledgerItems, postUploads, teams } from "~/db";
+import { db, ledgerItemFiles, ledgerItems, postUploads, teams, tournamentFiles, tournaments } from "~/db";
 import { getUser } from "~/utils/auth.server";
 import { canAccessTeam } from "~/utils/team-access.server";
 import { feedRole } from "~/utils/feed.server";
@@ -116,6 +116,38 @@ export const uploadRouter = {
           uploadedBy: metadata.userId,
         })
         .onConflictDoNothing({ target: ledgerItemFiles.fileKey });
+      return { key: file.key };
+    }),
+  // Files attached to a tournament (rules, schedule, maps): photos or PDFs, for
+  // staff of the tournament's team only. Families read them on the tournament.
+  tournamentFile: f({
+    image: { maxFileSize: "16MB", maxFileCount: 5 },
+    pdf: { maxFileSize: "16MB", maxFileCount: 5 },
+  })
+    .input(z.object({ teamId: z.string().refine(isId, "Not a team id"), tournamentId: z.string().refine(isId, "Not a tournament id") }))
+    .middleware(async ({ event, input }) => {
+      const user = await getUser(event.request, false);
+      if (!user) throw forbidden();
+      const [team] = await db.select({ id: teams.id }).from(teams).where(and(eq(teams.id, input.teamId), canAccessTeam(user.id))).limit(1);
+      if (!team) throw forbidden();
+      const [tournament] = await db.select({ id: tournaments.id }).from(tournaments).where(and(eq(tournaments.id, input.tournamentId), eq(tournaments.teamId, team.id))).limit(1);
+      if (!tournament) throw forbidden();
+      return { userId: user.id, teamId: team.id, tournamentId: tournament.id };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      await db
+        .insert(tournamentFiles)
+        .values({
+          teamId: metadata.teamId,
+          tournamentId: metadata.tournamentId,
+          fileKey: file.key,
+          url: file.ufsUrl,
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          uploadedBy: metadata.userId,
+        })
+        .onConflictDoNothing({ target: tournamentFiles.fileKey });
       return { key: file.key };
     }),
 } satisfies FileRouter;
