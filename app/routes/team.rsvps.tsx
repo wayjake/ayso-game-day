@@ -166,6 +166,7 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
   const w = useTeamWords();
   const [searchParams] = useSearchParams();
   const reminded = searchParams.get("reminded");
+  const failed = Number(searchParams.get("failed") ?? 0);
   const past = event.date < today;
   const time = event.type === "game" ? formatGameTime(event.time) : formatTimeRange(event.time, event.endTime);
 
@@ -179,10 +180,9 @@ export default function EventRsvps({ loaderData, actionData, params }: Route.Com
 
       {event.cancelled && <Alert tone="warning" className="mb-6">This {event.type} is cancelled.</Alert>}
       {reminded !== null && (
-        <Alert tone="success" className="mb-6">
-          {reminded === "0"
-            ? `Nobody was reminded.`
-            : `Reminded ${reminded} ${reminded === "1" ? w.family : w.families}.`}
+        <Alert tone={failed > 0 ? "warning" : "success"} className="mb-6">
+          {Number(reminded) === 0 ? "Nobody was reminded." : `Messaged ${reminded} ${reminded === "1" ? w.family : w.families}.`}
+          {failed > 0 && ` ${failed} ${failed === 1 ? "email" : "emails"} didn't send. Check the Messages tab.`}
         </Alert>
       )}
 

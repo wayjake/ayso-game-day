@@ -34,6 +34,7 @@ import { publishConversation } from "~/utils/realtime.server";
 import { coachFromAddress, familyDeliveryAddress, sendEmail, textToHtml, escapeHtml } from "~/utils/email.server";
 import { emailColors } from "~/utils/email-colors";
 import { parseEventNotice, serializeEventNotice, type EventNotice } from "~/utils/event-notice";
+import { parseTaskNotice, serializeTaskNotice, type TaskNotice } from "~/utils/task-notice";
 
 // Three kinds of conversation per team:
 //   team   - every staff member and every linked parent
@@ -910,6 +911,8 @@ export type ThreadMessage = {
   announcement: { id: string; subject: string; ask: "none" | "ack" | "reply" } | null;
   /** A schedule notice's event card */
   eventNotice: EventNotice | null;
+  /** A task reminder's card: the tasks it listed */
+  taskNotice: TaskNotice | null;
   parentId: string | null;
   /** Its sender deleted it: shown as a placeholder, kept only while replies hang under it */
   deleted: boolean;
@@ -965,6 +968,7 @@ async function loadMessages(conversationId: string, viewerId: string, where: Ret
       parentId: messages.parentId,
       deletedAt: messages.deletedAt,
       eventNotice: messages.eventNotice,
+      taskNotice: messages.taskNotice,
       name: users.name,
       email: users.email,
     })
@@ -1018,6 +1022,7 @@ async function loadMessages(conversationId: string, viewerId: string, where: Ret
       fullEmail: !deleted && full && full !== r.body.trim() ? full : null,
       announcement: r.announcementId ? announcementById.get(r.announcementId) ?? null : null,
       eventNotice: deleted ? null : parseEventNotice(r.eventNotice),
+      taskNotice: deleted ? null : parseTaskNotice(r.taskNotice),
       parentId: r.parentId,
       deleted,
       reactions: deleted ? [] : reactions.get(r.id) ?? [],
@@ -1207,10 +1212,10 @@ async function threadingHeaders(conversationId: string) {
 
 // The email a family gets for a coach's message: the text, then a line that
 // says where the reply goes. Shared with the test email (event reminders).
-export function coachMessageEmail(body: string, coachName: string, teamName: string) {
+export function coachMessageEmail(body: string, coachName: string, teamName: string, extra?: { text: string; html: string } | null) {
   return {
-    text: `${body}\n\n--\nReply to this email to answer ${coachName} (${teamName}). Only ${coachName} sees it.`,
-    html: `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:${emailColors.ink}">${textToHtml(body)}<p style="margin:24px 0 0;font-size:12px;color:${emailColors.muted}">Reply to this email to answer ${escapeHtml(coachName)} (${escapeHtml(teamName)}). Only ${escapeHtml(coachName)} sees it.</p></div>`,
+    text: `${body}${extra ? `\n\n${extra.text}` : ""}\n\n--\nReply to this email to answer ${coachName} (${teamName}). Only ${coachName} sees it.`,
+    html: `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:${emailColors.ink}">${textToHtml(body)}${extra?.html ?? ""}<p style="margin:24px 0 0;font-size:12px;color:${emailColors.muted}">Reply to this email to answer ${escapeHtml(coachName)} (${escapeHtml(teamName)}). Only ${escapeHtml(coachName)} sees it.</p></div>`,
   };
 }
 
@@ -1219,7 +1224,8 @@ async function emailCoachMessage(
   message: typeof messages.$inferSelect,
   sender: Sender,
   to: string,
-  subjectOverride?: string | null
+  subjectOverride?: string | null,
+  extra?: { text: string; html: string } | null
 ) {
   const [coach] = await db
     .select({ id: users.id, name: users.name, email: users.email, sendingEmail: users.sendingEmail })
@@ -1237,7 +1243,7 @@ async function emailCoachMessage(
     from: from.header,
     to: deliverTo,
     subject: subjectOverride || thread.subject || `Message from ${coach?.name || "your coach"} (${teamName})`,
-    ...coachMessageEmail(message.body, coachName, teamName),
+    ...coachMessageEmail(message.body, coachName, teamName, extra),
     headers: {
       ...(thread.inReplyTo ? { "In-Reply-To": thread.inReplyTo } : {}),
       ...(thread.references ? { References: thread.references } : {}),
@@ -1273,6 +1279,10 @@ export async function postMessage(
     notice?: boolean;
     /** A notice's event card (utils/event-notice.ts) */
     eventNotice?: EventNotice | null;
+    /** A task reminder's card, saved with the message */
+    taskNotice?: TaskNotice | null;
+    /** Added to the email under the message: a task list and its link */
+    emailExtra?: { text: string; html: string } | null;
   } = {}
 ) {
   const text = body.trim().slice(0, MAX_MESSAGE_LENGTH);
@@ -1303,6 +1313,7 @@ export async function postMessage(
       body: text,
       parentId: rootId,
       eventNotice: options.eventNotice ? serializeEventNotice(options.eventNotice) : null,
+      taskNotice: options.taskNotice ? serializeTaskNotice(options.taskNotice) : null,
     })
     .returning();
   await db
@@ -1317,7 +1328,7 @@ export async function postMessage(
   if (!options.notice) await markRead(conversation.id, sender.id, message.id);
   await publishConversation(conversation, { kind: "message", threadId: rootId });
 
-  const emailed = emailTo ? await emailCoachMessage(conversation, message, sender, emailTo, options.emailSubject) : null;
+  const emailed = emailTo ? await emailCoachMessage(conversation, message, sender, emailTo, options.emailSubject, options.emailExtra) : null;
 
   const [team] = await db.select({ name: teams.name }).from(teams).where(eq(teams.id, conversation.teamId)).limit(1);
   const senderName = sender.name || sender.email.split("@")[0];

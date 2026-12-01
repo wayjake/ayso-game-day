@@ -98,6 +98,7 @@ export default [
       ]),
       route("tasks", "routes/team.tasks.tsx"),
       route("tasks/new", "routes/team.tasks-new.tsx"),
+      route("tasks/remind", "routes/team.tasks.remind.tsx"),
       route("tasks/:taskId", "routes/team.tasks.detail.tsx"),
       route("tasks/:taskId/edit", "routes/team.tasks.edit.tsx"),
       route("finances", "routes/team.money.tsx"),
