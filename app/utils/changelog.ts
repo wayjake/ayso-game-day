@@ -27,7 +27,6 @@ export const releases: Release[] = [
     summary: "Nudge the people still waiting on a game or practice, by notification, email or both.",
     changes: [
       { kind: "new", text: "Coaches: Remind on an event's \"No reply yet\" list opens a message you can edit before it goes. Pick who to remind, the app, email or both, and send a test to yourself first." },
-      { kind: "new", text: "Families: a reminder links to the event in the app, where Yes, No or Maybe is one tap. Families not on the app sign in first." },
       { kind: "improved", text: "Replies to a reminder email come back to your thread with that family, the same as other messages." },
     ],
   },
