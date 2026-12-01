@@ -13,6 +13,15 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-11-30",
+    title: "Adult teams talk about players",
+    summary: "On an adult team, players see words for themselves and their teammates, not families.",
+    changes: [
+      { kind: "improved", text: "Adult teams: Messages, New message and group chats list teammates by name under Players, and To do, Settings and the sign-up-for-a-job notification talk about you and other players instead of families." },
+      { kind: "improved", text: "Coaches of adult teams: a player's private thread is labelled Player, and a player's email reply in the team chat is signed with their name." },
+    ],
+  },
+  {
+    date: "2026-11-30",
     title: "Import an adult roster with emails",
     summary: "On an adult team, Import roster brings in each player's own email too.",
     changes: [

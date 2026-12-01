@@ -84,7 +84,9 @@ export default function FamilySettings({ loaderData, actionData }: Route.Compone
             ? "your players' games and practices, and those of the teams you coach,"
             : kids.length > 1
               ? "your players' games and practices"
-              : `${kids[0].name.split(" ")[0]}'s games and practices`
+              : kids[0].teamKind === "adult"
+                ? "your games and practices"
+                : `${kids[0].name.split(" ")[0]}'s games and practices`
         }
         result={account}
       />

@@ -31,6 +31,7 @@ import { coachFromAddress, escapeHtml, familyDeliveryAddress, sendEmail, textToH
 import { ASKS, MAX_BODY, MAX_SUBJECT, type Ask } from "./announcements";
 import { compareIds, isId, parseId } from "~/utils/ids";
 import { emailColors } from "~/utils/email-colors";
+import { teamWords, type TeamKind } from "~/utils/team-words";
 export { ASKS, MAX_BODY, MAX_SUBJECT, type Ask };
 
 function appOrigin(request: Request) {
@@ -47,6 +48,7 @@ export function familyLabel(family: Pick<Family, "parentNames" | "kids" | "email
 // Email
 
 function announcementEmail({
+  teamKind,
   teamName,
   coachName,
   subject,
@@ -65,9 +67,10 @@ function announcementEmail({
   reminder: boolean;
   /** Posted in the team chat: replies are seen by the team, so say so */
   shared: boolean;
+  teamKind?: TeamKind | null;
 }) {
   const whoSees = shared
-    ? `Your reply is posted under this announcement in the ${teamName} team chat, where the coaches and families on BenchTalk can see it.`
+    ? `Your reply is posted under this announcement in the ${teamName} team chat, where the coaches and ${teamWords(teamKind).families} on BenchTalk can see it.`
     : `Only ${coachName} sees your reply.`;
   const askText =
     ask === "ack"
@@ -103,6 +106,7 @@ function announcementEmail({
 }
 
 async function deliver({
+  teamKind,
   request,
   recipient,
   announcement,
@@ -117,6 +121,7 @@ async function deliver({
   announcement: typeof announcements.$inferSelect;
   teamName: string;
   teamCode: string;
+  teamKind?: TeamKind | null;
   coach: Pick<User, "id" | "name" | "email" | "sendingEmail">;
   reminder: boolean;
   shared: boolean;
@@ -125,6 +130,7 @@ async function deliver({
   const coachName = coach.name?.trim() || "Your coach";
   const { text, html } = announcementEmail({
     teamName,
+    teamKind,
     coachName,
     subject: announcement.subject,
     body: announcement.body,
@@ -176,7 +182,7 @@ export async function sendAnnouncement({
   ask: Ask;
   familyEmails: string[];
 }) {
-  const [team] = await db.select({ name: teams.name, code: teams.code }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  const [team] = await db.select({ name: teams.name, code: teams.code, kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
   const teamName = team?.name ?? "Team";
   const teamCode = team?.code ?? "";
   const wanted = new Set(familyEmails.map((e) => e.trim().toLowerCase()));
@@ -233,7 +239,7 @@ export async function sendAnnouncement({
   }
 
   await inPool(prepared, 4, async ({ recipient }) => {
-    const result = await deliver({ request, recipient, announcement, teamName, teamCode, coach, reminder: false, shared });
+    const result = await deliver({ request, recipient, announcement, teamName, teamCode, teamKind: team?.kind, coach, reminder: false, shared });
     await db
       .update(announcementRecipients)
       .set(
@@ -284,12 +290,13 @@ export async function sendTestAnnouncement({
   /** Who it's going to, so the preview says where replies will go */
   familyEmails: string[];
 }) {
-  const [team] = await db.select({ name: teams.name, code: teams.code }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  const [team] = await db.select({ name: teams.name, code: teams.code, kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
   const everyone = await listFamilies(null, teamId);
   const wanted = new Set(familyEmails.map((e) => e.trim().toLowerCase()));
   const shared = everyone.length > 0 && everyone.every((f) => wanted.has(f.email));
   const { text, html } = announcementEmail({
     teamName: team?.name ?? "Team",
+    teamKind: team?.kind,
     coachName: coach.name?.trim() || "Your coach",
     subject,
     body,
@@ -315,7 +322,7 @@ export async function remindAnnouncement(request: Request, announcementId: strin
   const tracker = await getAnnouncementTracker(announcementId, teamId, coach.id);
   if (!tracker || tracker.announcement.sentBy !== coach.id) return { reminded: 0 };
   const targets = tracker.recipients.filter((r) => awaitingResponse(r, tracker.announcement.ask));
-  const [team] = await db.select({ name: teams.name, code: teams.code }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  const [team] = await db.select({ name: teams.name, code: teams.code, kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
   const rows = targets.length
     ? await db.select().from(announcementRecipients).where(inArray(announcementRecipients.id, targets.map((t) => t.id)))
     : [];
@@ -327,6 +334,7 @@ export async function remindAnnouncement(request: Request, announcementId: strin
       recipient,
       announcement: tracker.announcement,
       teamName: team?.name ?? "Team",
+      teamKind: team?.kind,
       teamCode: team?.code ?? "",
       coach,
       reminder: true,

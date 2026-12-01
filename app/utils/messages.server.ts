@@ -561,7 +561,7 @@ export async function familyLabels(teamId: string, emails: string[]) {
 
 export async function listCoachConversations(teamId: string, userId: string): Promise<ConversationSummary[]> {
   const team = await getOrCreateTeamConversation(teamId);
-  const [teamRow] = await db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  const [teamRow] = await db.select({ name: teams.name, kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
 
   const directs = await db
     .select({
@@ -602,7 +602,8 @@ export async function listCoachConversations(teamId: string, userId: string): Pr
           teamName,
           kind: "direct",
           title: d.parentName || label?.names[0] || d.parentEmail || d.familyEmail || "Family",
-          subtitle: kidNames ? `${kidNames}'s family` : "Family",
+          // An adult team's thread is with the player themselves
+          subtitle: teamRow?.kind === "adult" ? "Player" : kidNames ? `${kidNames}'s family` : "Family",
           lastMessageAt: d.lastMessageAt,
           lastMessagePreview: d.lastMessagePreview,
           unread: unread.get(d.id) ?? 0,
@@ -786,12 +787,15 @@ export async function loadGroupMembers(teamId: string, conversationIds: string[]
     .where(inArray(conversationMembers.conversationId, conversationIds))
     .orderBy(conversationMembers.id);
   const userIds = [...new Set(rows.flatMap((r) => (r.userId ? [r.userId] : [])))];
-  const [roles, parents, kids, labels] = await Promise.all([
+  const [roles, parents, kids, labels, [team]] = await Promise.all([
     getStaffRoles(teamId),
     getParentUserIds(teamId).then((ids) => new Set(ids)),
     kidsByParent(teamId, userIds),
     familyLabels(teamId, rows.flatMap((r) => (!r.userId && r.familyEmail ? [r.familyEmail] : []))),
+    db.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1),
   ]);
+  // On an adult team a member's "family" is themselves: their name says it all
+  const adult = team?.kind === "adult";
 
   for (const r of rows) {
     let member: GroupMember | null = null;
@@ -803,7 +807,7 @@ export async function loadGroupMembers(teamId: string, conversationIds: string[]
           id: r.id,
           userId: r.userId,
           name: r.name || r.email?.split("@")[0] || "Someone",
-          detail: !role && kidNames ? `${kidNames}'s family` : "",
+          detail: !role && kidNames && !adult ? `${kidNames}'s family` : "",
           role,
           pending: false,
         };
@@ -814,8 +818,8 @@ export async function loadGroupMembers(teamId: string, conversationIds: string[]
         member = {
           id: r.id,
           userId: null,
-          name: label.names[0] || `${label.kids.join(" & ")}'s family`,
-          detail: `${label.kids.join(" & ")}'s family`,
+          name: adult ? label.names[0] || label.kids[0] || "A player" : label.names[0] || `${label.kids.join(" & ")}'s family`,
+          detail: adult ? "" : `${label.kids.join(" & ")}'s family`,
           role: null,
           pending: true,
         };

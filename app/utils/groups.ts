@@ -13,6 +13,8 @@ export type PickerOption = {
   role: StaffRole | null;
   /** Families: on the app. Others see a group once they join */
   onApp: boolean;
+  /** An adult team's player (their own "family"): the picker says players, not families */
+  player?: boolean;
 };
 
 export type GroupMember = {

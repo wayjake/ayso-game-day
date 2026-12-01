@@ -8,13 +8,14 @@ import { Card, cx } from "~/components/ui";
 import { ArrowLeft } from "@phosphor-icons/react";
 import { navMotion } from "~/utils/nav-motion";
 import { parseId } from "~/utils/ids";
+import { teamWords, type TeamKind } from "~/utils/team-words";
 
 // Families start a conversation: one staff member opens their private thread,
 // anyone else (other families, several staff) makes a group chat that only its
 // members can see, coaches included unless they're in it.
 
-function teamsOf(kids: { teamId: string; teamName: string }[]) {
-  return [...new Map(kids.map((k) => [k.teamId, { teamId: k.teamId, teamName: k.teamName }])).values()];
+function teamsOf(kids: { teamId: string; teamName: string; teamKind: TeamKind }[]) {
+  return [...new Map(kids.map((k) => [k.teamId, { teamId: k.teamId, teamName: k.teamName, teamKind: k.teamKind }])).values()];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -80,7 +81,7 @@ export default function FamilyNewMessage({ loaderData, actionData }: Route.Compo
 
       <Card className="p-4 sm:p-5">
         <p className="mb-3 text-sm text-muted">
-          Pick a coach for a private message, or other families and staff for a group chat. Only the people in a group see it.
+          Pick a coach for a private message, or other {teamWords(teams.find((t) => t.teamId === teamId)?.teamKind).families} and staff for a group chat. Only the people in a group see it.
         </p>
         {/* Keyed so a team switch starts with nobody picked */}
         <NewMessageForm

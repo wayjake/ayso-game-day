@@ -64,7 +64,7 @@ export default function FamilyTodoPage({ loaderData }: Route.ComponentProps) {
       {tasks.length === 0 ? (
         <Card className="mt-5">
           <EmptyState icon={<ListChecks size={24} />} title="Nothing to do">
-            When a coach asks your family for something, it shows up here.
+            When a coach asks {justMe ? "you" : "your family"} for something, it shows up here.
           </EmptyState>
         </Card>
       ) : (
