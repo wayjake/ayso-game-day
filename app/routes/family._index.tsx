@@ -20,6 +20,7 @@ import { MoneyCard } from "~/components/money";
 import { familyTasks } from "~/utils/tasks.server";
 import { alertJobGivenBack, getJob, getSignup, jobsByEvent, releaseSpot, takeSpot, teamFamilies } from "~/utils/jobs.server";
 import { FamilyEventJobs } from "~/components/EventJobs";
+import { eventAnchor } from "~/utils/rsvp-cta";
 import { changeMarksFor } from "~/utils/event-changes.server";
 import type { ChangeMarks } from "~/utils/event-changes";
 import { Now, Was } from "~/components/EventNoticeCard";
@@ -350,7 +351,8 @@ function EventCard({
 
   return (
     <li>
-      <Card className={cx("relative overflow-hidden", event.cancelled && "opacity-70")}>
+      {/* The target of a reminder's link (rsvp-cta.ts); scroll-mt keeps it clear of the header */}
+      <Card id={eventAnchor(event)} className={cx("relative scroll-mt-20 overflow-hidden", event.cancelled && "opacity-70")}>
         {/* An edge in the event's type color, so the card reads as one event from top to bottom */}
         <span aria-hidden className={cx("absolute inset-y-0 left-0 w-1", isGame ? "bg-game" : "bg-practice")} />
         <div className="flex gap-4 p-4">

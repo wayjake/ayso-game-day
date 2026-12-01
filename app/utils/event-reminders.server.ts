@@ -5,11 +5,13 @@ import { listFamilies } from "~/utils/parent-invites.server";
 import { familyLabel } from "~/utils/announcements.server";
 import { coachMessageEmail, getOrCreateFamilyConversation, postMessage, preview } from "~/utils/messages.server";
 import { sendPush } from "~/utils/push.server";
-import { coachFromAddress, sendEmail } from "~/utils/email.server";
+import { coachFromAddress, escapeHtml, sendEmail } from "~/utils/email.server";
 import { teamKindOf } from "~/utils/team-words";
 import { eventDayPhrase, eventPhrase, type ScheduleEvent } from "~/utils/schedule";
 import { arrivePhrase } from "~/utils/arrival";
 import { formatGameTime } from "~/utils/dates";
+import { emailColors } from "~/utils/email-colors";
+import { eventAnchor, rsvpCtaHref, rsvpCtaLabel } from "~/utils/rsvp-cta";
 
 // "Remind who hasn't answered": families with a player on the event's day who
 // has no answer yet. Each family gets its own private thread with the sender
@@ -52,29 +54,58 @@ export async function waitingFamilies(teamId: string, event: ScheduleEvent) {
   return { families, unreachable };
 }
 
+// Replies to the email aren't read as answers (they land in the thread as
+// messages), so the words point at the app, where the answer is recorded.
 export function reminderDefaults(event: ScheduleEvent) {
   const time = event.time ? ` at ${formatGameTime(event.time)}` : "";
   return {
     subject: `Can you make ${eventPhrase(event)} ${eventDayPhrase(event.date)}?`,
-    body: `Hi everyone,\n\nWe haven't heard whether you can make ${eventPhrase(event)} ${eventDayPhrase(event.date)}${time}.${arrivePhrase(event.time, event.arriveMinutes)}\n\nReply to this email with yes, no or maybe so the coaches can plan.`,
+    body: `Hi everyone,\n\nWe haven't heard whether you can make ${eventPhrase(event)} ${eventDayPhrase(event.date)}${time}.${arrivePhrase(event.time, event.arriveMinutes)}\n\nOpen your schedule in the BenchTalk app and tap Yes, No or Maybe so the coaches can plan.`,
+  };
+}
+
+// The button under the words in a reminder email: the family's own link (see
+// rsvp-cta.ts). The app's copy of the reminder is the same words without it.
+export function rsvpEmailExtra(origin: string, event: ScheduleEvent, family: { email: string; onApp: boolean }) {
+  const href = rsvpCtaHref(origin, event, family);
+  const label = rsvpCtaLabel(family.onApp);
+  return {
+    text: `${label}: ${href}`,
+    html: `<p style="margin:20px 0"><a href="${escapeHtml(href)}" style="display:inline-block;background:${emailColors.primary};color:${emailColors.onPrimary};text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px">${escapeHtml(label)}</a></p>`,
   };
 }
 
 // A preview to the coach's own inbox, in the same shape the families get
-export async function sendReminderTest({ teamId, coach, subject, body }: { teamId: string; coach: User; subject: string; body: string }) {
+export async function sendReminderTest({
+  teamId,
+  coach,
+  origin,
+  event,
+  subject,
+  body,
+}: {
+  teamId: string;
+  coach: User;
+  origin: string;
+  event: ScheduleEvent;
+  subject: string;
+  body: string;
+}) {
   const [team] = await db.select({ name: teams.name, code: teams.code }).from(teams).where(eq(teams.id, teamId)).limit(1);
   const teamName = team?.name ?? "Team";
   const coachName = coach.name?.trim() || "Your coach";
+  const extra = rsvpEmailExtra(origin, event, { email: coach.email, onApp: true });
   return sendEmail({
     from: coachFromAddress(coach, { code: team?.code ?? "", name: teamName }).header,
     to: coach.email,
     subject: `[Test] ${subject}`,
-    ...coachMessageEmail(body, coachName, teamName),
+    ...coachMessageEmail(body, coachName, teamName, extra),
   });
 }
 
 export async function remindWaiting({
   teamId,
+  origin,
   event,
   coach,
   subject,
@@ -84,6 +115,8 @@ export async function remindWaiting({
   familyEmails,
 }: {
   teamId: string;
+  /** The app's address, for the links in the email and the push (no trailing slash) */
+  origin: string;
   event: ScheduleEvent;
   coach: User;
   subject: string;
@@ -104,7 +137,12 @@ export async function remindWaiting({
 
   const sendTo = async (family: WaitingFamily) => {
     const conversation = await getOrCreateFamilyConversation(teamId, family.email, family.userIds[0] ?? null, coach.id);
-    const message = await postMessage(conversation, coach, body, { notice: true, email, emailSubject: subject });
+    const message = await postMessage(conversation, coach, body, {
+      notice: true,
+      email,
+      emailSubject: subject,
+      emailExtra: email ? rsvpEmailExtra(origin, event, family) : null,
+    });
     if (!message) {
       counts.failed++;
       return;
@@ -122,7 +160,7 @@ export async function remindWaiting({
         await sendPush(userIds, "team", {
           title: `${teamName} · ${subject}`,
           body: preview(body, 180),
-          url: "/family/messages",
+          url: `/family#${eventAnchor(event)}`,
           tag: `remind-${event.key}`,
         });
       }
