@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-12-01",
+    title: "Files on tournaments",
+    summary: "Keep a tournament's rules, schedule and maps with the tournament, instead of in email.",
+    changes: [
+      { kind: "new", text: "Coaches: each tournament has a Files card to add photos or PDFs (such as the rules), open them and remove them. Deleting a tournament removes its files too." },
+    ],
+  },
+  {
+    date: "2026-12-01",
     title: "Answer reminders in the app",
     summary: "A reminder about a game or practice links straight to it, so the answer is one tap.",
     changes: [

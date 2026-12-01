@@ -2,9 +2,10 @@ import type { Route } from "./+types/team.tournaments.edit";
 import { Form, Link, data, redirect } from "react-router";
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess, teamIdFromCode } from "~/utils/team-access.server";
-import { deleteTournament, getTournament, tournamentGames, updateTournament } from "~/utils/tournaments.server";
+import { deleteTournament, deleteTournamentFile, getTournament, getTournamentFiles, tournamentGames, updateTournament } from "~/utils/tournaments.server";
 import { readTournamentForm, tournamentDates } from "~/utils/tournaments";
 import { TournamentFormFields } from "~/components/TournamentFormFields";
+import { TournamentFiles } from "~/components/TournamentFiles";
 import { formatGameDate, formatGameTime } from "~/utils/dates";
 import { Alert, Badge, Card, CardHeader, Page, PageHeader, buttonClass } from "~/components/ui";
 import { Plus, SoccerBall } from "@phosphor-icons/react";
@@ -23,7 +24,8 @@ async function load(request: Request, params: { teamCode: string; tournamentId: 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { tournament } = await load(request, params);
   const games = (await tournamentGames(tournament.id)).map((g) => ({ id: g.id, opponent: g.opponent, gameDate: g.gameDate, gameTime: g.gameTime, field: g.field, cancelled: g.status === "cancelled" }));
-  return data({ tournament, games });
+  const files = await getTournamentFiles(tournament.teamId, tournament.id);
+  return data({ tournament, games, files });
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -32,6 +34,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (formData.get("_action") === "delete") {
     await deleteTournament(tournament);
     return redirect(teamPath(params.teamCode, "games"));
+  }
+  // A file row's delete button (FileRow) posts here, not the details form
+  if (formData.get("_action") === "deleteFile") {
+    const removed = await deleteTournamentFile(tournament.teamId, tournament.id, String(formData.get("fileId") ?? ""));
+    return data({ error: removed ? null : "That file isn't on this tournament.", saved: false, note: null }, { status: removed ? 200 : 400 });
   }
   const parsed = readTournamentForm(formData);
   if ("error" in parsed) return data({ error: parsed.error, saved: false, note: null }, { status: 400 });
@@ -48,7 +55,7 @@ export function meta() {
 }
 
 export default function EditTournament({ loaderData, actionData, params }: Route.ComponentProps) {
-  const { tournament, games } = loaderData;
+  const { tournament, games, files } = loaderData;
   const base = teamPath(params.teamCode);
   return (
     <Page width="narrow">
@@ -101,6 +108,13 @@ export default function EditTournament({ loaderData, actionData, params }: Route
               ))}
             </ul>
           )}
+        </Card>
+      </section>
+
+      <section className="mb-8">
+        <CardHeader title="Files" count={files.length} className="mb-3" />
+        <Card className="p-4 sm:p-5">
+          <TournamentFiles teamId={tournament.teamId} tournamentId={tournament.id} files={files} />
         </Card>
       </section>
 

@@ -123,6 +123,24 @@ export const tournaments = sqliteTable('tournaments', {
   index('tournaments_team_dates_idx').on(t.teamId, t.endDate),
 ]);
 
+// Files staff attach to a tournament (rules, the schedule, a map). Uploaded
+// straight to UploadThing (route tournamentFile), which saves the row.
+export const tournamentFiles = sqliteTable('tournament_files', {
+  id: text('id').primaryKey().$defaultFn(() => newId()),
+  teamId: text('team_id').notNull().references(() => teams.id),
+  tournamentId: text('tournament_id').notNull().references(() => tournaments.id),
+  fileKey: text('file_key').notNull(),
+  url: text('url').notNull(),
+  name: text('name').notNull(),
+  size: integer('size').notNull().default(0),
+  type: text('type').notNull().default(''),
+  uploadedBy: text('uploaded_by').references(() => users.id),
+  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (t) => [
+  index('tournament_files_tournament_idx').on(t.tournamentId),
+  uniqueIndex('tournament_files_key_idx').on(t.fileKey),
+]);
+
 // Games table
 export const games = sqliteTable('games', {
   id: text('id').primaryKey().$defaultFn(() => newId()),
@@ -782,6 +800,7 @@ export type TemplateFormation = typeof templateFormations.$inferSelect;
 export type NewTemplateFormation = typeof templateFormations.$inferInsert;
 export type Game = typeof games.$inferSelect;
 export type Tournament = typeof tournaments.$inferSelect;
+export type TournamentFile = typeof tournamentFiles.$inferSelect;
 export type NewGame = typeof games.$inferInsert;
 export type Assignment = typeof assignments.$inferSelect;
 export type NewAssignment = typeof assignments.$inferInsert;

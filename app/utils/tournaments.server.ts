@@ -1,5 +1,6 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
-import { db, games, tournaments, type Tournament } from "~/db";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { UTApi } from "uploadthing/server";
+import { db, games, tournamentFiles, tournaments, type Tournament } from "~/db";
 import { isDuring, tournamentDates, type TournamentFields } from "~/utils/tournaments";
 
 // Tournaments group a team's games into one event. Rules and words in
@@ -37,12 +38,48 @@ export async function updateTournament(t: Tournament, values: TournamentFields) 
   return outside.length;
 }
 
-// Its games stay on the schedule, just not grouped
+// Its games stay on the schedule, just not grouped. Its files go with it: the
+// rows first (the foreign key needs them gone), then the stored files.
 export async function deleteTournament(t: Tournament) {
+  const files = await db.select({ fileKey: tournamentFiles.fileKey }).from(tournamentFiles).where(eq(tournamentFiles.tournamentId, t.id));
   await db.batch([
     db.update(games).set({ tournamentId: null }).where(eq(games.tournamentId, t.id)),
+    db.delete(tournamentFiles).where(eq(tournamentFiles.tournamentId, t.id)),
     db.delete(tournaments).where(eq(tournaments.id, t.id)),
   ]);
+  await removeStoredFiles(files.map((f) => f.fileKey));
+}
+
+// Files attached to a tournament (staff only, see route tournamentFile)
+export async function getTournamentFiles(teamId: string, tournamentId: string) {
+  return db
+    .select({ id: tournamentFiles.id, url: tournamentFiles.url, name: tournamentFiles.name, size: tournamentFiles.size, type: tournamentFiles.type, createdAt: tournamentFiles.createdAt })
+    .from(tournamentFiles)
+    .where(and(eq(tournamentFiles.teamId, teamId), eq(tournamentFiles.tournamentId, tournamentId)))
+    .orderBy(asc(tournamentFiles.createdAt));
+}
+
+// Returns false when the file isn't on this tournament
+export async function deleteTournamentFile(teamId: string, tournamentId: string, fileId: string) {
+  const [file] = await db
+    .select({ id: tournamentFiles.id, fileKey: tournamentFiles.fileKey })
+    .from(tournamentFiles)
+    .where(and(eq(tournamentFiles.id, fileId), eq(tournamentFiles.teamId, teamId), eq(tournamentFiles.tournamentId, tournamentId)))
+    .limit(1);
+  if (!file) return false;
+  await db.delete(tournamentFiles).where(eq(tournamentFiles.id, file.id));
+  await removeStoredFiles([file.fileKey]);
+  return true;
+}
+
+// The row is already gone, so a failed UploadThing delete leaves only a stray file
+async function removeStoredFiles(keys: string[]) {
+  if (keys.length === 0) return;
+  try {
+    await new UTApi().deleteFiles(keys);
+  } catch (error) {
+    console.error("UploadThing delete failed:", (error as Error).message);
+  }
 }
 
 // The tournament a game form picked, checked: the team's own, and on its days

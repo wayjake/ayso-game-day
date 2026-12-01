@@ -7,7 +7,7 @@ import { Alert, buttonClass, cx } from "~/components/ui";
 // Receipts and invoices kept with an expense, for the records. Staff only.
 // Files go straight to UploadThing (route expenseFile), which saves the row.
 
-type ExpenseFile = { id: string; url: string; name: string; size: number; type: string; createdAt: string };
+export type ExpenseFile = { id: string; url: string; name: string; size: number; type: string; createdAt: string };
 
 export function ExpenseFiles({ teamId, itemId, files, formKey }: { teamId: string; itemId: string; files: ExpenseFile[]; formKey: string }) {
   const input = useRef<HTMLInputElement>(null);
@@ -60,7 +60,8 @@ export function ExpenseFiles({ teamId, itemId, files, formKey }: { teamId: strin
   );
 }
 
-function FileRow({ file, formKey }: { file: ExpenseFile; formKey: string }) {
+// One file with a delete button. The page's action handles `deleteFile`.
+export function FileRow({ file, formKey }: { file: ExpenseFile; formKey: string }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [armed, setArmed] = useState(false);
   const pdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
