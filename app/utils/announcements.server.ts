@@ -31,14 +31,16 @@ import { coachFromAddress, escapeHtml, familyDeliveryAddress, sendEmail, textToH
 import { ASKS, MAX_BODY, MAX_SUBJECT, type Ask } from "./announcements";
 import { compareIds, isId, parseId } from "~/utils/ids";
 import { emailColors } from "~/utils/email-colors";
-import { teamWords, type TeamKind } from "~/utils/team-words";
+import { teamKindOf, teamWords, type TeamKind } from "~/utils/team-words";
 export { ASKS, MAX_BODY, MAX_SUBJECT, type Ask };
 
 function appOrigin(request: Request) {
   return process.env.APP_URL?.replace(/\/$/, "") || new URL(request.url).origin;
 }
 
-export function familyLabel(family: Pick<Family, "parentNames" | "kids" | "email">) {
+// "Rivera (Ava, Leo)" on a youth team; an adult team's player by their name
+export function familyLabel(family: Pick<Family, "parentNames" | "kids" | "email">, kind: TeamKind = "youth") {
+  if (kind === "adult") return family.kids.map((k) => k.name.trim()).filter(Boolean).join(", ") || family.email;
   const lastName = family.parentNames[0]?.trim().split(/\s+/).slice(-1)[0];
   const kids = family.kids.map((k) => k.name.split(" ")[0]).join(", ");
   return `${lastName || family.email} (${kids})`;
@@ -227,7 +229,7 @@ export async function sendAnnouncement({
         announcementId: announcement.id,
         teamId,
         familyEmail: family.email,
-        familyLabel: familyLabel(family),
+        familyLabel: familyLabel(family, teamKindOf(team?.kind)),
         sentToEmail: familyDeliveryAddress(family.email, coach.email),
         parentUserId: family.userIds[0] ?? null,
         conversationId: conversation.id,

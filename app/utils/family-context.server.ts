@@ -5,6 +5,7 @@ import { usersWithPush } from "~/utils/messages.server";
 import { familyAnnouncements, familyLabel, familyNotesView } from "~/utils/announcements.server";
 import { getEvents, getRsvps } from "~/utils/schedule.server";
 import type { RsvpStatus } from "~/utils/schedule";
+import { teamKindById } from "~/utils/team-access.server";
 
 // Everything a coach wants beside a family's thread: who they are, how a
 // message reaches them, their kids' RSVPs for what's coming up, how they
@@ -76,7 +77,7 @@ export async function getFamilyContext(teamId: string, family: Family, notesEmai
 
   return {
     email: family.email,
-    label: familyLabel(family),
+    label: familyLabel(family, await teamKindById(teamId)),
     parentNames: family.parentNames,
     kids: family.kids,
     status: family.status,
@@ -95,10 +96,11 @@ export async function getTeamChatContext(teamId: string) {
   // Counted by household: one parent on the app is enough for the team chat
   // to reach the family
   const { households, onApp, notOnApp } = householdsOnApp(await listFamilies(null, teamId));
+  const kind = await teamKindById(teamId);
   return {
     total: households.length,
     joined: onApp.length,
-    notJoined: notOnApp.map((h) => ({ email: h[0].email, label: familyLabel(h[0]), status: householdStatus(h) })),
+    notJoined: notOnApp.map((h) => ({ email: h[0].email, label: familyLabel(h[0], kind), status: householdStatus(h) })),
   };
 }
 

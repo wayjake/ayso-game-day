@@ -8,6 +8,8 @@ import { pickerOptions } from "~/utils/groups.server";
 import { createChannel } from "~/utils/channels.server";
 import { usesMembers, type ChannelAudience } from "~/utils/channels";
 import { ChannelFields } from "~/components/ChannelPanel";
+import { useTeamKind } from "~/hooks/useTeamWords";
+import { teamWords } from "~/utils/team-words";
 import { PeopleChecklist } from "~/components/PeoplePicker";
 import { Button, Card, hintClass } from "~/components/ui";
 import { navMotion } from "~/utils/nav-motion";
@@ -45,6 +47,8 @@ export function meta({}: Route.MetaArgs) {
 
 export default function NewChannel({ loaderData, actionData, params }: Route.ComponentProps) {
   const [audience, setAudience] = useState<ChannelAudience>("everyone");
+  const kind = useTeamKind();
+  const w = teamWords(kind);
   const [selected, setSelected] = useState<string[]>([]);
   const navigation = useNavigation();
   const busy = navigation.state !== "idle" && navigation.formMethod === "POST";
@@ -71,11 +75,11 @@ export default function NewChannel({ loaderData, actionData, params }: Route.Com
 
       <Form method="post">
         <Card className="p-5">
-          <ChannelFields audience={audience} onAudience={setAudience} />
+          <ChannelFields audience={audience} onAudience={setAudience} kind={kind} />
           {usesMembers(audience) && (
             <div className="mt-4">
               <p className="mb-1.5 text-sm font-medium text-ink">
-                {audience === "families" ? "Which families" : "Who's in it"}
+                {audience === "families" ? `Which ${w.families}` : "Who's in it"}
                 <span className="font-normal text-muted"> · {keys.length} picked</span>
               </p>
               {keys.map((k) => (
@@ -89,7 +93,7 @@ export default function NewChannel({ loaderData, actionData, params }: Route.Com
               />
               <p className={hintClass}>
                 {audience === "private" ? "You're in it too. " : ""}
-                You can add or remove people later. Families not on the app yet see it once they join.
+                You can add or remove people later. {w.Families} not on the app yet see it once they join.
               </p>
             </div>
           )}

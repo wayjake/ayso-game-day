@@ -24,14 +24,14 @@ const ALLOWED: Record<string, number> = {
   "components/AccountMenu.tsx": 2,
   "components/AccountSettings.tsx": 2,
   "components/ArriveSelect.tsx": 2,
-  "components/ChannelPanel.tsx": 5,
+  "components/ChannelPanel.tsx": 1,
   "components/ConversationList.tsx": 2,
   "components/EmailToggle.tsx": 2,
-  "components/EventJobs.tsx": 20,
+  "components/EventJobs.tsx": 19,
   "components/EventNoticeCard.tsx": 1,
-  "components/FamilyContext.tsx": 41,
+  "components/FamilyContext.tsx": 35,
   "components/FamilyMembers.tsx": 12,
-  "components/FamilyNotes.tsx": 11,
+  "components/FamilyNotes.tsx": 10,
   "components/FamilyTodo.tsx": 8,
   "components/GameFormFields.tsx": 18,
   "components/GroupPanel.tsx": 1,
@@ -43,7 +43,7 @@ const ALLOWED: Record<string, number> = {
   "components/NotifyChangeBox.tsx": 4,
   "components/NotifyPrompt.tsx": 3,
   "components/PayOptions.tsx": 2,
-  "components/PeoplePicker.tsx": 11,
+  "components/PeoplePicker.tsx": 8,
   "components/PracticeFormFields.tsx": 2,
   "components/PushToggle.tsx": 2,
   "components/RsvpButtons.tsx": 1,
@@ -60,7 +60,9 @@ const ALLOWED: Record<string, number> = {
 test("shared components don't add new hard-coded family wording", () => {
   const over = sourceFiles(join(APP, "components")).flatMap((path) => {
     const name = relative(APP, path);
-    const count = (readFileSync(path, "utf8").match(/famil/gi) ?? []).length;
+    // A team word looked up by name (`w.family`, `words.Families`) is the fix, not the problem
+    const source = readFileSync(path, "utf8").replace(/\.(?:family|families|Family|Families)\b/g, "");
+    const count = (source.match(/famil/gi) ?? []).length;
     return count > (ALLOWED[name] ?? 0) ? [`${name}: ${count} (allowed ${ALLOWED[name] ?? 0})`] : [];
   });
   assert.deepEqual(over, [], "Take the word from teamWords(kind) in utils/team-words.ts instead of writing \"family\"");

@@ -8,6 +8,7 @@ import { pickerOptions, startConversation } from "~/utils/groups.server";
 import { archivedChannels } from "~/utils/channels.server";
 import { NewMessageForm } from "~/components/PeoplePicker";
 import { familyLabel } from "~/utils/announcements.server";
+import { teamKindOf, teamWords } from "~/utils/team-words";
 import { assignUnmatched, dismissUnmatched, listUnmatched } from "~/utils/inbound-email.server";
 import { formatMessageTime } from "~/utils/dates";
 import { stripQuotedReply } from "~/utils/email-reply";
@@ -24,10 +25,11 @@ import { teamPath } from "~/utils/team-path";
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   const teamId = (await teamIdFromCode(params.teamCode));
-  await requireTeamAccess(teamId, user.id);
+  const { team } = await requireTeamAccess(teamId, user.id);
+  const teamKind = teamKindOf(team.kind);
 
   // Every family with an email, for sorting stray emails into
-  const families = (await listFamilies(request, teamId)).map((f) => ({ email: f.email, label: familyLabel(f) }));
+  const families = (await listFamilies(request, teamId)).map((f) => ({ email: f.email, label: familyLabel(f, teamKind) }));
   // New message: other staff and every family, on the app or not
   const people = await pickerOptions(teamId, user.id);
 
@@ -39,7 +41,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const archived = await archivedChannels(teamId, user.id);
 
-  return data({ teamId, families, people, unmatched, archived });
+  return data({ teamId, teamKind, families, people, unmatched, archived });
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -74,7 +76,9 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function MessagesIndex({ loaderData, actionData, params: routeParams }: Route.ComponentProps) {
-  const { teamId, families, people, unmatched, archived } = loaderData;
+  const { teamId, teamKind, families, people, unmatched, archived } = loaderData;
+  const w = teamWords(teamKind);
+  const adult = teamKind === "adult";
   const base = teamPath(routeParams.teamCode);
   const navigation = useNavigation();
   const [params] = useSearchParams();
@@ -93,7 +97,7 @@ export default function MessagesIndex({ loaderData, actionData, params: routePar
           <ChatsCircle size={26} weight="fill" />
         </span>
         <h2 className="mt-3 font-display text-2xl font-bold">Pick a conversation</h2>
-        <p className="mt-1 text-sm text-muted">Choose one on the left, or start a new one below: one family, several for a group chat, or a channel.</p>
+        <p className="mt-1 text-sm text-muted">Choose one on the left, or start a new one below: one {w.family}, several for a group chat, or a channel.</p>
       </div>
 
       {actionData && "error" in actionData && <p className="mt-6 text-sm text-danger">{actionData.error}</p>}
@@ -102,8 +106,8 @@ export default function MessagesIndex({ loaderData, actionData, params: routePar
         <Card className="mt-6 p-5 lg:mt-0 lg:mb-6">
           <CardHeader title={`Emails to sort · ${unmatched.length}`} className="mb-1" />
           <p className="mb-4 text-sm text-muted">
-            These came in by email but don't clearly belong to a family, usually because they were sent from a different address. Choose
-            the family and they'll move into that family's thread.
+            These came in by email but don't clearly belong to a {w.family}, usually because they were sent from a different address. Choose
+            the {w.family} and they'll move into that {w.family}'s thread.
           </p>
           <ul className="space-y-3">
             {unmatched.map((u) => (
@@ -125,9 +129,9 @@ export default function MessagesIndex({ loaderData, actionData, params: routePar
                   <Form method="post" className="flex flex-1 gap-2">
                     <input type="hidden" name="_action" value="assign" />
                     <input type="hidden" name="inboundId" value={u.id} />
-                    <label htmlFor={`assign-${u.id}`} className="sr-only">Family</label>
+                    <label htmlFor={`assign-${u.id}`} className="sr-only">{w.Family}</label>
                     <select id={`assign-${u.id}`} name="familyEmail" required className={inputClass} defaultValue="">
-                      <option value="" disabled>Which family?</option>
+                      <option value="" disabled>Which {w.family}?</option>
                       {families.map((f) => (
                         <option key={f.email} value={f.email}>{f.label}</option>
                       ))}
@@ -152,15 +156,22 @@ export default function MessagesIndex({ loaderData, actionData, params: routePar
           <EmptyState
             className="py-6"
             icon={<AddressBook size={24} />}
-            title="No family emails yet"
-            action={<Link to={`${base}/contacts`} className={buttonClass()}>Add contacts</Link>}
+            title={`No ${w.family} emails yet`}
+            action={
+              adult ? (
+                <Link to={`${base}/roster`} className={buttonClass()}>Go to the roster</Link>
+              ) : (
+                <Link to={`${base}/contacts`} className={buttonClass()}>Add contacts</Link>
+              )
+            }
           >
-            Add a parent's email to a player's contacts to message them.
+            {adult ? "Add each player's email on the roster to message them." : "Add a parent's email to a player's contacts to message them."}
           </EmptyState>
         ) : (
           <>
             <p className="mb-3 text-sm text-muted">
-              Pick one family for a private thread, or several people for a group chat. Families not on the app get private messages by email.
+              Pick one {w.family} for a private thread, or several people for a group chat. {w.Families} not on the app get private messages by
+              email.
             </p>
             <NewMessageForm
               ref={pickerRef}
@@ -175,7 +186,7 @@ export default function MessagesIndex({ loaderData, actionData, params: routePar
       <Card className="mt-6 p-5">
         <CardHeader title="Channels" className="mb-1" />
         <p className="mb-3 text-sm text-muted">
-          A lasting place for one topic, like tournament travel or snacks: for everyone, staff only, some families, or private. Staff make and
+          A lasting place for one topic, like tournament travel or snacks: for everyone, staff only, some {w.families}, or private. Staff make and
           manage them; group chats are for quick, one-off conversations.
         </p>
         <Link to={`${base}/messages/channels/new`} className={buttonClass({ variant: "secondary" })}>
