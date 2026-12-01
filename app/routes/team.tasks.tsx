@@ -1,7 +1,7 @@
 import { useTeamWords } from "~/hooks/useTeamWords";
 import { teamWords } from "~/utils/team-words";
 import type { Route } from "./+types/team.tasks";
-import { Link, data, redirect, useFetcher } from "react-router";
+import { Link, data, redirect, useFetcher, useSearchParams } from "react-router";
 import { db } from "~/db";
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess, teamIdFromCode } from "~/utils/team-access.server";
@@ -11,7 +11,9 @@ import { listFamilies } from "~/utils/parent-invites.server";
 import { getOrCreateFamilyConversation } from "~/utils/messages.server";
 import { todayISO } from "~/utils/dates";
 import { taskState } from "~/utils/tasks";
-import { Badge, Card, EmptyState, Page, PageHeader, buttonClass, cx } from "~/components/ui";
+import { Alert, Badge, Card, EmptyState, Page, PageHeader, buttonClass, cx } from "~/components/ui";
+import { BellRinging } from "@phosphor-icons/react";
+import { navMotion } from "~/utils/nav-motion";
 import { StatusMark, TaskMeta, statusText } from "~/components/tasks";
 import { ChatCircleText, CheckSquareOffset, Plus } from "@phosphor-icons/react";
 import { parseId } from "~/utils/ids";
@@ -65,10 +67,19 @@ export default function Tasks({ loaderData }: Route.ComponentProps) {
   const { teamCode, today, tasks, families, playerCount } = loaderData;
   const base = teamPath(teamCode);
   const w = useTeamWords();
+  const [searchParams] = useSearchParams();
+  const reminded = searchParams.get("reminded");
+  const failed = Number(searchParams.get("failed") ?? 0);
   const newTask = (
     <Link to={`${base}/tasks/new`} className={buttonClass()}>
       <Plus size={18} weight="bold" />
       New task
+    </Link>
+  );
+  const remind = (
+    <Link to={`${base}/tasks/remind`} {...navMotion("push")} className={buttonClass({ variant: "secondary" })}>
+      <BellRinging size={18} />
+      Remind
     </Link>
   );
 
@@ -77,8 +88,22 @@ export default function Tasks({ loaderData }: Route.ComponentProps) {
       <PageHeader
         title="Tasks"
         description={`Fees, forms and anything else ${w.families} need to do, and who has done it.`}
-        actions={tasks.length > 0 && newTask}
+        actions={
+          tasks.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {remind}
+              {newTask}
+            </div>
+          )
+        }
       />
+
+      {reminded !== null && (
+        <Alert tone={failed > 0 ? "warning" : "success"} className="mb-6">
+          {Number(reminded) === 0 ? "Nobody was messaged." : `Messaged ${reminded} ${reminded === "1" ? w.family : w.families}.`}
+          {failed > 0 && ` ${failed} ${failed === 1 ? "email" : "emails"} didn't send. Check the Messages tab.`}
+        </Alert>
+      )}
 
       {tasks.length === 0 ? (
         <Card>

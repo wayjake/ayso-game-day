@@ -1,0 +1,1 @@
+ALTER TABLE `messages` ADD `task_notice` text;

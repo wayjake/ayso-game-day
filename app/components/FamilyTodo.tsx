@@ -88,7 +88,7 @@ function TodoRow({ item, today, showTeam }: { item: FamilyTodoItem; today: strin
   const canUndo = state !== "open" && !item.confirmed;
 
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    <li id={`task-${item.taskId}`} className="flex scroll-mt-24 items-start gap-3 px-4 py-3">
       <span className="mt-0.5 shrink-0">
         {state === "done" ? (
           <CheckCircle size={22} weight="fill" className="text-success" />

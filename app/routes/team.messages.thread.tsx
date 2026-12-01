@@ -361,6 +361,7 @@ export default function CoachThread({ loaderData, params }: Route.ComponentProps
           acks={acks}
           ackHref={(announcementId) => teamPath(params.teamCode, `announcements/${announcementId}`)}
           eventHref={(n) => teamPath(params.teamCode, `rsvps/${n.eventType}/${n.eventId}`)}
+          taskHref={(id) => teamPath(params.teamCode, `tasks/${id}`)}
           composerExtra={
             delivery.email ? (
               <EmailToggle email={delivery.email} pushReady={delivery.pushReady} conversationId={conversationId} />

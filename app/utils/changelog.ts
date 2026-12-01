@@ -13,6 +13,16 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-12-01",
+    title: "Remind families about open tasks",
+    summary: "Round up what each family still has to do and message them, with the list right in the thread.",
+    changes: [
+      { kind: "new", text: "Coaches: Remind on the Tasks page messages each family who has a task still open. Edit the words, pick the app, email or both, and send a test to yourself first." },
+      { kind: "new", text: "Families get a card in their thread with the coach that lists what's still open. Tap a task on the card to open it on your To do list." },
+      { kind: "improved", text: "The reminder email lists each open task with a link to your To do list. The link works without signing in." },
+    ],
+  },
+  {
+    date: "2026-12-01",
     title: "Remind the families who haven't answered",
     summary: "Nudge the people still waiting on a game or practice, by notification, email or both.",
     changes: [
