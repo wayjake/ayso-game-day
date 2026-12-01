@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.jobs";
 import { Link, data } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -58,17 +59,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "Jobs by family - BenchTalk" }];
+  return [{ title: "Jobs - BenchTalk" }];
 }
 
 export default function JobsByFamily({ loaderData, params }: Route.ComponentProps) {
   const { people, anyJobs } = loaderData;
+  const w = useTeamWords();
   return (
     <Page width="narrow">
       <PageHeader
         back={{ to: teamPath(params.teamCode, "games"), label: "Schedule" }}
-        title="Jobs by family"
-        description="What each family has done and signed up for this season. Only staff see this page."
+        title={`Jobs by ${w.family}`}
+        description={`What each ${w.family} has done and signed up for this season. Only staff see this page.`}
       />
       {!anyJobs ? (
         <Card>

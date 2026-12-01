@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.practices-new";
 import { useState } from "react";
 import { Form, Link, data, redirect, useNavigation } from "react-router";
@@ -84,6 +85,7 @@ const choiceClass =
 export default function NewPractice({ loaderData, actionData }: Route.ComponentProps) {
   const { team } = loaderData;
   const scheduleUrl = `${teamPath(team)}/games`;
+  const w = useTeamWords();
   const [repeat, setRepeat] = useState<"once" | "weekly">("weekly");
   const navigation = useNavigation();
   const saving = navigation.state === "submitting";
@@ -94,7 +96,7 @@ export default function NewPractice({ loaderData, actionData }: Route.ComponentP
       <PageHeader
         back={{ to: scheduleUrl, label: "Schedule" }}
         title="Add practice"
-        description="Families get a notification and can RSVP right away."
+        description={`${w.Families} get a notification and can RSVP right away.`}
       />
 
       {actionData?.error && <Alert className="mb-6">{actionData.error}</Alert>}

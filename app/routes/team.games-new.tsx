@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.games-new";
 import { Form, Link, data, redirect } from "react-router";
 import { getUser } from "~/utils/auth.server";
@@ -102,6 +103,7 @@ export default function NewGame({ loaderData, actionData }: Route.ComponentProps
   const { team, tournaments, picked } = loaderData;
   const error = actionData?.error;
   const gamesUrl = `${teamPath(team)}/games`;
+  const w = useTeamWords();
 
   return (
     <Page width="narrow">
@@ -142,7 +144,7 @@ export default function NewGame({ loaderData, actionData }: Route.ComponentProps
         </h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm marker:text-primary/60">
           <li>Schedule games as soon as you get the season calendar.</li>
-          <li>Add the field so parents know where to go.</li>
+          <li>Add the field so {w.parents} know where to go.</li>
           <li>Use notes for anything unusual, like tournaments or makeup games.</li>
           <li>You can plan lineups and rotations after scheduling the game.</li>
         </ul>

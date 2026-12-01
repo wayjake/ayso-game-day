@@ -1,3 +1,4 @@
+import { useTeamWords } from "~/hooks/useTeamWords";
 import { withinCutoff } from "~/utils/guests";
 import type { Route } from "./+types/team.games";
 import { Link, data } from "react-router";
@@ -126,6 +127,7 @@ type UpcomingItem =
 
 export default function TeamGames({ loaderData }: Route.ComponentProps) {
   const { team, games, practices, counts, today, expenses, jobs, tournaments } = loaderData;
+  const w = useTeamWords();
   const tournamentName = new Map(tournaments.map((t) => [t.id, t.name]));
   const base = `${teamPath(team)}`;
 
@@ -171,7 +173,7 @@ export default function TeamGames({ loaderData }: Route.ComponentProps) {
         title="Schedule"
         description={
           <>
-            Your {team.format} games and practices. Families RSVP to each one from their phones.{" "}
+            Your {team.format} games and practices. {w.Families} RSVP to each one from their phones.{" "}
             <Link to="/dashboard/account#calendar" className="font-medium text-primary hover:underline">
               Add to your calendar
             </Link>
@@ -181,7 +183,7 @@ export default function TeamGames({ loaderData }: Route.ComponentProps) {
           <>
             <Link to={`${base}/jobs`} className={buttonClass({ variant: "ghost" })}>
               <HandHeart size={18} />
-              Jobs by family
+              Jobs by {w.family}
             </Link>
             <Link to={`${base}/tournaments/new`} className={buttonClass({ variant: "secondary" })}>
               <Trophy size={18} weight="bold" />
