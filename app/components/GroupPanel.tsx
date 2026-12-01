@@ -135,7 +135,7 @@ export function GroupPanel({ group, meId, className }: { group: GroupInfo; meId:
           ))}
         </ul>
         {group.members.some((m) => m.pending) && (
-          <p className="mt-1 text-xs text-muted">Families not on the app yet see this group, history included, once they join.</p>
+          <p className="mt-1 text-xs text-muted">Anyone not on the app yet sees this group, history included, once they join.</p>
         )}
       </div>
 

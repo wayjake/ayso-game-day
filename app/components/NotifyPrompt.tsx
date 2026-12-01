@@ -72,7 +72,7 @@ export function NotifyPrompt({ push, audience = "family" }: { push: PushState; a
             <li className="flex gap-3">
               <ChatsCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-primary" aria-hidden />
               {audience === "coach"
-                ? "Messages and email replies from families"
+                ? "Messages and email replies from families and players"
                 : "New messages from the coaches and the team"}
             </li>
             <li className="flex gap-3">

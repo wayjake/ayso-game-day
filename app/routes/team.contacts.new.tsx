@@ -136,7 +136,7 @@ export default function NewContact({ loaderData, actionData }: Route.ComponentPr
       <PageHeader
         back={{ to: `${teamPath(team)}/contacts`, label: "Contacts" }}
         title="Add contact"
-        description="Add a contact for a player's family or the whole team."
+        description={teamKindOf(team.kind) === "adult" ? "Add an emergency contact for a player, or a contact for the whole team." : "Add a contact for a player's family or the whole team."}
       />
 
       {/* Error message */}

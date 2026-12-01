@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { GameDatePicker } from "~/components/GameDateTimePickers";
 import { hintClass, labelClass } from "~/components/ui";
+import { useTeamKind } from "~/hooks/useTeamWords";
 
 // "Guest player" on the add and edit player forms: a player who's with the
 // team only until a last day (guests.ts). Posts `guest` ("1" when ticked) and
 // `guestUntil`; read them back with readGuestFields.
 export function GuestFields({ defaultGuestUntil, suggested }: { defaultGuestUntil: string | null; suggested: string }) {
   const [guest, setGuest] = useState(Boolean(defaultGuestUntil));
+  const adult = useTeamKind() === "adult";
 
   return (
     <div className="rounded-xl bg-surface-2 p-4">
@@ -15,8 +17,9 @@ export function GuestFields({ defaultGuestUntil, suggested }: { defaultGuestUnti
         <span className="text-sm">
           <span className="block font-semibold">Guest player</span>
           <span className="block text-muted">
-            With the team for a short time. Their family gets every message and announcement, sees the schedule only up to the last day, and
-            loses the team after it.
+            {adult
+              ? "With the team for a short time. They get every message and announcement, see the schedule only up to the last day, and lose the team after it."
+              : "With the team for a short time. Their family gets every message and announcement, sees the schedule only up to the last day, and loses the team after it."}
           </span>
         </span>
       </label>

@@ -1,4 +1,5 @@
 import { teamKindById } from "~/utils/team-access.server";
+import { grantsAccess, linkingContact } from "~/utils/access-filters.server";
 import { teamWords } from "~/utils/team-words";
 import crypto from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
@@ -178,9 +179,12 @@ async function matchFamily(teamId: string, note: string | null, payerName: strin
     if (found.size === 1) return { familyKey: [...found][0]!, matchedBy: "invoice" as const };
   }
 
-  // Past guests included: their money is still on the books
+  // Past guests included: their money is still on the books. `counts` is
+  // whether the account still grants access for the team's kind (a parent
+  // left from a youth season doesn't on an adult team): a ref code is explicit
+  // and still matches, a name doesn't.
   const parents = await db
-    .select({ userId: guardians.userId, playerId: guardians.playerId, name: users.name })
+    .select({ userId: guardians.userId, playerId: guardians.playerId, name: users.name, counts: sql<number>`${grantsAccess()}` })
     .from(guardians)
     .innerJoin(users, eq(users.id, guardians.userId))
     .where(eq(guardians.teamId, teamId));
@@ -218,9 +222,10 @@ async function matchFamily(teamId: string, note: string | null, payerName: strin
     const named = await db
       .select({ playerId: contacts.playerId, name: contacts.name })
       .from(contacts)
-      .where(and(eq(contacts.teamId, teamId), or(isNull(contacts.relationship), ne(contacts.relationship, "emergency"))));
+      // On an adult team only the player's own contact: a parent left from a youth season isn't family here
+      .where(and(eq(contacts.teamId, teamId), or(isNull(contacts.relationship), ne(contacts.relationship, "emergency")), linkingContact()));
     const found = new Set<string>();
-    for (const person of [...named, ...parents]) {
+    for (const person of [...named, ...parents.filter((p) => Boolean(p.counts))]) {
       if (!person.name || nameKey(person.name) !== key) continue;
       const f = familyOfPlayer(person.playerId);
       if (f) found.add(f.key);
