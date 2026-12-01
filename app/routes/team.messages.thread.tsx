@@ -98,7 +98,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       : [];
     const kidNames = w.kind === "adult" ? "Player" : (kids.length ? kids : label?.kids ?? []).join(" & ") || "Family";
     delivery = await familyDelivery(conversation);
-    title = parent?.name || label?.names[0] || label?.kids[0] || parent?.email || familyEmail || w.Family;
+    title = parent?.name || label?.names[0] || (w.kind === "adult" ? label?.kids[0] : undefined) || parent?.email || familyEmail || w.Family;
     // One-to-one: no other staff member, the team owner included, can read it
     subtitle = `${kidNames} · ${kids.length ? `private: only you and this ${w.family}` : "by email, not on the app yet · only you see this"}`;
   }

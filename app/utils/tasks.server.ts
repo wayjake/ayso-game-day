@@ -1,3 +1,4 @@
+import { teamKindById } from "~/utils/team-access.server";
 import { linkingContact } from "~/utils/access-filters.server";
 import crypto from "node:crypto";
 import { currentPlayer } from "~/utils/guests.server";
@@ -370,7 +371,9 @@ export async function taskDraftFor(request: Request, teamId: string, email: stri
   const families = await listFamilies(null, teamId);
   const family = families.find((f) => f.email === email.trim().toLowerCase());
   const parentFirst = family?.parentNames[0]?.trim().split(/\s+/)[0];
-  const kidNames = kids.map((k) => k.name.split(" ")[0]);
+  // An adult player is the one reading it, so the heading doesn't name them back
+  const adult = (await teamKindById(teamId)) === "adult";
+  const kidNames = adult ? [] : kids.map((k) => k.name.split(" ")[0]);
   const today = todayISO();
   const [team] = onApp ? [] : await db.select({ id: teams.id, code: teams.code }).from(teams).where(eq(teams.id, teamId)).limit(1);
   const link = team ? `${appOrigin(request)}/todo/${familyTaskToken(team, email)}` : `${appOrigin(request)}/family`;

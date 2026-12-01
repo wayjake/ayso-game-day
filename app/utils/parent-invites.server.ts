@@ -204,8 +204,8 @@ async function alertFamilyJoined(teamId: string, userId: string, kids: { id: str
       "familiesJoined",
       {
         title: `${who} joined ${team.name}`,
-        body: [`Linked to ${kidNames}.`, progress].filter(Boolean).join(" "),
-        emailText: [`${who} joined ${team.name} on BenchTalk and is linked to ${kidNames}.`, progress, `See who's still to join on the team's ${w.Families} page.`].filter(Boolean).join("\n\n"),
+        body: [w.kind === "adult" ? "" : `Linked to ${kidNames}.`, progress].filter(Boolean).join(" "),
+        emailText: [w.kind === "adult" ? `${who} joined ${team.name} on BenchTalk.` : `${who} joined ${team.name} on BenchTalk and is linked to ${kidNames}.`, progress, `See who's still to join on the team's ${w.Families} page.`].filter(Boolean).join("\n\n"),
         url: teamPath(team.code, "families"),
         tag: `family-joined-${teamId}`,
         emailKey: `joined-${teamId}-${userId}`,

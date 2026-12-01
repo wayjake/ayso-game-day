@@ -1,3 +1,4 @@
+import { teamWords } from "~/utils/team-words";
 import { useTeamWords } from "~/hooks/useTeamWords";
 import type { Route } from "./+types/team.settings";
 import { Form, Link, data, useNavigation } from "react-router";
@@ -168,7 +169,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const member = (await getTeamStaff(teamId)).find((s) => s.userId === userId);
     if (!userId || !member || member.isOwner) return data({ intent, error: "That person isn't on the team staff" }, { status: 400 });
     await removeFromStaff(teamId, userId);
-    return data({ intent, success: `${member.name || member.email} was removed from the staff. If they're a parent on the team, they still have the family app.` });
+    return data({ intent, success: `${member.name || member.email} was removed from the staff. If they're a ${teamWords(team.kind).parent} on the team, they still have the ${team.kind === "adult" ? "app" : "family app"}.` });
   }
 
   return data({ intent, error: "Unknown action" }, { status: 400 });
@@ -284,7 +285,7 @@ export default function TeamSettings({ loaderData, actionData }: Route.Component
         <CardHeader title="Team staff" count={staff.length} />
         <p className="mt-0.5 text-sm text-muted">
           Coaches, assistant coaches, and team managers can all plan lineups, manage the roster, edit games, and message {w.families}.
-          Families see each person's role next to their messages.
+          {w.Families} see each person's role next to their messages.
         </p>
 
         <ul className="mt-3 divide-y divide-line">

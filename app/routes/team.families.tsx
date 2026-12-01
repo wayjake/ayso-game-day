@@ -99,10 +99,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!staffRole) {
       if (userId === team.coachId) return data({ error: "You own this team, so you're always on the staff" }, { status: 400 });
       await removeFromStaff(teamId, userId);
-      return data({ roleChanged: `${who} is a parent only now, without coach access.` });
+      return data({ roleChanged: `${who} is a ${teamWords(team.kind).parent} only now, without coach access.` });
     }
     await setStaffRole(teamId, userId, staffRole, user.id);
-    return data({ roleChanged: `${who} is now ${staffRoleLabel(staffRole).toLowerCase()}. They'll find the coach view from the family app.` });
+    return data({ roleChanged: `${who} is now ${staffRoleLabel(staffRole).toLowerCase()}. They'll find the coach view from the ${team.kind === "adult" ? "app" : "family app"}.` });
   }
 
   const notes = await handleNoteAction(formData, teamId, user.id);
@@ -325,6 +325,7 @@ type FamilyRow = Route.ComponentProps["loaderData"]["families"][number];
 
 // One parent or guardian in a household row: their status, role and invite
 function ParentLine({ f, isOwner, busy, panelHref }: { f: FamilyRow; isOwner: boolean; busy: boolean; panelHref: string }) {
+  const w = useTeamWords();
   return (
     <li className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
@@ -362,7 +363,7 @@ function ParentLine({ f, isOwner, busy, panelHref }: { f: FamilyRow; isOwner: bo
               aria-label={`Team role for ${f.parentNames[0] ?? f.email}`}
               className={cx(inputClass, "w-auto py-1.5 pr-8")}
             >
-              {!f.account.isOwner && <option value="parent">Parent</option>}
+              {!f.account.isOwner && <option value="parent">{w.kind === "adult" ? "Player" : "Parent"}</option>}
               {STAFF_ROLES.map((r) => (
                 <option key={r} value={r}>{staffRoleLabel(r)}</option>
               ))}
