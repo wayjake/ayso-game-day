@@ -13,6 +13,17 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-12-02",
+    title: "Messages that don't get lost",
+    summary: "A message stays on screen while it sends, and if it can't go you can retry it or edit it.",
+    changes: [
+      { kind: "improved", text: "Everyone: a message stays in the thread while it sends and doesn't blink when it's saved." },
+      { kind: "new", text: "Everyone: if a message can't be sent because there's no connection, it stays in the thread with Retry and Edit. Edit puts the text back in the box, with Send by email ticked again if it was on." },
+      { kind: "new", text: "Coaches: if a message's email doesn't go out, the message says so and has a Retry email button. Retrying only sends the email, so the message isn't posted twice." },
+      { kind: "fixed", text: "Everyone: a message that couldn't be sent is still there after a reload, so you don't lose what you typed." },
+    ],
+  },
+  {
+    date: "2026-12-02",
     title: "Faster first load",
     summary: "The first page you open after the app has been quiet for a while loads sooner.",
     changes: [
