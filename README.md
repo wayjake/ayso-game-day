@@ -59,7 +59,7 @@ AYSO Game Day helps soccer coaches streamline their team management with:
 1. Clone the repository:
 ```bash
 git clone <repository-url>
-cd ayso-game-day
+cd benchtalk
 ```
 
 2. Install dependencies:
@@ -136,7 +136,7 @@ Make sure to deploy the output of `npm run build`
 ## Project Structure
 
 ```
-ayso-game-day/
+benchtalk/
 ├── app/
 │   ├── components/          # Reusable UI components
 │   ├── db/                 # Database schema and utilities
