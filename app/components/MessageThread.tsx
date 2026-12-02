@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useFetcher, useFetchers, useLocation, useRevalidator, useSubmit } from "react-router";
-import { ArrowBendUpLeft, ArrowLeft, CaretDown, ChatCircle, Check, CheckCircle, Checks, EnvelopeSimple, PaperPlaneRight, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, ArrowClockwise, ArrowLeft, CaretDown, ChatCircle, Check, CheckCircle, Checks, EnvelopeSimple, PaperPlaneRight, PencilSimple, Trash } from "@phosphor-icons/react";
 import { formatMessageDateTime, formatMessageTime, formatReadTime, parseDbTimestamp, APP_TIME_ZONE } from "~/utils/dates";
 import { readersOf, type MessageReader, type ReadReceipts } from "~/utils/read-receipts";
 import { REACTIONS } from "~/utils/reactions";
@@ -14,6 +14,8 @@ import type { TaskNotice } from "~/utils/task-notice";
 import type { EventNotice } from "~/utils/event-notice";
 import type { StaffRole } from "~/utils/team-roles";
 import { typingLabel, useConversationRealtime, type RealtimeConfig, type Typist, type TypingWhere } from "~/hooks/useConversationRealtime";
+import { useOutbox } from "~/components/Outbox";
+import { failureText, outgoingFor, type OutboxItem } from "~/utils/outbox";
 
 // Chat thread shared by the coach dashboard and the family app. The route's
 // action handles `_action=send` (a `body`, and `replyTo` for a thread reply)
@@ -45,6 +47,10 @@ export type ThreadMessageView = {
   createdAt: string;
   viaEmail?: boolean;
   emailedTo?: string | null;
+  /** Coach only: the email didn't go out, and why. Retry sends it again. */
+  emailError?: string | null;
+  /** The browser's id for the send, once it's saved (the outbox matches on it) */
+  clientId?: string | null;
   fullEmail?: string | null;
   announcement?: { id: string; subject: string; ask: "none" | "ack" | "reply" } | null;
   eventNotice?: EventNotice | null;
@@ -55,13 +61,12 @@ export type ThreadMessageView = {
   deleted?: boolean;
 };
 
-type Shown = ThreadMessageView & { pending?: boolean };
+/** A message in the list. `pending`: not on the server yet (sending, or failed); `outbox` says which. */
+type Shown = ThreadMessageView & { pending?: boolean; outbox?: OutboxItem };
 
 const POLL_MS = 5000;
 const POLL_MS_LIVE = 30000; // Realtime connected: polling only catches anything missed
 const MAX_LENGTH = 2000;
-const MAIN_SEND = "send-main";
-const THREAD_SEND = "send-thread";
 
 function dayLabel(value: string) {
   return new Intl.DateTimeFormat("en-US", { timeZone: APP_TIME_ZONE, weekday: "long", month: "short", day: "numeric" }).format(
@@ -70,6 +75,7 @@ function dayLabel(value: string) {
 }
 
 export function MessageThread({
+  conversationId,
   messages,
   thread = null,
   meId,
@@ -93,6 +99,8 @@ export function MessageThread({
 }: {
   /** Who has read how far (read receipts). Main list only; thread replies don't show them. */
   receipts?: ReadReceipts | null;
+  /** The conversation on screen: its sends wait in the outbox until they're in the list */
+  conversationId: string;
   /** Offer Delete on your own messages (direct threads; the server checks too) */
   canDelete?: boolean;
   layout?: "window" | "pane";
@@ -130,8 +138,17 @@ export function MessageThread({
   const optimistic = (m: ThreadMessageView) => deletes.apply(reactions.apply(m));
   // A deleted message stays as a placeholder only while replies hang under it
   const kept = (m: ThreadMessageView) => !m.deleted || Boolean(m.thread);
-  const mainSend = useFetcher<{ error?: string }>({ key: MAIN_SEND });
-  const pendingBody = pendingSendBody(mainSend);
+  const outbox = useOutbox();
+  // Sends the list already has (by their id) have left the outbox
+  const onList = [...messages, ...(thread ? [thread.root, ...thread.replies] : [])].flatMap((m) => (m.clientId ? [m.clientId] : []));
+  const onListKey = onList.join(",");
+  useEffect(() => {
+    if (onList.length) outbox.delivered(onList);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onListKey]);
+  const delivered = new Set(onList);
+  const outgoing = outgoingFor(outbox.items, { conversationId, replyTo: null }, delivered);
+  const outgoingKey = outgoing.map((i) => `${i.clientId}:${i.status}`).join(",");
 
   // An event that arrives mid-reload waits for it to finish, then reloads again
   const missed = useRef(false);
@@ -172,15 +189,15 @@ export function MessageThread({
     const nearBottom = inPane
       ? inPane.scrollTop + inPane.clientHeight >= inPane.scrollHeight - 200
       : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 200;
-    if (firstRender.current || nearBottom || pendingBody) {
+    if (firstRender.current || nearBottom || outgoing.length) {
       const behavior = firstRender.current ? "instant" : "smooth";
       if (inPane) inPane.scrollTo({ top: inPane.scrollHeight, behavior });
       else window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
     }
     firstRender.current = false;
-  }, [lastId, pendingBody]);
+  }, [lastId, outgoingKey]);
 
-  const shown: Shown[] = pendingBody ? [...messages, pendingMessage(meId, pendingBody)] : messages;
+  const shown: Shown[] = [...messages, ...outgoing.map((item) => outgoingMessage(item, meId))];
 
   return (
     // Bottom padding leaves room for the fixed composer
@@ -216,7 +233,7 @@ export function MessageThread({
         </p>
       ) : (
         <Composer
-          fetcherKey={MAIN_SEND}
+          conversationId={conversationId}
           placeholder={placeholder}
           className={cx(
             "fixed inset-x-0 bottom-0 z-20 border-t border-line bg-canvas/95 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur",
@@ -233,6 +250,8 @@ export function MessageThread({
       {thread && (
         <ThreadPanel
           key={thread.root.id}
+          conversationId={conversationId}
+          delivered={delivered}
           root={optimistic(thread.root)}
           replies={thread.replies.map(optimistic).filter((m) => !m.deleted)}
           meId={meId}
@@ -254,6 +273,8 @@ export function MessageThread({
 
 // A thread over the whole screen: the message, then its replies, with its own composer
 function ThreadPanel({
+  conversationId,
+  delivered,
   root,
   replies,
   meId,
@@ -273,6 +294,9 @@ function ThreadPanel({
   eventHref?: (notice: EventNotice) => string | null;
   taskHref?: (taskId: string) => string | null;
   canDelete: boolean;
+  conversationId: string;
+  /** The ids the list has already, so a send that landed isn't shown twice */
+  delivered: ReadonlySet<string>;
   root: ThreadMessageView;
   replies: ThreadMessageView[];
   meId: string;
@@ -283,10 +307,11 @@ function ThreadPanel({
   readOnly: string | null;
 }) {
   const { pathname } = useLocation();
-  const send = useFetcher<{ error?: string }>({ key: THREAD_SEND });
-  const pendingBody = pendingSendBody(send);
+  const outbox = useOutbox();
   const scroller = useRef<HTMLDivElement>(null);
-  const shown: Shown[] = pendingBody ? [...replies, pendingMessage(meId, pendingBody)] : replies;
+  const outgoing = outgoingFor(outbox.items, { conversationId, replyTo: root.id }, delivered);
+  const outgoingKey = outgoing.map((i) => `${i.clientId}:${i.status}`).join(",");
+  const shown: Shown[] = [...replies, ...outgoing.map((item) => outgoingMessage(item, meId))];
   const people = [...new Set([root.senderName, ...replies.map((r) => r.senderName)].map((n) => n.split(" ")[0]))];
 
   // The page behind shouldn't scroll while the thread is open
@@ -305,11 +330,11 @@ function ThreadPanel({
     const el = scroller.current;
     if (!el) return;
     const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 200;
-    if (firstRender.current || nearBottom || pendingBody) {
+    if (firstRender.current || nearBottom || outgoing.length) {
       el.scrollTo({ top: el.scrollHeight, behavior: firstRender.current ? "instant" : "smooth" });
     }
     firstRender.current = false;
-  }, [lastId, pendingBody]);
+  }, [lastId, outgoingKey]);
 
   return (
     <div role="dialog" aria-label="Thread" className="fixed inset-0 z-50 flex flex-col bg-canvas pt-[var(--safe-top)]">
@@ -333,8 +358,7 @@ function ThreadPanel({
 
       <div ref={scroller} className="flex-1 overflow-y-auto overscroll-contain">
         <div className={cx("mx-auto w-full px-safe pb-4", widthClass)}>
-          <MessageList messages={[root]} meId={meId} showEmailDetails={showEmailDetails} acks={acks} ackHref={ackHref} eventHref={eventHref} canDelete={canDelete} />
-          <MessageList messages={[root]} meId={meId} showEmailDetails={showEmailDetails} acks={acks} ackHref={ackHref} taskHref={taskHref} canDelete={canDelete} />
+          <MessageList messages={[root]} meId={meId} showEmailDetails={showEmailDetails} acks={acks} ackHref={ackHref} eventHref={eventHref} taskHref={taskHref} canDelete={canDelete} />
           <div className="my-3 flex items-center gap-3 text-xs font-semibold text-subtle">
             <span className="h-px flex-1 bg-line" />
             {replies.length === 0 ? "No replies yet" : replies.length === 1 ? "1 reply" : `${replies.length} replies`}
@@ -350,7 +374,7 @@ function ThreadPanel({
         <p className="border-t border-line bg-canvas px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-sm text-muted">{readOnly}</p>
       ) : (
         <Composer
-          fetcherKey={THREAD_SEND}
+          conversationId={conversationId}
           replyTo={root.id}
           placeholder="Reply…"
           autoFocus
@@ -454,7 +478,7 @@ function MessageList({
           const deletable = canDelete && mine && !m.pending && !m.deleted && !m.announcement && !m.viaEmail && isId(m.id);
           if (m.deleted) {
             return (
-              <li key={m.id} data-message={m.id}>
+              <li key={m.clientId ?? m.id} data-message={m.id}>
                 {newDay && (
                   <div className="py-3 text-center text-xs font-semibold uppercase tracking-wider text-subtle">{dayLabel(m.createdAt)}</div>
                 )}
@@ -469,7 +493,7 @@ function MessageList({
             );
           }
           return (
-            <li key={m.id} data-message={m.id}>
+            <li key={m.clientId ?? m.id} data-message={m.id}>
               {newDay && (
                 <div className="py-3 text-center text-xs font-semibold uppercase tracking-wider text-subtle">{dayLabel(m.createdAt)}</div>
               )}
@@ -491,10 +515,11 @@ function MessageList({
                   className={cx(
                     "max-w-[85%] cursor-pointer whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] leading-snug transition sm:max-w-[70%]",
                     mine ? "bg-primary text-white" : "bg-surface text-ink ring-1 ring-line",
-                    m.pending && "cursor-default opacity-60",
+                    m.pending && m.outbox?.status !== "failed" && "cursor-default opacity-60",
+                    m.outbox?.status === "failed" && "cursor-default ring-2 ring-danger",
                     isSelected && "ring-2 ring-primary/40 ring-offset-2 ring-offset-canvas"
                   )}
-                  title={m.pending ? "Sending…" : formatMessageDateTime(m.createdAt)}
+                  title={m.pending ? (m.outbox?.status === "failed" ? "Not sent" : "Sending…") : formatMessageDateTime(m.createdAt)}
                 >
                   {m.announcement && (
                     <span className={cx("mb-1 block text-[11px] font-semibold uppercase tracking-wider", mine ? "text-white/70" : "text-muted")}>
@@ -518,6 +543,8 @@ function MessageList({
                     </ackFetcher.Form>
                   )}
                 </div>
+                {m.outbox?.status === "failed" && <FailedSend item={m.outbox} />}
+                {showEmailDetails && m.emailError && !m.emailedTo && !m.deleted && <EmailPin message={m} />}
                 {m.eventNotice && <EventNoticeCard notice={m.eventNotice} href={eventHref?.(m.eventNotice)} align={mine ? "end" : "start"} />}
                 {m.taskNotice && <TaskNoticeCard notice={m.taskNotice} href={taskHref} align={mine ? "end" : "start"} />}
                 {acks?.[m.id] && ackHref && <AckLine summary={acks[m.id]} href={ackHref(acks[m.id].announcementId)} />}
@@ -606,6 +633,7 @@ function MessageList({
                     <pre className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-surface-2 p-2 font-sans">{m.fullEmail}</pre>
                   </details>
                 )}
+                {m.pending && m.outbox?.status !== "failed" && <span className="mt-0.5 px-1 text-[11px] text-subtle">Sending…</span>}
                 {!m.pending && (!sameSender(next, m) || hasExtras || i === messages.length - 1) && (
                   <span className="mt-0.5 flex items-center gap-1 px-1 text-[11px] text-subtle">
                     {formatMessageTime(m.createdAt)}
@@ -694,7 +722,7 @@ function DeleteSheet({ message, onDelete, onClose }: { message: ThreadMessageVie
 }
 
 function Composer({
-  fetcherKey,
+  conversationId,
   replyTo,
   placeholder,
   className,
@@ -705,10 +733,10 @@ function Composer({
   typists = [],
   initialDraft = null,
 }: {
+  conversationId: string;
   initialDraft?: string | null;
   onTyping?: (where: TypingWhere) => void;
   typists?: Typist[];
-  fetcherKey: string;
   replyTo?: string;
   placeholder: string;
   className: string;
@@ -716,17 +744,27 @@ function Composer({
   extra?: ReactNode;
   autoFocus?: boolean;
 }) {
-  const fetcher = useFetcher<{ error?: string }>({ key: fetcherKey });
+  const outbox = useOutbox();
+  const location = useLocation();
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState(initialDraft ?? "");
-  const sending = fetcher.state !== "idle";
-  const id = `message-body-${fetcherKey}`;
+  const id = `message-body-${replyTo ?? "main"}`;
 
   // A new draft handed in (the page stays mounted between conversations)
   useEffect(() => {
     if (initialDraft) setDraft(initialDraft);
   }, [initialDraft]);
+
+  // Edit on a failed send puts its text back here. Whatever is typed already stays after it.
+  const { restore, consumeRestore } = outbox;
+  useEffect(() => {
+    if (!restore || restore.conversationId !== conversationId || restore.replyTo !== (replyTo ?? null)) return;
+    setDraft((current) => (current.trim() ? `${restore.body}\n${current}` : restore.body));
+    consumeRestore();
+    textareaRef.current?.focus();
+  }, [restore, conversationId, replyTo, consumeRestore]);
+
   const typingText = typingLabel(typists);
 
   // Tell the others I'm typing: at most every 3s, and stop after 5s of quiet
@@ -749,11 +787,6 @@ function Composer({
   stopTyping.current = signalTyping;
   useEffect(() => () => stopTyping.current(false), []);
 
-  // Clear the box once the send lands
-  useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data && !fetcher.data.error) setDraft("");
-  }, [fetcher.state, fetcher.data]);
-
   // Grow the textarea with its content, up to a limit
   useLayoutEffect(() => {
     const el = textareaRef.current;
@@ -769,23 +802,24 @@ function Composer({
   }, [autoFocus]);
 
   const submit = () => {
-    if (!draft.trim() || sending) return;
+    const body = draft.trim();
+    if (!body) return;
     signalTyping(false);
-    fetcher.submit(formRef.current);
+    const alsoEmail = new FormData(formRef.current ?? undefined).get("alsoEmail") === "1";
+    // The box clears now: the text is in the outbox until the server has it
+    outbox.send({ conversationId, actionPath: location.pathname, body, replyTo: replyTo ?? null, alsoEmail });
+    setDraft("");
   };
 
   return (
-    <fetcher.Form
+    <form
       ref={formRef}
-      method="post"
       className={className}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <input type="hidden" name="_action" value="send" />
-      {replyTo != null && <input type="hidden" name="replyTo" value={replyTo} />}
       <div className={innerClassName}>
         {typingText && (
           <p className="mb-2 flex items-center gap-2 px-1 text-xs text-muted" aria-live="polite">
@@ -797,7 +831,6 @@ function Composer({
             {typingText}
           </p>
         )}
-        {fetcher.data?.error && <p className="mb-2 text-sm text-danger">{fetcher.data.error}</p>}
         {extra}
         <div className="flex items-end gap-2">
           <label htmlFor={id} className="sr-only">
@@ -826,7 +859,7 @@ function Composer({
           />
           <button
             type="submit"
-            disabled={!draft.trim() || sending}
+            disabled={!draft.trim()}
             aria-label="Send"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-card transition hover:bg-primary-hover disabled:opacity-40"
           >
@@ -834,16 +867,81 @@ function Composer({
           </button>
         </div>
       </div>
-    </fetcher.Form>
+    </form>
   );
 }
 
-function pendingSendBody(fetcher: { state: string; formData?: FormData }) {
-  return fetcher.state !== "idle" && fetcher.formData?.get("_action") === "send" ? String(fetcher.formData.get("body") ?? "") : null;
+// A send from the outbox, shaped like a message until it's on the server
+function outgoingMessage(item: OutboxItem, meId: string): Shown {
+  return {
+    id: item.clientId,
+    clientId: item.clientId,
+    senderId: meId,
+    senderName: "",
+    senderIsCoach: false,
+    body: item.body,
+    createdAt: item.createdAt,
+    viaEmail: false,
+    emailedTo: null,
+    emailError: null,
+    fullEmail: null,
+    announcement: null,
+    eventNotice: null,
+    taskNotice: null,
+    deleted: false,
+    reactions: [],
+    thread: null,
+    pending: true,
+    outbox: item,
+  };
 }
 
-function pendingMessage(meId: string, body: string): Shown {
-  return { id: "pending", senderId: meId, senderName: "", senderIsCoach: false, body, createdAt: new Date().toISOString(), pending: true };
+// A send that didn't reach the server: its text stays here until it's sent, or Edit takes it back to the box
+function FailedSend({ item }: { item: OutboxItem }) {
+  const outbox = useOutbox();
+  return (
+    <div className="mt-1 flex max-w-[85%] flex-col items-end gap-1.5 px-1 text-xs text-danger sm:max-w-[70%]">
+      <p className="text-right">{failureText(item)}</p>
+      <div className="flex gap-2">
+        {item.failure !== "rejected" && (
+          <Button size="sm" variant="secondary" onClick={() => outbox.retry(item.clientId)}>
+            <ArrowClockwise size={16} weight="bold" />
+            Retry
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => outbox.edit(item.clientId)}>
+          <PencilSimple size={16} weight="bold" />
+          Edit
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// Coach: the message is in the thread, but its email didn't go out. Retry emails it
+// again only; posting the text again would send it twice in the app.
+function EmailPin({ message }: { message: ThreadMessageView }) {
+  const submit = useSubmit();
+  const retrying = useFetchers().some(
+    (f) => f.state !== "idle" && f.formData?.get("_action") === "retryEmail" && f.formData.get("messageId") === message.id
+  );
+  return (
+    <div className="mt-1 flex max-w-[85%] flex-wrap items-center justify-end gap-x-2 gap-y-1 px-1 text-xs text-danger sm:max-w-[70%]">
+      <EnvelopeSimple size={14} weight="fill" aria-hidden />
+      <span>{retrying ? "Sending the email again…" : `Email didn't go out${message.emailError ? `: ${message.emailError}` : ""}`}</span>
+      {!retrying && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() =>
+            submit({ _action: "retryEmail", messageId: message.id }, { method: "post", navigate: false, fetcherKey: `retry-email-${message.id}` })
+          }
+        >
+          Retry email
+        </Button>
+      )}
+    </div>
+  );
 }
 
 // Reactions show the moment they're tapped, before the server answers

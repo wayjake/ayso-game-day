@@ -13,7 +13,9 @@ import {
   deleteMessage,
   postMessage,
   toggleReaction,
+  clientIdFrom,
 } from "~/utils/messages.server";
+import { sendAction } from "~/utils/send-action";
 import { groupView, handleGroupAction } from "~/utils/groups.server";
 import { GroupPanel, type GroupInfo } from "~/components/GroupPanel";
 import { channelView, handleChannelAction } from "~/utils/channels.server";
@@ -48,7 +50,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const { user, conversation, canPost, canReply } = await access(request, parseId(params.conversationId));
   // In the team chat, a family's email reply shows as its trimmed text only:
   // the whole email (signature, quoted history) is for the staff
-  const forFamilies = <T extends { fullEmail: string | null }>(m: T) => (conversation.kind !== "direct" ? { ...m, fullEmail: null } : m);
+  // A failed coach email is for the coaches to see: never sent to a family
+  const forFamilies = <T extends { fullEmail: string | null; emailError: string | null }>(m: T) => ({
+    ...m,
+    emailError: null,
+    fullEmail: conversation.kind !== "direct" ? null : m.fullEmail,
+  });
   const messages = (await getThread(conversation.id, user.id)).map(forFamilies);
   const threadParam = new URL(request.url).searchParams.get("thread");
   const replies = threadParam ? await getReplies(conversation.id, parseId(threadParam), user.id) : null;
@@ -71,6 +78,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return data({
     me: user.id,
     receipts: await getReadReceipts(conversation),
+    conversationId: conversation.id,
     kind: conversation.kind,
     teamName: team?.name ?? "Team",
     adult: team?.kind === "adult",
@@ -126,9 +134,17 @@ export async function action({ request, params }: Route.ActionArgs) {
   // "Only staff post": families reply in threads but don't start messages
   const replyTo = parseId(formData.get("replyTo"));
   if (!replyTo && !canPost) return data({ error: "Only staff post in this channel" }, { status: 403 });
-  const message = await postMessage(conversation, user, String(formData.get("body") ?? ""), { replyTo });
+  const message = await postMessage(conversation, user, String(formData.get("body") ?? ""), {
+    replyTo,
+    clientId: clientIdFrom(formData.get("clientId")),
+  });
   if (!message) return data({ error: "Write a message first" }, { status: 400 });
-  return data({ ok: true });
+  return data({ ok: true, id: message.id, clientId: message.clientId });
+}
+
+// A send that fails before it reaches the server comes back as data the outbox can retry
+export async function clientAction({ request, serverAction }: Route.ClientActionArgs) {
+  return sendAction(request, serverAction);
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -138,7 +154,7 @@ export function meta({ data }: Route.MetaArgs) {
 }
 
 export default function FamilyThread({ loaderData }: Route.ComponentProps) {
-  const { me, kind, teamName, adult, staff, canPost, canReply, channel, messages, thread, realtime, acknowledged, group, groupTitle, groupSubtitle, receipts } =
+  const { me, conversationId, kind, teamName, adult, staff, canPost, canReply, channel, messages, thread, realtime, acknowledged, group, groupTitle, groupSubtitle, receipts } =
     loaderData;
   const direct = kind === "direct" && staff;
   const [showPeople, setShowPeople] = useState(false);
@@ -200,6 +216,7 @@ export default function FamilyThread({ loaderData }: Route.ComponentProps) {
         </div>
       )}
       <MessageThread
+        conversationId={conversationId}
         messages={messages}
         thread={thread}
         realtime={realtime}

@@ -907,6 +907,10 @@ export type ThreadMessage = {
   createdAt: string;
   viaEmail: boolean; // Came in as an email reply
   emailedTo: string | null; // A coach message that was also emailed
+  /** A coach message whose email didn't go out: why. Shown to the coach only. */
+  emailError: string | null;
+  /** The browser's id for a send, so the sender's outbox can tell its own message came back */
+  clientId: string | null;
   fullEmail: string | null; // The whole email when the reply was trimmed
   announcement: { id: string; subject: string; ask: "none" | "ack" | "reply" } | null;
   /** A schedule notice's event card */
@@ -965,6 +969,8 @@ async function loadMessages(conversationId: string, viewerId: string, where: Ret
       announcementId: messages.announcementId,
       inboundEmailId: messages.inboundEmailId,
       emailedTo: messages.emailedTo,
+      emailError: messages.emailError,
+      clientId: messages.clientId,
       parentId: messages.parentId,
       deletedAt: messages.deletedAt,
       eventNotice: messages.eventNotice,
@@ -1019,6 +1025,8 @@ async function loadMessages(conversationId: string, viewerId: string, where: Ret
       createdAt: r.createdAt,
       viaEmail: r.source === "email",
       emailedTo: deleted ? null : r.emailedTo,
+      emailError: deleted ? null : r.emailError,
+      clientId: r.clientId,
       fullEmail: !deleted && full && full !== r.body.trim() ? full : null,
       announcement: r.announcementId ? announcementById.get(r.announcementId) ?? null : null,
       eventNotice: deleted ? null : parseEventNotice(r.eventNotice),
@@ -1251,9 +1259,15 @@ async function emailCoachMessage(
     tags: [{ name: "message_id", value: String(message.id) }],
     idempotencyKey: `message-${message.id}-${crypto.createHash("sha1").update(deliverTo).digest("hex").slice(0, 8)}`,
   });
-  if (result.sent) {
-    await db.update(messages).set({ emailedTo: to, resendEmailId: result.id ?? null }).where(eq(messages.id, message.id));
-  }
+  // Either way the row says how it went, so the coach sees a pin until it's sent
+  await db
+    .update(messages)
+    .set(
+      result.sent
+        ? { emailedTo: to, resendEmailId: result.id ?? null, emailError: null }
+        : { emailError: result.error ?? "Email failed" }
+    )
+    .where(eq(messages.id, message.id));
   return result;
 }
 
@@ -1283,10 +1297,25 @@ export async function postMessage(
     taskNotice?: TaskNotice | null;
     /** Added to the email under the message: a task list and its link */
     emailExtra?: { text: string; html: string } | null;
+    /**
+     * The browser's id for this send (see clientIdFrom). A send that was already
+     * saved under it returns that message and sends nothing again, so a retry
+     * after a dropped response can't post twice.
+     */
+    clientId?: string | null;
   } = {}
 ) {
   const text = body.trim().slice(0, MAX_MESSAGE_LENGTH);
   if (!text) return null;
+
+  if (options.clientId) {
+    const [saved] = await db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.conversationId, conversation.id), eq(messages.clientId, options.clientId)))
+      .limit(1);
+    if (saved) return saved.senderId === sender.id ? { ...saved, duplicate: true } : null;
+  }
 
   // Threads are one level deep: replying to a reply joins the same thread
   let rootId: string | null = null;
@@ -1305,6 +1334,8 @@ export async function postMessage(
   const delivery = senderIsCoach && options.email === true && !rootId ? await familyDelivery(conversation) : null;
   const emailTo = delivery?.email ?? null;
 
+  // Two requests with the same clientId racing: the second one's insert does nothing, and
+  // it gets the first one's row back (below) rather than a second message
   const [message] = await db
     .insert(messages)
     .values({
@@ -1312,10 +1343,20 @@ export async function postMessage(
       senderId: sender.id,
       body: text,
       parentId: rootId,
+      clientId: options.clientId ?? null,
       eventNotice: options.eventNotice ? serializeEventNotice(options.eventNotice) : null,
       taskNotice: options.taskNotice ? serializeTaskNotice(options.taskNotice) : null,
     })
+    .onConflictDoNothing({ target: [messages.conversationId, messages.clientId] })
     .returning();
+  if (!message) {
+    const [saved] = await db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.conversationId, conversation.id), eq(messages.clientId, options.clientId ?? "")))
+      .limit(1);
+    return saved && saved.senderId === sender.id ? { ...saved, duplicate: true } : null;
+  }
   await db
     .update(conversations)
     .set({
@@ -1355,7 +1396,36 @@ export async function postMessage(
     });
   }
 
-  return { ...message, emailError: emailed && !emailed.sent ? emailed.error ?? "Email failed" : null };
+  return { ...message, duplicate: false, emailError: emailed && !emailed.sent ? emailed.error ?? "Email failed" : null };
+}
+
+// The browser's send id, if it's one we'd have made (a UUID or similar, not free text)
+export function clientIdFrom(value: FormDataEntryValue | null): string | null {
+  const id = typeof value === "string" ? value.trim() : "";
+  return /^[A-Za-z0-9-]{8,64}$/.test(id) ? id : null;
+}
+
+// Emails a coach's message again after its first email didn't go out. Only the
+// staff member who wrote it, in a family's own thread, and only while it's unsent.
+export async function resendCoachEmail(conversation: typeof conversations.$inferSelect, messageId: string | null, sender: Sender) {
+  if (!messageId || conversation.kind !== "direct" || conversation.staffUserId !== sender.id) return null;
+  const [message] = await db
+    .select()
+    .from(messages)
+    .where(
+      and(
+        eq(messages.id, messageId),
+        eq(messages.conversationId, conversation.id),
+        eq(messages.senderId, sender.id),
+        isNull(messages.parentId),
+        isNull(messages.deletedAt)
+      )
+    )
+    .limit(1);
+  if (!message || message.emailedTo || !message.emailError) return null;
+  const { email } = await familyDelivery(conversation);
+  if (!email) return { sent: false, error: "This family has no email address" };
+  return emailCoachMessage(conversation, message, sender, email);
 }
 
 // A reply in a thread notifies only the people in it: whoever wrote the root
