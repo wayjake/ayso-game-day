@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Question } from "@phosphor-icons/react";
+import { useOutboxIfAny } from "~/components/Outbox";
 
 // "Send by email" for a coach writing to a family. A message is emailed only
 // when this is ticked, and thread replies never are. It starts ticked for
@@ -18,6 +19,11 @@ export function EmailToggle({
 }) {
   const storageKey = `send-email:${conversationId}`;
   const [checked, setChecked] = useState(!pushReady);
+  // Edit on a failed send brings back its "send by email" choice. The saved choice for this thread stays as it was.
+  const restore = useOutboxIfAny()?.restore;
+  useEffect(() => {
+    if (restore && restore.conversationId === conversationId && restore.replyTo === null) setChecked(restore.alsoEmail);
+  }, [restore, conversationId]);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(storageKey);

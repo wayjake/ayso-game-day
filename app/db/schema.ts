@@ -506,12 +506,17 @@ export const messages = sqliteTable('messages', {
   // card (utils/event-notice.ts). Null on every other message.
   eventNotice: text('event_notice'),
   taskNotice: text('task_notice'), // A task reminder's card: the tasks it listed (utils/task-notice.ts)
+  // The browser's id for this send. A retried send (the first request may have landed) gets the row back, not a second one.
+  clientId: text('client_id'),
+  // A coach's email that didn't go out, and why. Null once it's sent (or when none was asked for). Retry email clears it.
+  emailError: text('email_error'),
   createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (t) => [
   index('messages_conversation_idx').on(t.conversationId, t.id),
   index('messages_parent_idx').on(t.parentId, t.id),
   index('messages_resend_email_idx').on(t.resendEmailId),
   index('messages_email_message_idx').on(t.emailMessageId),
+  uniqueIndex('messages_client_idx').on(t.conversationId, t.clientId),
 ]);
 
 // Who is in a group chat, or in a channel for picked families or a private
