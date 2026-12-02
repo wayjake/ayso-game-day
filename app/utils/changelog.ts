@@ -12,6 +12,14 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    date: "2026-12-02",
+    title: "Faster first load",
+    summary: "The first page you open after the app has been quiet for a while loads sooner.",
+    changes: [
+      { kind: "improved", text: "Everyone: opening BenchTalk after a quiet spell no longer waits as long for the first page, so Messages and the rest show up sooner." },
+    ],
+  },
+  {
     date: "2026-12-01",
     title: "Clearer coach invites",
     summary: "An old invite link says it was replaced, and the coach can send a new one in one tap.",
