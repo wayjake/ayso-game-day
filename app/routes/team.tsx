@@ -1,5 +1,6 @@
 import type { Route } from "./+types/team";
 import { Outlet, NavLink, useFetcher, useLocation, useNavigation } from "react-router";
+import { OutboxProvider } from "~/components/Outbox";
 import { data } from "react-router";
 import { getUser } from "~/utils/auth.server";
 import { requireTeamAccess, teamIdFromCode } from "~/utils/team-access.server";
@@ -47,7 +48,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function TeamLayout({ loaderData }: Route.ComponentProps) {
-  const { team, role, unread, tasksToConfirm, paymentsToConfirm } = loaderData;
+  const { team, role, unread, tasksToConfirm, paymentsToConfirm, user } = loaderData;
   const location = useLocation();
   // Light the tapped tab straight away (see family.tsx): mid-navigation, the pending link is the lit one
   const pending = useNavigation().location;
@@ -189,7 +190,10 @@ export default function TeamLayout({ loaderData }: Route.ComponentProps) {
 
       {team.archivedAt && <ArchivedBanner teamCode={team.code} isOwner={role === "owner"} />}
 
-      <Outlet />
+      {/* Chat sends wait here, so they carry on while you move between the list and a thread */}
+      <OutboxProvider userId={user.id}>
+        <Outlet />
+      </OutboxProvider>
       <TabTransition tabs={turns} below={tabRow} />
     </>
   );

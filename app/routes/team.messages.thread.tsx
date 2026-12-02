@@ -19,7 +19,10 @@ import {
   postMessage,
   toggleReaction,
   markUnread,
+  clientIdFrom,
+  resendCoachEmail,
 } from "~/utils/messages.server";
+import { sendAction } from "~/utils/send-action";
 import { familyNotesView, handleNoteAction } from "~/utils/announcements.server";
 import { listFamilies } from "~/utils/parent-invites.server";
 import { findFamily, getFamilyContext, getTeamChatContext } from "~/utils/family-context.server";
@@ -174,7 +177,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return redirect(teamPath(params.teamCode, `messages${filter ? `?filter=${encodeURIComponent(filter)}` : ""}`));
   }
   // An archived channel is read only
-  if (!canReply && (intent === "react" || intent === "send")) return data({ error: "This channel is archived" }, { status: 403 });
+  if (!canReply && (intent === "react" || intent === "send" || intent === "retryEmail")) return data({ error: "This channel is archived" }, { status: 403 });
   if (intent === "react") {
     await toggleReaction(conversation, user, parseId(formData.get("messageId")), String(formData.get("emoji") ?? ""));
     return data({ ok: true });
@@ -183,16 +186,28 @@ export async function action({ request, params }: Route.ActionArgs) {
     const deleted = await deleteMessage(conversation, user.id, parseId(formData.get("messageId")));
     return deleted ? data({ ok: true }) : data({ error: "That message can't be deleted" }, { status: 400 });
   }
+  // Emails a message again after its email didn't go out (the message itself is already in the thread)
+  if (intent === "retryEmail") {
+    const sent = await resendCoachEmail(conversation, parseId(formData.get("messageId")), user);
+    if (!sent) return data({ error: "That email can't be sent again" }, { status: 400 });
+    return data({ ok: true, emailError: sent.sent ? null : sent.error ?? "Email failed" });
+  }
   if (intent !== "send") return data({ error: "Unknown action" }, { status: 400 });
   const replyTo = parseId(formData.get("replyTo"));
   if (!replyTo && !canPost) return data({ error: "You can't post here" }, { status: 403 });
   const message = await postMessage(conversation, user, String(formData.get("body") ?? ""), {
     email: formData.get("alsoEmail") === "1",
     replyTo,
+    clientId: clientIdFrom(formData.get("clientId")),
   });
   if (!message) return data({ error: "Write a message first" }, { status: 400 });
-  if (message.emailError) return data({ error: `Sent in the app, but the email didn't go out: ${message.emailError}` });
-  return data({ ok: true });
+  // A failed email is pinned to its message (emailError), not reported as a failed send: the text did go out
+  return data({ ok: true, id: message.id, clientId: message.clientId });
+}
+
+// A send that fails before it reaches the server comes back as data the outbox can retry
+export async function clientAction({ request, serverAction }: Route.ClientActionArgs) {
+  return sendAction(request, serverAction);
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -330,6 +345,7 @@ export default function CoachThread({ loaderData, params }: Route.ComponentProps
         </div>
         <MessageThread
           layout="pane"
+          conversationId={conversationId}
           messages={messages}
           thread={thread}
           realtime={realtime}

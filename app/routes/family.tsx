@@ -1,6 +1,7 @@
 import type { Route } from "./+types/family";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { Link, NavLink, Outlet, data, useMatches, useNavigation, useSearchParams } from "react-router";
+import { OutboxProvider } from "~/components/Outbox";
 import { db, teams } from "~/db";
 import { canAccessTeam } from "~/utils/team-access.server";
 import { requireParent } from "~/utils/family.server";
@@ -194,7 +195,10 @@ export default function FamilyLayout({ loaderData }: Route.ComponentProps) {
         <PullToRefresh />
 
         <main id="main" className={cx("mx-auto w-full max-w-3xl px-safe", inThread ? "pb-0" : "pb-28 sm:pb-16")}>
-          <Outlet />
+          {/* Chat sends wait here, so they carry on while you move between the list and a thread */}
+          <OutboxProvider userId={user.id}>
+            <Outlet />
+          </OutboxProvider>
         </main>
         <TabTransition tabs={turns} below={topBar} />
 
