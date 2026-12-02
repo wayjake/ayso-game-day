@@ -5,6 +5,7 @@ import { familyDeliveryAddress } from "~/utils/email.server";
 import { listFamilies, type FamilyStatus } from "~/utils/parent-invites.server";
 import { getStaffRoles, removeFromStaff, setStaffRole } from "~/utils/team-access.server";
 import { staffRoleLabel, type StaffRole } from "~/utils/team-roles";
+import { logEvent, refOf } from "~/utils/log.server";
 
 // A family is every contact on the team that shares one email address and
 // belongs to a player. Coaches edit it as one unit: the parent's name, email
@@ -376,7 +377,10 @@ export async function sendCoachInvite({
   owner: { id: string; name: string | null; email: string };
 }): Promise<"sent" | "link-only" | null> {
   const { created } = await createInvites({ email, teamIds: [team.id], invitedBy: owner.id, role });
-  if (created.length === 0) return null;
+  if (created.length === 0) {
+    logEvent("invite.coach.refused", { invited_by: owner.id, team: team.id, reason: "already_staff", email_ref: refOf(email) }, "warn");
+    return null;
+  }
   const result = await sendInviteEmail({
     request,
     // Outside production this goes to the coach instead, like all family mail
@@ -387,5 +391,10 @@ export async function sendCoachInvite({
     teamNames: [team.name],
     role,
   });
+  logEvent(
+    "invite.coach.sent",
+    { invited_by: owner.id, team: team.id, role, email_ref: refOf(email), emailed: result.sent, email_error: result.sent ? null : result.error ?? null },
+    result.sent ? "info" : "warn"
+  );
   return result.sent ? "sent" : "link-only";
 }

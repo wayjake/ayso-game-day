@@ -6,6 +6,7 @@ import { setStaffRole } from "~/utils/team-access.server";
 import { staffRoleLabel, type StaffRole } from "~/utils/team-roles";
 import { emailColors } from "~/utils/email-colors";
 import { coachInviteState, type CoachInviteState } from "~/utils/invite-state";
+import { logEvent, refOf } from "~/utils/log.server";
 
 const INVITE_TTL_DAYS = 14;
 
@@ -91,6 +92,15 @@ export async function createInvites({
     created.push({ teamId, shareCode });
   }
 
+  logEvent("invite.staff.created", {
+    invited_by: invitedBy,
+    role,
+    email_ref: refOf(normalized),
+    teams: teamIds.length,
+    created: created.length,
+    skipped: skippedTeamIds.length,
+    existing_account: Boolean(existingUser),
+  });
   return { created, skippedTeamIds };
 }
 
@@ -190,7 +200,10 @@ export async function getInviteByCode(shareCode: string) {
 // sent to the same email address. Returns the team ids joined.
 export async function acceptInvites(shareCode: string, userId: string) {
   const found = await getInviteByCode(shareCode);
-  if (!found || found.state !== "pending") return [];
+  if (!found || found.state !== "pending") {
+    logEvent("invite.staff.refused", { user: userId, invite_ref: refOf(shareCode), state: found ? found.state : "invalid" }, "warn");
+    return [];
+  }
 
   const teamIds = [...new Set(found.teams.map((row) => row.teamId))];
 
@@ -209,5 +222,6 @@ export async function acceptInvites(shareCode: string, userId: string) {
     .set({ status: "accepted" })
     .where(inArray(teamInvites.id, found.teams.map((row) => row.id)));
 
+  logEvent("invite.staff.accepted", { user: userId, invite_ref: refOf(shareCode), teams: teamIds.length });
   return teamIds;
 }

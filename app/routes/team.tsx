@@ -16,8 +16,12 @@ import { countPaymentsToConfirm } from "~/utils/payment-accounts.server";
 import { AddressBook, Archive, CalendarBlank, ChatsCircle, Coins, Gear, House, ImagesSquare, ListChecks, UsersThree } from "@phosphor-icons/react";
 import { teamPath } from "~/utils/team-path";
 import { teamWords } from "~/utils/team-words";
+import { RouteErrorPanel } from "~/components/RouteErrorPanel";
+import { timedRoute } from "~/utils/log.server";
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.team", loaderBody);
+
+async function loaderBody({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   const teamId = await teamIdFromCode(params.teamCode);
 
@@ -45,6 +49,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Remember this team so /dashboard lands here next time
     { headers: { "Set-Cookie": await lastTeamCookie.serialize(team.id) } }
   );
+}
+
+// The team's pages (Schedule, Roster, Messages, Finances…) show here when one fails
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <RouteErrorPanel error={error} where="team" />;
 }
 
 export default function TeamLayout({ loaderData }: Route.ComponentProps) {

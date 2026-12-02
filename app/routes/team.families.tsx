@@ -24,8 +24,11 @@ import { Alert, Badge, Button, Card, EmptyState, Page, PageHeader, buttonClass, 
 import { AddressBook, ChatCircleDots, Check, Copy, EnvelopeSimple, PaperPlaneTilt, PencilSimple, Plus, X } from "@phosphor-icons/react";
 import { teamPath } from "~/utils/team-path";
 import { teamWords } from "~/utils/team-words";
+import { timedRoute } from "~/utils/log.server";
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.team.families", loaderBody);
+
+async function loaderBody({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   const teamId = await teamIdFromCode(params.teamCode);
   const { team, role } = await requireTeamAccess(teamId, user.id);
@@ -77,7 +80,9 @@ const needsInvite = (f: Family, isOwner: boolean) =>
 
 type InviteOutcome = { email: string; result: "sent" | "link-only" | "linked" | "no-players"; url?: string; linkedCount?: number };
 
-export async function action({ request, params }: Route.ActionArgs) {
+export const action = timedRoute("action.team.families", actionBody);
+
+async function actionBody({ request, params }: Route.ActionArgs) {
   const user = await getUser(request);
   const teamId = await teamIdFromCode(params.teamCode);
   const { team: myTeam, role: myRole } = await requireTeamAccess(teamId, user.id);

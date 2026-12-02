@@ -9,8 +9,11 @@ import { buttonClass } from "~/components/ui";
 import { navMotion } from "~/utils/nav-motion";
 import { Plus } from "@phosphor-icons/react";
 import { teamWords } from "~/utils/team-words";
+import { timedRoute } from "~/utils/log.server";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.family.messages", loaderBody);
+
+async function loaderBody({ request }: Route.LoaderArgs) {
   const { user, kids } = await requireParent(request);
   const teamIds = [...new Set(kids.map((k) => k.teamId))];
   // Links to a staff member they haven't written to yet carry the team's code
