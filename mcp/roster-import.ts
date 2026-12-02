@@ -274,7 +274,7 @@ server.registerTool(
       "Recognizes split or combined player name columns, jersey number, birth date, parent name, email and phone; other columns are ignored and listed. " +
       "dry_run defaults to true and writes nothing: always run it first, show the user the preview, and only call again with dry_run=false once they confirm.",
     inputSchema: {
-      csv_path: z.string().describe("Path to the CSV file, absolute or relative to the ayso-game-day project"),
+      csv_path: z.string().describe("Path to the CSV file, absolute or relative to the project folder"),
       owner_email: z.string().describe("Login email of the coach who will own the team"),
       team_name: z.string().min(1),
       format: z.enum(["7v7", "9v9", "11v11"]),

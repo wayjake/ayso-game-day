@@ -571,7 +571,7 @@ For testing authenticated features:
 
 ## Deployment
 
-Vercel (project `ayso-game-day`, region `pdx1` in `vercel.json`). Pushes to `main` deploy production and every other branch gets a preview deploy; both use the production database (see "Vercel config and env vars" below). There's no Docker setup.
+Vercel (project `benchtalk`, GitHub `wayjake/benchtalk`, region `pdx1` in `vercel.json`). Pushes to `main` deploy production and every other branch gets a preview deploy; both use the production database (see "Vercel config and env vars" below). There's no Docker setup.
 
 ### Build Output
 ```
@@ -716,7 +716,7 @@ Any time Claude pushes (a merge to `preview` or `main`, or a feature branch), br
 
 ### Vercel config and env vars
 
-Claude owns the Vercel side of a feature: `vercel.json` and the project's environment variables. The project is linked in `.vercel/` (`ayso-game-day`), and the CLI runs with `npx vercel` (it isn't installed globally).
+Claude owns the Vercel side of a feature: `vercel.json` and the project's environment variables. The project is linked in `.vercel/` (`benchtalk`), and the CLI runs with `npx vercel` (it isn't installed globally).
 
 - **When a feature adds an env var**, push it to Vercel as part of finishing the feature. Don't leave it for the user.
   - Use `npx vercel env add <NAME> <environment>` for `production`, `preview`, and `development`, as the var needs.
