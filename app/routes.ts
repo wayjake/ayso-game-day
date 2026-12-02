@@ -12,6 +12,7 @@ export default [
   route("api/realtime/token", "routes/api.realtime-token.ts"),
   route("api/email/webhook", "routes/api.email-webhook.ts"),
   route("api/tours", "routes/api.tours.ts"),
+  route("api/client-log", "routes/api.client-log.ts"),
   route("api/feed", "routes/api.feed.ts"),
   route("api/feed/posts/:postId", "routes/api.feed-post.ts"),
   // Public routes (no auth required)

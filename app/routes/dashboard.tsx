@@ -22,8 +22,12 @@ import { PullToRefresh } from "~/components/PullToRefresh";
 import { usePush } from "~/hooks/usePush";
 import { PushContext } from "~/hooks/usePushContext";
 import { isTeamCode } from "~/utils/ids";
+import { RouteErrorPanel } from "~/components/RouteErrorPanel";
+import { timedRoute } from "~/utils/log.server";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.dashboard", loaderBody);
+
+async function loaderBody({ request }: Route.LoaderArgs) {
   const user = await getUser(request);
 
   // Teams this user can open, for the team switcher. Archived ones live under All teams.
@@ -56,6 +60,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     toursSeen: parseToursSeen(user.toursSeen),
     platform: detectPlatform(request.headers.get("user-agent") ?? "", 0),
   });
+}
+
+// Replaces the coach layout when it or one of its pages fails; the app's root stays
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <RouteErrorPanel error={error} where="dashboard" />;
 }
 
 export default function DashboardLayout({ loaderData }: Route.ComponentProps) {

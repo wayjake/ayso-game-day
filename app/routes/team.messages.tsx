@@ -13,6 +13,7 @@ import { teamIdFromCode } from "~/utils/team-access.server";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
 import { teamKindOf, teamWords } from "~/utils/team-words";
+import { timedRoute } from "~/utils/log.server";
 
 // Messages layout. Phones show the list (with the index route's cards under
 // it) or one thread, as separate screens. From lg up the list stays on the
@@ -24,7 +25,9 @@ import { teamKindOf, teamWords } from "~/utils/team-words";
 
 export const handle = { workspace: true };
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.team.messages", loaderBody);
+
+async function loaderBody({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
   const teamId = (await teamIdFromCode(params.teamCode));
   const { team } = await requireTeamAccess(teamId, user.id);

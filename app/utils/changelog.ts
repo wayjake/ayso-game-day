@@ -13,6 +13,14 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-12-02",
+    title: "Pages that recover",
+    summary: "When a page hits a problem, it says so and lets you try again, instead of going blank.",
+    changes: [
+      { kind: "improved", text: "Everyone: a page that can't load shows a Try again button and a way back to your schedule or team, instead of a blank error screen." },
+    ],
+  },
+  {
+    date: "2026-12-02",
     title: "Messages that don't get lost",
     summary: "A message stays on screen while it sends, and if it can't go you can retry it or edit it.",
     changes: [

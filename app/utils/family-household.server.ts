@@ -4,6 +4,7 @@ import { groupHouseholds } from "~/utils/households";
 import { inviteFamily, listFamilies, type Family } from "~/utils/parent-invites.server";
 import type { FamilyHousehold, HouseholdActionResult } from "~/utils/family-household";
 import { getStaffRoles } from "~/utils/team-access.server";
+import { logEvent, refOf } from "~/utils/log.server";
 
 // Families managing their own household from Settings: add another parent or
 // guardian of their kids, invite them, or remove one. No coach approval;
@@ -81,6 +82,7 @@ export async function addFamilyMember(
   if (!saved.ok) return saved;
 
   const first = name.split(" ")[0];
+  logEvent("family.member.added", { by: viewer.id, team: teamId, kids: found.mine.kids.length, email_ref: refOf(email) });
   const invite = await inviteFamily({ request, teamId, email, invitedBy: viewer });
   if (invite.result === "linked") return { ok: true, message: `${first} is in your family now.` };
   if (invite.result === "sent") return { ok: true, message: `Added ${first} and emailed them an invite to join.` };
@@ -110,5 +112,6 @@ export async function removeFamilyMember(viewer: Viewer, teamId: string, rawEmai
   if (member === found.mine || member.userIds.includes(viewer.id)) return { ok: false, error: "You can't remove yourself. Ask your coach." };
   if (isStaff(member, await getStaffRoles(teamId))) return { ok: false, error: "They're on the team staff. Ask your coach to remove them." };
   await deleteFamily(teamId, email);
+  logEvent("family.member.removed", { by: viewer.id, team: teamId, email_ref: refOf(email) });
   return { ok: true, message: `Removed ${(member.parentNames[0] || email).split(" ")[0]} from your family.` };
 }

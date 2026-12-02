@@ -2,6 +2,7 @@ import { db, teams, type User } from "~/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { createInvites, inviteUrl, normalizeEmail, sendInviteEmail } from "~/utils/invites.server";
 import type { StaffRole } from "~/utils/team-roles";
+import { logEvent, refOf } from "~/utils/log.server";
 
 // Team-owner actions shared by a team's Settings page (that team only) and the
 // Account page (any of the teams you own, in one go).
@@ -32,8 +33,14 @@ export async function inviteStaff({
   teamIds: string[];
 }): Promise<{ error: string } | { invite: StaffInviteResult }> {
   const email = normalizeEmail(rawEmail);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address" };
-  if (email === normalizeEmail(user.email)) return { error: "That's your own email address" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    logEvent("invite.staff.refused", { invited_by: user.id, reason: "invalid_email" }, "warn");
+    return { error: "Enter a valid email address" };
+  }
+  if (email === normalizeEmail(user.email)) {
+    logEvent("invite.staff.refused", { invited_by: user.id, reason: "own_email" }, "warn");
+    return { error: "That's your own email address" };
+  }
 
   const owned = teamIds.length
     ? await db
@@ -41,12 +48,16 @@ export async function inviteStaff({
         .from(teams)
         .where(and(inArray(teams.id, teamIds), eq(teams.coachId, user.id)))
     : [];
-  if (owned.length === 0) return { error: "Pick at least one team" };
+  if (owned.length === 0) {
+    logEvent("invite.staff.refused", { invited_by: user.id, reason: "no_owned_team", requested: teamIds.length }, "warn");
+    return { error: "Pick at least one team" };
+  }
 
   const { created, skippedTeamIds } = await createInvites({ email, teamIds: owned.map((t) => t.id), invitedBy: user.id, role });
   const nameFor = (id: string) => owned.find((t) => t.id === id)?.name ?? "";
   const skippedTeams = skippedTeamIds.map(nameFor);
   if (created.length === 0) {
+    logEvent("invite.staff.refused", { invited_by: user.id, reason: "already_staff", email_ref: refOf(email) }, "warn");
     return { error: `${email} is already on the staff of ${skippedTeams.join(", ")}. Change their role in that team's Settings.` };
   }
 
@@ -61,6 +72,11 @@ export async function inviteStaff({
     teamNames,
     role,
   });
+  logEvent(
+    "invite.staff.sent",
+    { invited_by: user.id, role, email_ref: refOf(email), teams: created.length, emailed: sent.sent, email_error: sent.sent ? null : sent.error ?? null },
+    sent.sent ? "info" : "warn"
+  );
   return {
     invite: { email, url: inviteUrl(request, shareCode), role, teamNames, skippedTeams, emailed: sent.sent, emailError: sent.error },
   };

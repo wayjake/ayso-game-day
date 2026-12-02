@@ -15,6 +15,7 @@ import { teamPath } from "~/utils/team-path";
 import { emailColors } from "~/utils/email-colors";
 import { formatGameDate } from "~/utils/dates";
 import { householdsOnApp } from "~/utils/households";
+import { clipText, logEvent, refOf } from "~/utils/log.server";
 
 // Parent invites go out per family: one email address per team, covering every
 // player on the team whose contacts list that address (so siblings come along).
@@ -168,6 +169,7 @@ export async function linkFamily(teamId: string, email: string, userId: string) 
       .insert(guardians)
       .values(toLink.map((k) => ({ userId, playerId: k.id, teamId })))
       .onConflictDoNothing();
+    logEvent("family.linked", { user: userId, team: teamId, kids_linked: toLink.length, first_on_team: !before });
     if (!before) await alertFamilyJoined(teamId, userId, toLink);
   }
   // Callers have proven this email (invite link or magic link), so any thread
@@ -237,7 +239,10 @@ export async function inviteFamily({
 > {
   const normalized = normalizeEmail(email);
   const kids = await playersForEmail(teamId, normalized);
-  if (kids.length === 0) return { result: "no-players" };
+  if (kids.length === 0) {
+    logEvent("invite.family.refused", { invited_by: invitedBy.id, team: teamId, reason: "no_players", email_ref: refOf(normalized) }, "warn");
+    return { result: "no-players" };
+  }
   // Set when every kid of theirs here is a guest: the last day they're with the team
   const guestUntil = familyCutoff(kids.map((k) => k.guestUntil));
 
@@ -255,6 +260,7 @@ export async function inviteFamily({
       .limit(1);
     if (linkedHere) {
       const linked = await linkFamily(teamId, normalized, account.id);
+      logEvent("invite.family.linked_existing", { invited_by: invitedBy.id, team: teamId, linked: linked.length, email_ref: refOf(normalized) });
       return { result: "linked", linkedCount: linked.length };
     }
   }
@@ -293,6 +299,11 @@ export async function inviteFamily({
     guestUntil,
   });
 
+  logEvent(
+    "invite.family.sent",
+    { invited_by: invitedBy.id, team: teamId, emailed: sent.sent, kids: kids.length, email_ref: refOf(normalized), email_error: sent.sent ? null : clipText(sent.error, 200) },
+    sent.sent ? "info" : "warn"
+  );
   return sent.sent ? { result: "sent", url } : { result: "link-only", url, error: sent.error };
 }
 
@@ -455,7 +466,10 @@ export async function getParentInviteByCode(shareCode: string) {
 
 export async function acceptParentInvite(shareCode: string, userId: string) {
   const found = await getParentInviteByCode(shareCode);
-  if (!found || found.state !== "pending") return null;
+  if (!found || found.state !== "pending") {
+    logEvent("invite.family.refused", { user: userId, invite_ref: refOf(shareCode), reason: found ? found.state : "invalid" }, "warn");
+    return null;
+  }
 
   const linked = await linkFamily(found.invite.teamId, found.invite.email, userId);
   await db
@@ -463,5 +477,6 @@ export async function acceptParentInvite(shareCode: string, userId: string) {
     .set({ status: "accepted", acceptedBy: userId })
     .where(eq(parentInvites.id, found.invite.id));
 
+  logEvent("invite.family.accepted", { user: userId, team: found.invite.teamId, invite_ref: refOf(shareCode), kids_linked: linked.length });
   return { teamId: found.invite.teamId, linkedCount: linked.length };
 }

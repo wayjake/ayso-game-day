@@ -16,6 +16,7 @@ import {
   clientIdFrom,
 } from "~/utils/messages.server";
 import { sendAction } from "~/utils/send-action";
+import { timedRoute } from "~/utils/log.server";
 import { groupView, handleGroupAction } from "~/utils/groups.server";
 import { GroupPanel, type GroupInfo } from "~/components/GroupPanel";
 import { channelView, handleChannelAction } from "~/utils/channels.server";
@@ -46,7 +47,9 @@ async function access(request: Request, conversationId: string | null) {
   return { user, conversation: found.conversation, canPost: found.canPost, canReply: found.canReply };
 }
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.family.thread", loaderBody);
+
+async function loaderBody({ request, params }: Route.LoaderArgs) {
   const { user, conversation, canPost, canReply } = await access(request, parseId(params.conversationId));
   // In the team chat, a family's email reply shows as its trimmed text only:
   // the whole email (signature, quoted history) is for the staff

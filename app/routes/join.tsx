@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { getSession, commitSession } from "~/sessions.server";
 import { createUser, getUser } from "~/utils/auth.server";
 import { acceptParentInvite, getParentInviteByCode } from "~/utils/parent-invites.server";
+import { logEvent, timedRoute } from "~/utils/log.server";
 import { AppMark } from "~/components/AppMark";
 import { Alert, Card, EmptyState, buttonClass, hintClass, inputClass, labelClass } from "~/components/ui";
 import { CalendarCheck, ChatsCircle, CheckCircle, SignIn, WarningCircle } from "@phosphor-icons/react";
@@ -21,10 +22,16 @@ async function findUserByEmail(email: string) {
   return user ?? null;
 }
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.join", loaderBody);
+
+async function loaderBody({ request, params }: Route.LoaderArgs) {
   const found = await getParentInviteByCode(params.code);
   const user = await getUser(request, false);
-  if (!found) return data({ state: "invalid" as const });
+  if (!found) {
+    logEvent("invite.family.viewed", { state: "invalid" });
+    return data({ state: "invalid" as const });
+  }
+  logEvent("invite.family.viewed", { invite: found.invite.id, team: found.invite.teamId, state: found.state, signed_in: Boolean(user) });
 
   return data({
     state: found.state,
@@ -39,9 +46,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   });
 }
 
-export async function action({ request, params }: Route.ActionArgs) {
+export const action = timedRoute("action.join", actionBody);
+
+async function actionBody({ request, params }: Route.ActionArgs) {
   const found = await getParentInviteByCode(params.code);
   if (!found || found.state !== "pending") {
+    logEvent("invite.family.refused", { invite: found ? found.invite.id : null, state: found ? found.state : "invalid" }, "warn");
     return data({ error: "This invite is no longer valid." }, { status: 400 });
   }
 
@@ -54,13 +64,21 @@ export async function action({ request, params }: Route.ActionArgs) {
     const password = (formData.get("password") as string) ?? "";
     const email = found.invite.email;
 
-    if (!name) return data({ error: "Please enter your name" }, { status: 400 });
-    if (password.length < 8) return data({ error: "Password must be at least 8 characters" }, { status: 400 });
+    if (!name) {
+      logEvent("invite.family.signup_refused", { invite: found.invite.id, reason: "no_name" }, "warn");
+      return data({ error: "Please enter your name" }, { status: 400 });
+    }
+    if (password.length < 8) {
+      logEvent("invite.family.signup_refused", { invite: found.invite.id, reason: "short_password" }, "warn");
+      return data({ error: "Password must be at least 8 characters" }, { status: 400 });
+    }
     if (await findUserByEmail(email)) {
+      logEvent("invite.family.signup_refused", { invite: found.invite.id, reason: "account_exists" }, "warn");
       return data({ error: "An account with this email already exists. Log in to join." }, { status: 400 });
     }
 
     const user = await createUser(email, password, { name, role: "parent" });
+    logEvent("invite.family.signed_up", { invite: found.invite.id, team: found.invite.teamId, user: user.id });
     session.set("userId", user.id);
     session.set("userEmail", user.email);
     session.set("userRole", user.role);
@@ -71,6 +89,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     // On an adult team a player signs in as themselves: only an account with the
     // invited email gets access (access-filters.server.ts), so don't link another
     if (found.teamKind === "adult" && user.email.toLowerCase() !== found.invite.email.toLowerCase()) {
+      logEvent("invite.family.refused", { invite: found.invite.id, user: user.id, reason: "wrong_account" }, "warn");
       return data({ error: `This invite is for ${found.invite.email}. Log out, then open the link again to join with that email.` }, { status: 400 });
     }
     userId = user.id;

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Form, Link, data, redirect, useLocation, useSearchParams } from "react-router";
 import { db, guardians, players, teams, users } from "~/db";
 import { teamKindOf, teamWords } from "~/utils/team-words";
+import { timedRoute } from "~/utils/log.server";
 import { useTeamWords } from "~/hooks/useTeamWords";
 import { and, eq } from "drizzle-orm";
 import { getUser } from "~/utils/auth.server";
@@ -55,7 +56,9 @@ async function access(request: Request, teamId: string, conversationId: string |
   return { user, conversation: found.conversation, canPost: found.canPost, canReply: found.canReply };
 }
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.team.thread", loaderBody);
+
+async function loaderBody({ request, params }: Route.LoaderArgs) {
   const { user, conversation } = await access(request, (await teamIdFromCode(params.teamCode)), parseId(params.conversationId));
   const messages = await getThread(conversation.id, user.id);
   const threadParam = new URL(request.url).searchParams.get("thread");

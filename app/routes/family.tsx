@@ -21,11 +21,15 @@ import { buttonClass, cx } from "~/components/ui";
 import { PushContext } from "~/hooks/usePushContext";
 import { CalendarCheck, ChatsCircle, ClipboardText, Coins, GearSix, ImagesSquare, ListChecks } from "@phosphor-icons/react";
 import { PullToRefresh } from "~/components/PullToRefresh";
+import { RouteErrorPanel } from "~/components/RouteErrorPanel";
+import { timedRoute } from "~/utils/log.server";
 
 // The family app: what parents see. Built phone-first, since most open it from
 // a notification or their Home Screen.
 
-export async function loader({ request }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.family", loaderBody);
+
+async function loaderBody({ request }: Route.LoaderArgs) {
   const { user, kids, teamIds } = await requireParent(request);
   const [coaching] = await db.select({ id: teams.id }).from(teams).where(canAccessTeam(user.id)).limit(1);
   const [unread, openTasks] = await Promise.all([
@@ -47,6 +51,11 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "BenchTalk" }];
+}
+
+// The parent app shows here when it or one of its pages fails
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <RouteErrorPanel error={error} where="family" backHref="/family" backLabel="Back to your schedule" />;
 }
 
 export default function FamilyLayout({ loaderData }: Route.ComponentProps) {

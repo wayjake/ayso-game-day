@@ -11,6 +11,7 @@ import { AppMark } from "~/components/AppMark";
 import { Alert, Card, EmptyState, buttonClass, hintClass, inputClass, labelClass } from "~/components/ui";
 import { CheckCircle, SignIn, UsersThree, WarningCircle } from "@phosphor-icons/react";
 import { teamPath } from "~/utils/team-path";
+import { logEvent, timedRoute, type LogFields } from "~/utils/log.server";
 
 async function findUserByEmail(email: string) {
   const [user] = await db
@@ -21,14 +22,16 @@ async function findUserByEmail(email: string) {
   return user ?? null;
 }
 
-// One line per visit or accept, in the Vercel runtime logs (`vercel logs`). The
-// invite id and when it was sent say which email was opened; the code itself
-// is a credential and never logged.
-function logInvite(event: string, fields: Record<string, string>) {
-  console.info(`[invite] ${event} ${Object.entries(fields).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+// One log line per visit or action, in Vercel's runtime logs (see utils/log.server.ts).
+// The invite's id says which invite it was; the code itself is a credential and is
+// never logged. Acceptance is logged by acceptInvites, so this only adds what it can't see.
+function logInvite(event: string, fields: LogFields = {}) {
+  logEvent(`invite.staff.${event}`, fields);
 }
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export const loader = timedRoute("loader.invite", loaderBody);
+
+async function loaderBody({ request, params }: Route.LoaderArgs) {
   const found = await getInviteByCode(params.code);
   const user = await getUser(request, false);
 
@@ -49,10 +52,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   });
 }
 
-export async function action({ request, params }: Route.ActionArgs) {
+export const action = timedRoute("action.invite", actionBody);
+
+async function actionBody({ request, params }: Route.ActionArgs) {
   const found = await getInviteByCode(params.code);
   if (!found || found.state !== "pending") {
-    logInvite("action", { state: found ? found.state : "invalid" });
+    logInvite("refused", { invite: found ? found.invite.id : null, state: found ? found.state : "invalid" });
     return data({ error: "This invite is no longer valid." }, { status: 400 });
   }
 
@@ -67,17 +72,21 @@ export async function action({ request, params }: Route.ActionArgs) {
     const email = found.invite.email!;
 
     if (!name) {
+      logInvite("signup_refused", { invite: found.invite.id, reason: "no_name" });
       return data({ error: "Please enter your name" }, { status: 400 });
     }
     if (password.length < 8) {
+      logInvite("signup_refused", { invite: found.invite.id, reason: "short_password" });
       return data({ error: "Password must be at least 8 characters" }, { status: 400 });
     }
     if (await findUserByEmail(email)) {
+      logInvite("signup_refused", { invite: found.invite.id, reason: "account_exists" });
       return data({ error: "An account with this email already exists. Log in to accept." }, { status: 400 });
     }
 
     // Invited coaches get an account with no team of their own
     const user = await createUser(email, password, { name });
+    logInvite("signed_up", { invite: found.invite.id, user: user.id });
     session.set("userId", user.id);
     session.set("userEmail", user.email);
     session.set("userRole", user.role);
@@ -91,7 +100,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const teamIds = await acceptInvites(params.code, userId);
-  logInvite("accepted", { invite: found.invite.id, teams: String(teamIds.length), new_account: String(intent === "signup") });
   // A parent on the team who was made a coach is still their kids' parent
   for (const teamId of teamIds) await linkFamily(teamId, found.invite.email!, userId);
   session.flash("success", "You've joined the team!");
