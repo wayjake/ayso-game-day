@@ -103,10 +103,16 @@ export default function AnnouncementsLayout({ loaderData }: Route.ComponentProps
                         {responded} of {a.total} {a.ask === "none" ? "opened" : "responded"}
                       </span>
                       {a.replied > 0 && a.ask !== "reply" && <span className="tabular">{a.replied} replied</span>}
-                      {a.problems > 0 && (
+                      {a.failed > 0 && (
                         <Badge tone="danger">
                           <Warning size={12} weight="bold" />
-                          {a.problems} bounced
+                          {a.failed} didn't send
+                        </Badge>
+                      )}
+                      {a.bounced > 0 && (
+                        <Badge tone="danger">
+                          <Warning size={12} weight="bold" />
+                          {a.bounced} bounced
                         </Badge>
                       )}
                     </div>

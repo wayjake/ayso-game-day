@@ -117,6 +117,7 @@ async function deliver({
   coach,
   reminder,
   shared,
+  retry,
 }: {
   request: Request;
   recipient: typeof announcementRecipients.$inferSelect;
@@ -127,6 +128,8 @@ async function deliver({
   coach: Pick<User, "id" | "name" | "email" | "sendingEmail">;
   reminder: boolean;
   shared: boolean;
+  /** Sending again after a failed send: a fresh idempotency key, so Resend doesn't replay the failure */
+  retry?: boolean;
 }) {
   const from = coachFromAddress(coach, { code: teamCode, name: teamName });
   const coachName = coach.name?.trim() || "Your coach";
@@ -149,12 +152,12 @@ async function deliver({
     text,
     html,
     tags: [{ name: "recipient_id", value: String(recipient.id) }],
-    idempotencyKey: `announcement-recipient-${recipient.id}${reminder ? `-reminder-${Date.now()}` : ""}`,
+    idempotencyKey: `announcement-recipient-${recipient.id}${reminder ? `-reminder-${Date.now()}` : retry ? `-retry-${Date.now()}` : ""}`,
   });
 }
 
-// Small pool so 25 families don't take 25 round trips in a row, while staying
-// under Resend's 10 requests/second
+// Small pool so 25 families don't take 25 round trips in a row. sendEmail
+// spaces the requests themselves out to stay under Resend's 10 a second.
 async function inPool<T>(items: T[], size: number, fn: (item: T) => Promise<void>) {
   let next = 0;
   await Promise.all(
@@ -351,6 +354,62 @@ export async function remindAnnouncement(request: Request, announcementId: strin
     }
   });
   return { reminded };
+}
+
+// Sends the announcement again to families whose email didn't go out (refused
+// by Resend, say, not bounced by their mailbox). Only the sender, like reminders,
+// since it goes out from their address. Rows are claimed by flipping them to
+// pending first, so a double tap sends each one once.
+export async function retryFailedAnnouncement(request: Request, announcementId: string | null, teamId: string, coach: User) {
+  if (!announcementId) return { resent: 0, failed: 0 };
+  const [announcement] = await db
+    .select()
+    .from(announcements)
+    .where(and(eq(announcements.id, announcementId), eq(announcements.teamId, teamId)))
+    .limit(1);
+  if (!announcement || announcement.sentBy !== coach.id) return { resent: 0, failed: 0 };
+
+  const rows = await db
+    .update(announcementRecipients)
+    .set({ status: "pending", error: null })
+    .where(and(eq(announcementRecipients.announcementId, announcementId), eq(announcementRecipients.status, "failed")))
+    .returning();
+  if (rows.length === 0) return { resent: 0, failed: 0 };
+
+  const [team] = await db.select({ name: teams.name, code: teams.code, kind: teams.kind }).from(teams).where(eq(teams.id, teamId)).limit(1);
+  // Sent to everyone means the copy is in the team chat, which every row then shares
+  const shared = rows[0].conversationId != null && (await isTeamChat(rows[0].conversationId));
+
+  let resent = 0;
+  await inPool(rows, 4, async (recipient) => {
+    const result = await deliver({
+      request,
+      recipient,
+      announcement,
+      teamName: team?.name ?? "Team",
+      teamKind: team?.kind,
+      teamCode: team?.code ?? "",
+      coach,
+      reminder: false,
+      shared,
+      retry: true,
+    });
+    if (result.sent) resent++;
+    await db
+      .update(announcementRecipients)
+      .set(
+        result.sent
+          ? { status: "sent", resendEmailId: result.id ?? null, sentAt: new Date().toISOString(), error: null }
+          : { status: "failed", error: result.error ?? "Email failed" }
+      )
+      .where(eq(announcementRecipients.id, recipient.id));
+  });
+  return { resent, failed: rows.length - resent };
+}
+
+async function isTeamChat(conversationId: string) {
+  const [row] = await db.select({ kind: conversations.kind }).from(conversations).where(eq(conversations.id, conversationId)).limit(1);
+  return row?.kind === "team";
 }
 
 // ---------------------------------------------------------------------------
@@ -718,7 +777,9 @@ export async function getAnnouncementTracker(announcementId: string | null, team
     emailOpens: count((r) => Boolean(r.openedAt)),
     replied: count((r) => Boolean(r.repliedAt)),
     acknowledged: count((r) => Boolean(r.acknowledgedAt)),
-    bounced: count((r) => r.state === "bounced" || r.state === "failed"),
+    bounced: count((r) => r.state === "bounced"),
+    // Never left: Resend refused it (rate limit, quota), unlike a bounce from the family's mailbox
+    failed: count((r) => r.state === "failed"),
     needsYou: count((r) => r.needsYou),
     awaiting: count((r) => awaitingResponse(r, announcement.ask)),
     // Did what was asked: a reply also answers a "Got it" request
@@ -750,7 +811,8 @@ export async function listAnnouncements(teamId: string) {
       opened: sql<number>`sum(case when ${announcementRecipients.openedAt} is not null then 1 else 0 end)`,
       replied: sql<number>`sum(case when ${announcementRecipients.repliedAt} is not null then 1 else 0 end)`,
       acknowledged: sql<number>`sum(case when ${announcementRecipients.acknowledgedAt} is not null then 1 else 0 end)`,
-      problems: sql<number>`sum(case when ${announcementRecipients.bouncedAt} is not null or ${announcementRecipients.status} = 'failed' then 1 else 0 end)`,
+      bounced: sql<number>`sum(case when ${announcementRecipients.bouncedAt} is not null and ${announcementRecipients.status} != 'failed' then 1 else 0 end)`,
+      failed: sql<number>`sum(case when ${announcementRecipients.status} = 'failed' then 1 else 0 end)`,
     })
     .from(announcements)
     .leftJoin(announcementRecipients, eq(announcementRecipients.announcementId, announcements.id))
@@ -763,7 +825,8 @@ export async function listAnnouncements(teamId: string) {
     opened: Number(r.opened ?? 0),
     replied: Number(r.replied ?? 0),
     acknowledged: Number(r.acknowledged ?? 0),
-    problems: Number(r.problems ?? 0),
+    bounced: Number(r.bounced ?? 0),
+    failed: Number(r.failed ?? 0),
   }));
 }
 

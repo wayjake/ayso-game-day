@@ -9,6 +9,7 @@ import {
   getAnnouncementTracker,
   handleNoteAction,
   remindAnnouncement,
+  retryFailedAnnouncement,
   type RecipientState,
   type RecipientView,
 } from "~/utils/announcements.server";
@@ -69,6 +70,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "remind") {
     const { reminded } = await remindAnnouncement(request, parseId(params.announcementId), teamId, user);
     return data({ ok: true, reminded });
+  }
+
+  if (intent === "retry") {
+    const { resent, failed } = await retryFailedAnnouncement(request, parseId(params.announcementId), teamId, user);
+    return data({ ok: true, resent, stillFailed: failed });
   }
 
   if (intent === "reply" || intent === "done" || intent === "undone") {
@@ -139,6 +145,8 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
   const [params, setParams] = useSearchParams();
   const navigation = useNavigation();
   const reminding = navigation.state === "submitting" && navigation.formData?.get("_action") === "remind";
+  const retried = actionData && "resent" in actionData ? (actionData as unknown as { resent: number; stillFailed: number }) : null;
+  const retrying = navigation.state === "submitting" && navigation.formData?.get("_action") === "retry";
 
   const opensTracked = stats.emailOpens > 0;
   const filter = (params.get("filter") as Filter | null) ?? (stats.needsYou > 0 ? "needs" : "all");
@@ -189,6 +197,12 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
           Reminder sent to {actionData.reminded} {actionData.reminded === 1 ? w.family : w.families}.
         </Alert>
       )}
+      {retried && (
+        <Alert tone={retried.stillFailed ? "warning" : "success"} className="mb-4">
+          Sent to {retried.resent} {retried.resent === 1 ? w.family : w.families}.
+          {retried.stillFailed ? ` ${retried.stillFailed} still didn't send. Try again in a minute.` : ""}
+        </Alert>
+      )}
 
       <div className={cx("grid gap-6", panel && "xl:grid-cols-[minmax(0,1fr)_420px]")}>
         <div className="min-w-0">
@@ -209,6 +223,7 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
               <div><dt className="inline">Opened </dt><dd className="inline font-semibold text-ink tabular">{opensTracked || stats.opened ? stats.opened : "?"}</dd></div>
               <div><dt className="inline">Replied </dt><dd className="inline font-semibold text-ink tabular">{stats.replied}</dd></div>
               {announcement.ask === "ack" && <div><dt className="inline">Got it </dt><dd className="inline font-semibold text-ink tabular">{stats.acknowledged}</dd></div>}
+              {stats.failed > 0 && <div><dt className="inline text-danger">Didn't send </dt><dd className="inline font-semibold text-danger tabular">{stats.failed}</dd></div>}
               {stats.bounced > 0 && <div><dt className="inline text-danger">Bounced </dt><dd className="inline font-semibold text-danger tabular">{stats.bounced}</dd></div>}
             </dl>
             {!opensTracked && stats.total > 0 && (
@@ -288,6 +303,17 @@ export default function AnnouncementTracker({ loaderData, actionData }: Route.Co
               ))
             )}
           </Card>
+
+          {/* It goes out from the sender's address, so only they send it again */}
+          {stats.failed > 0 && announcement.sentBy === me && (
+            <Form method="post" className="mt-4">
+              <input type="hidden" name="_action" value="retry" />
+              <Button type="submit" disabled={retrying} className="w-full sm:w-auto">
+                <PaperPlaneRight size={18} />
+                {retrying ? "Sending…" : `Send again to ${stats.failed} ${stats.failed === 1 ? `${w.family} whose email didn't send` : `${w.families} whose email didn't send`}`}
+              </Button>
+            </Form>
+          )}
 
           {/* Replies to a reminder land in the sender's private threads, so only they send one */}
           {stats.awaiting > 0 && announcement.sentBy === me && (

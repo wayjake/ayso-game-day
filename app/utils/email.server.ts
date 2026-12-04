@@ -38,35 +38,83 @@ export type OutgoingEmail = {
   idempotencyKey?: string;
 };
 
+// Resend allows 10 requests a second for the whole account (receiving fetches
+// count too). On 2026-12-04 an announcement to 21 families fired every send in
+// half a second and Resend refused 11 of them. So sends from this process start
+// at most one per GAP_MS, and a rate-limit refusal waits and tries again. The
+// daily and monthly quota errors are 429s as well, but waiting won't clear
+// them, so only `rate_limit_exceeded` (and Resend's own 5xx) are retried.
+const GAP_MS = 125;
+const MAX_ATTEMPTS = 4;
+let nextStart = 0;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function takeTurn() {
+  const now = Date.now();
+  const at = Math.max(now, nextStart);
+  nextStart = at + GAP_MS;
+  if (at > now) await sleep(at - now);
+}
+
+function retryDelay(response: Response, attempt: number) {
+  const seconds = Number(response.headers.get("retry-after") ?? response.headers.get("ratelimit-reset"));
+  const base = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 1000 * attempt;
+  return Math.min(base, 10_000) + Math.random() * 250;
+}
+
 export async function sendEmail(email: OutgoingEmail): Promise<{ sent: boolean; id?: string; error?: string }> {
   if (!isEmailConfigured()) {
     return { sent: false, error: "Email is not configured" };
   }
 
+  const body = JSON.stringify({
+    from: email.from || process.env.EMAIL_FROM,
+    to: [email.to],
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
+    ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+    ...(email.headers ? { headers: email.headers } : {}),
+    ...(email.tags ? { tags: email.tags } : {}),
+  });
+
   try {
-    const response = await fetch(`${API}/emails`, {
-      method: "POST",
-      headers: headers(email.idempotencyKey ? { "Idempotency-Key": email.idempotencyKey } : {}),
-      body: JSON.stringify({
-        from: email.from || process.env.EMAIL_FROM,
-        to: [email.to],
-        subject: email.subject,
-        html: email.html,
-        text: email.text,
-        ...(email.replyTo ? { reply_to: email.replyTo } : {}),
-        ...(email.headers ? { headers: email.headers } : {}),
-        ...(email.tags ? { tags: email.tags } : {}),
-      }),
-    });
+    for (let attempt = 1; ; attempt++) {
+      await takeTurn();
+      const response = await fetch(`${API}/emails`, {
+        method: "POST",
+        headers: headers(email.idempotencyKey ? { "Idempotency-Key": email.idempotencyKey } : {}),
+        body,
+      });
 
-    if (!response.ok) {
-      const body = await response.text();
-      console.error("Resend error:", response.status, body);
-      return { sent: false, error: `Email provider returned ${response.status}` };
+      if (response.ok) {
+        const json = (await response.json().catch(() => ({}))) as { id?: string };
+        return { sent: true, id: json.id };
+      }
+
+      const text = await response.text();
+      const name = (() => {
+        try {
+          return (JSON.parse(text) as { name?: string }).name ?? "";
+        } catch {
+          return "";
+        }
+      })();
+      const retryable = (response.status === 429 && name === "rate_limit_exceeded") || response.status >= 500;
+      if (retryable && attempt < MAX_ATTEMPTS) {
+        const wait = retryDelay(response, attempt);
+        console.warn(`Resend ${response.status} ${name}, retrying in ${Math.round(wait)}ms (attempt ${attempt})`);
+        await sleep(wait);
+        continue;
+      }
+
+      console.error("Resend error:", response.status, text);
+      const reason = name === "daily_quota_exceeded" || name === "monthly_quota_exceeded" ? ` (${name.replace(/_/g, " ")})` : "";
+      return { sent: false, error: `Email provider returned ${response.status}${reason}` };
     }
-
-    const json = (await response.json().catch(() => ({}))) as { id?: string };
-    return { sent: true, id: json.id };
   } catch (error) {
     console.error("Error sending email:", error);
     return { sent: false, error: "Failed to send email" };
