@@ -10,6 +10,7 @@ import { Sheet, SheetTitle } from "~/components/Sheet";
 import { StaffBadge } from "~/components/StaffBadge";
 import { EventNoticeCard } from "~/components/EventNoticeCard";
 import { TaskNoticeCard } from "~/components/TaskNoticeCard";
+import { LinkifiedText } from "~/components/LinkifiedText";
 import type { TaskNotice } from "~/utils/task-notice";
 import type { EventNotice } from "~/utils/event-notice";
 import type { StaffRole } from "~/utils/team-roles";
@@ -527,7 +528,7 @@ function MessageList({
                     </span>
                   )}
                   {m.announcement && <strong className="mb-1 block">{m.announcement.subject}</strong>}
-                  {announcementBody}
+                  <LinkifiedText text={announcementBody} onDark={mine} />
                   {showAck && (
                     <ackFetcher.Form method="post" className="mt-2">
                       <input type="hidden" name="_action" value="ack" />

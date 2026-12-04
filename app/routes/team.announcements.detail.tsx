@@ -31,6 +31,7 @@ import {
 import { teamIdFromCode } from "~/utils/team-access.server";
 import { parseId } from "~/utils/ids";
 import { teamPath } from "~/utils/team-path";
+import { LinkifiedText } from "~/components/LinkifiedText";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -457,7 +458,7 @@ function FamilyPanel({
                     )}
                   >
                     {m.announcement ? <strong className="block">{m.announcement.subject}</strong> : null}
-                    {m.announcement ? m.body.slice(m.announcement.subject.length).trim() : m.body}
+                    <LinkifiedText text={m.announcement ? m.body.slice(m.announcement.subject.length).trim() : m.body} onDark={m.senderIsCoach} />
                   </div>
                   {m.fullEmail && (
                     <details className="mt-1 max-w-[90%] text-xs text-muted">
