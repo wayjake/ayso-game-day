@@ -13,6 +13,16 @@ export type Release = {
 export const releases: Release[] = [
   {
     date: "2026-12-04",
+    title: "Announcements reach every family",
+    summary: "An announcement to the whole team now goes out to everyone, and one that didn't send can be sent again.",
+    changes: [
+      { kind: "fixed", text: "Coaches: an announcement to a big team could leave some families without the email when too many went out at once. BenchTalk now spaces them out and tries again." },
+      { kind: "new", text: "Coaches: if an announcement's email didn't go out to some families, Send again sends it to just them." },
+      { kind: "improved", text: "Coaches: the tracker says \"Didn't send\" for an email that never left, and keeps \"Bounced\" for one a family's mailbox turned away." },
+    ],
+  },
+  {
+    date: "2026-12-04",
     title: "Links you can tap",
     summary: "A link in a message opens when you tap it.",
     changes: [
