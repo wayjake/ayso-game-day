@@ -24,7 +24,7 @@ const PATTERN = new RegExp(
     // bare domain with a known ending, optional path
     String.raw`[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?:${BARE_TLDS})(?![a-z0-9-])(?:[/?#][^\s<>"]*)?`,
   ].join("|"),
-  "gi"
+  "iy" // sticky: matches only where it's told to start
 );
 
 // A link never starts in the middle of a word, path or address
@@ -58,27 +58,34 @@ function hrefFor(text: string): string | null {
     return /^https?:\/\/[a-z0-9[]/i.test(text) ? text : null;
   }
   if (!/^www\./i.test(text) && !text.includes("/") && /^[^@\s]+@[^@\s]+$/.test(text)) return `mailto:${text}`;
+  // A bare domain with nothing after it must end in lowercase, so a missing
+  // space ("No practice.Soccer camp", "Thanks.Us too") stays text
+  if (!/^www\./i.test(text) && !/[/?#]/.test(text) && /[A-Z]/.test(text.slice(text.lastIndexOf(".") + 1))) return null;
   return `https://${text}`;
 }
 
 export function linkify(text: string): TextPart[] {
   const parts: TextPart[] = [];
   let last = 0;
-  PATTERN.lastIndex = 0;
-  for (let m = PATTERN.exec(text); m; m = PATTERN.exec(text)) {
-    const start = m.index;
-    const before = start > 0 ? text[start - 1] : "";
-    const raw = trimEnd(m[0]);
-    const href = raw && !(before && BAD_BEFORE.test(before)) ? hrefFor(raw) : null;
-    if (!href) {
-      // Not a link here; try again one character on
-      PATTERN.lastIndex = start + 1;
+  let i = 0;
+  while (i < text.length) {
+    // Only try where a link could start, which also keeps long unbroken
+    // strings linear rather than rescanning from every character
+    if (i > 0 && BAD_BEFORE.test(text[i - 1])) {
+      i++;
       continue;
     }
-    if (start > last) parts.push({ kind: "text", text: text.slice(last, start) });
+    PATTERN.lastIndex = i;
+    const m = PATTERN.exec(text);
+    const raw = m ? trimEnd(m[0]) : "";
+    const href = raw ? hrefFor(raw) : null;
+    if (!href) {
+      i++;
+      continue;
+    }
+    if (i > last) parts.push({ kind: "text", text: text.slice(last, i) });
     parts.push({ kind: "link", text: raw, href });
-    last = start + raw.length;
-    PATTERN.lastIndex = last;
+    i = last = i + raw.length;
   }
   if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
   return parts;
@@ -89,7 +96,10 @@ export function linkify(text: string): TextPart[] {
 export function samePageOrigin(href: string, origin: string): string | null {
   try {
     const url = new URL(href);
-    return url.origin === origin ? `${url.pathname}${url.search}${url.hash}` : null;
+    if (url.origin !== origin) return null;
+    // Files and APIs (a calendar feed, /api/...) aren't pages: open them normally
+    if (url.pathname.startsWith("/api/") || /\.[a-z0-9]+$/i.test(url.pathname)) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return null;
   }

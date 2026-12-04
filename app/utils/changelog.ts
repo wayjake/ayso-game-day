@@ -12,6 +12,15 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    date: "2026-12-04",
+    title: "Links you can tap",
+    summary: "A link in a message opens when you tap it.",
+    changes: [
+      { kind: "new", text: "Everyone: web addresses and email addresses in messages are links. Paste or type one as usual; it opens in your browser, and an email address starts a new email." },
+      { kind: "improved", text: "Everyone: a link to a BenchTalk page opens right in the app, so you stay signed in." },
+    ],
+  },
+  {
     date: "2026-12-02",
     title: "Pages that recover",
     summary: "When a page hits a problem, it says so and lets you try again, instead of going blank.",

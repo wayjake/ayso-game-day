@@ -49,6 +49,10 @@ test("ordinary text isn't a link", () => {
     "file_name.com",
     "report.pdf",
     "ok.so what time",
+    "No practice.Soccer camp Friday",
+    "Bring a ball.App says 5pm",
+    "Thanks.Us too",
+    "see you.Info below",
     "https://",
     "https:// nothing",
     "x@y",
@@ -62,6 +66,20 @@ test("a domain inside a word, path or address isn't a second link", () => {
   assert.deepEqual(links("jake@team.com"), [["jake@team.com", "mailto:jake@team.com"]]);
   assert.deepEqual(links("https://a.com/x/b.com"), [["https://a.com/x/b.com", "https://a.com/x/b.com"]]);
   assert.deepEqual(links("foohttps://x.com"), []);
+});
+
+test("a capital ending still links with a path, or with www", () => {
+  assert.deepEqual(links("Go to BenchTalk.App/join"), [["BenchTalk.App/join", "https://BenchTalk.App/join"]]);
+  assert.deepEqual(links("www.AYSO.Org"), [["www.AYSO.Org", "https://www.AYSO.Org"]]);
+  assert.deepEqual(links("benchtalk.app"), [["benchtalk.app", "https://benchtalk.app"]]);
+});
+
+test("long unbroken text stays fast", () => {
+  for (const s of ["a".repeat(50_000), "a.".repeat(25_000), "a-".repeat(25_000), "(a".repeat(25_000), "a@".repeat(25_000), "https://" + "a".repeat(50_000)]) {
+    const start = performance.now();
+    joined(linkify(s));
+    assert.ok(performance.now() - start < 200, `${s.slice(0, 4)}… took too long`);
+  }
 });
 
 test("several links and line breaks", () => {
@@ -87,4 +105,6 @@ test("same-origin links open in place", () => {
   assert.equal(samePageOrigin("https://other.com/a", "https://benchtalk.app"), null);
   assert.equal(samePageOrigin("mailto:a@b.com", "https://benchtalk.app"), null);
   assert.equal(samePageOrigin("not a url", "https://benchtalk.app"), null);
+  assert.equal(samePageOrigin("https://benchtalk.app/cal/abc.ics", "https://benchtalk.app"), null);
+  assert.equal(samePageOrigin("https://benchtalk.app/api/feed", "https://benchtalk.app"), null);
 });
