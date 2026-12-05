@@ -20,3 +20,6 @@
 
 # Stale local database; dev uses data/dev.db
 /local.db
+
+# Demo feed photos, copied in by scripts/demo/seed.ts
+/public/demo/
